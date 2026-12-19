@@ -45,24 +45,31 @@ function ns.CreateDeathRecap(deps)
         return events ~= nil and #events > 0
     end
 
-    --- Returns the named events in order as { rawSource, sourceName, spellName, amount, event }, plus a
+    --- Returns the named events, newest first, as { sourceName, spellName, amount, event, killingBlow,
+    --- overkill, secondsBefore }, plus a
     --- summary for diagnostics. Each field is read on its own, so one secret field (an amount, for
     --- example) never loses the rest of the event.
     function recap.Read()
         local recapId = LatestId()
         local raw = RawEvents(recapId)
-        local events = {}
-        for _, ev in ipairs(raw or {}) do
+        local events, diedAt = {}, nil
+        for index, ev in ipairs(raw or {}) do
             if api.IsReadable(ev) and type(ev) == "table" then
+                local timestamp = api.ToNumber(ev.timestamp)
+                if index == 1 then diedAt = timestamp end -- the client lists the killing blow first
+                local overkill = api.ToNumber(ev.overkill)
                 local source = identity.Clean(api.FirstReadable(ev.sourceName, ev.casterName, ev.source))
                 if source ~= "" then
                     local spell = identity.Clean(ev.spellName)
                     events[#events + 1] = {
-                        rawSource = source,
-                        sourceName = (identity.Split(source)),
+                        sourceName = source,
                         spellName = spell ~= "" and spell or "Attack",
                         amount = api.ToNumber(api.FirstReadable(ev.amount, ev.damage)),
                         event = api.ToString(ev.event) or "DAMAGE",
+                        killingBlow = index == 1 or nil,
+                        overkill = overkill and overkill > 0 and overkill or nil,
+                        secondsBefore = diedAt and timestamp
+                            and math.max(0, ns.Util.Round((diedAt - timestamp) * 10) / 10) or nil,
                     }
                 end
             end

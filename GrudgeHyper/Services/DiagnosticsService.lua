@@ -2,7 +2,7 @@
 -- Read-only reports for troubleshooting: /ghyper debug, probe, log and stats.
 local _, ns = ...
 
---- deps: database, servers, players, units, encounters, environment, deaths, rivals, vengeanceRepo, gameEvents, safeApi, log
+--- deps: database, servers, players, units, layers, encounters, environment, deaths, fights, rivals, vengeanceRepo, gameEvents, safeApi, log
 function ns.CreateDiagnosticsService(deps)
     local database, servers, players = deps.database, deps.servers, deps.players
     local units, encounters, environment = deps.units, deps.encounters, deps.environment
@@ -57,6 +57,7 @@ function ns.CreateDiagnosticsService(deps)
             tostring(Has(C_DeathRecap, "GetRecapIDs")),
             last and string.format("table=%s raw=%d named=%d", tostring(last.tableReturned), last.rawEvents, last.namedEvents)
                 or "no death read yet")
+        log.Print("Debug (last revenge fight): " .. deps.fights.LastResult())
         log.Printf("Debug (restrictions): logging=%s | secretRestrictions=%s | C_RestrictedActions=%s | C_PvP=%s | canDisplayHonorableKills=%s",
             LoggingState(), Ask(C_Secrets, "HasSecretRestrictions"), tostring(type(C_RestrictedActions) == "table"),
             tostring(type(C_PvP) == "table"), Ask(C_PvP, "CanDisplayHonorableKills"))
@@ -87,6 +88,7 @@ function ns.CreateDiagnosticsService(deps)
         log.Printf("probe 5/5 records: ruleset=%s | inCandidateHistory=%s | tally K=%d D=%d | lifetime K=%d D=%d",
             servers.ActiveKey(), tostring(key ~= nil and players.FindEncounter(key, name, realm) ~= nil),
             tally.kills, tally.deaths, stats.totalKills, stats.totalDeaths)
+        log.Printf("probe extra: guild=%s | layerId=%s", tostring(units.Guild("target")), tostring(deps.layers.Current()))
     end
 
     function diagnostics.Log()

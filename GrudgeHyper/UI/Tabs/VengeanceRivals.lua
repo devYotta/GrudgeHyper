@@ -7,7 +7,7 @@ local Theme, Shared, SCORE = ns.Theme, ns.VengeanceUI, ns.VengeanceRules.NEMESIS
 
 local MODES = {
     debts = {
-        header = "Blood Debt Ledger (personal)", scroll = "DebtScroll", buttonPrefix = "Show: ",
+        header = "Blood Debt Ledger (personal)", scroll = "DebtScroll", filterCaption = "Show:",
         filters = {
             { value = "ACTIVE", label = "Active" }, { value = "ALL", label = "All records" },
             { value = "AVENGED", label = "Avenged" }, { value = "PARDONED", label = "Pardoned" },
@@ -15,7 +15,7 @@ local MODES = {
         empty = "No Blood Debts match this filter.\n\nDebts come only from recap-confirmed evidence: a player must be the clear primary source of your death in the open world. [Possible] candidates are context only and never create a debt or a penalty.",
     },
     nemeses = {
-        header = "Hall of Nemeses (personal)", scroll = "NemesisScroll", buttonPrefix = "Rank by: ",
+        header = "Hall of Nemeses (personal)", scroll = "NemesisScroll", filterCaption = "Rank by:",
         filters = {
             { value = "SCORE", label = "Top score" }, { value = "ACTIVE", label = "Active debts" },
             { value = "DEATHS", label = "Most deaths" }, { value = "REVENGE", label = "Most revenge" },
@@ -32,7 +32,7 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
     local config = MODES[mode]
     local filter, search = config.filters[1], ""
     local selectedKey, selectedItem
-    local filterButton, list, emptyText, dossier, pardonButton, grudgeButton
+    local filterField, list, emptyText, dossier, pardonButton, grudgeButton
     local section = {}
 
     local function NameOf(item)
@@ -86,15 +86,15 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
 
     function section.Build(parent)
         widgets.CreateSectionHeader(parent, 0, 0, 340, config.header)
-        filterButton = widgets.CreateButton(parent, 172, "")
-        filterButton:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -28)
-        local menu = widgets.CreateDropdown(filterButton)
-        filterButton:SetScript("OnClick", function()
-            menu.Open(config.filters, filter.value, function(value, label)
+        filterField = widgets.CreateDropdown(parent, {
+            width = 172, height = 22, caption = config.filterCaption, options = config.filters,
+            current = function() return filter.value end,
+            onSelect = function(value, label)
                 filter = { value = value, label = label }
                 nav.Refresh()
-            end)
-        end)
+            end,
+        })
+        filterField:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -28)
         local searchBox = widgets.CreateSearchBox(parent, 160, function(text)
             search = text
             if list then nav.Refresh() end
@@ -158,7 +158,7 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
     end
 
     function section.Refresh()
-        filterButton:SetText(config.buttonPrefix .. filter.label .. "  v")
+        filterField.SetLabel(filter.label)
         local items = (mode == "debts" and rivals.Debts or rivals.Nemeses)(filter.value, search)
         selectedItem = items[1]
         for _, item in ipairs(items) do

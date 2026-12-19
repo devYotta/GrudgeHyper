@@ -2,7 +2,7 @@
 -- The two modal dialogs: write a grudge note, and confirm a destructive action.
 local _, ns = ...
 
---- deps: widgets, grudges, identity, settings
+--- deps: widgets, grudges, identity, settings, log
 function ns.CreateDialogs(deps)
     local widgets, grudges, identity, settings = deps.widgets, deps.grudges, deps.identity, deps.settings
     local noteDialog, confirmDialog
@@ -63,6 +63,11 @@ function ns.CreateDialogs(deps)
 
     --- Adds (or edits the note of) any player record: encounter, death candidate, rival or grudge.
     function dialogs.GrudgeNote(record)
+        local allowed, reason = grudges.CanAdd(record)
+        if not allowed then
+            deps.log.Print(reason)
+            return
+        end
         noteDialog = noteDialog or CreateNoteDialog()
         dialogs.ApplyOpacity()
         local key = identity.DisplayKey(record)

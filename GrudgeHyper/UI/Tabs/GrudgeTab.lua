@@ -14,26 +14,22 @@ function ns.CreateGrudgeTab(deps)
     local filters = { class = "ALL", zone = "ALL", titleId = "ALL", search = "" }
     local panel, list, dossier, editButton, removeButton
 
-    -- Button captions stay short so a long zone or class name cannot overflow the button.
-    local function ShortLabel(label)
-        label = label:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-        return ns.Util.Truncate(label, 9)
-    end
-
-    --- caption "Class", filter field, menu width, function returning the choices after "All ..."
-    local function AddFilter(x, caption, plural, field, menuWidth, choices)
-        local button = widgets.CreateButton(panel, 108, caption .. ": All")
-        button:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -58)
-        local menu = widgets.CreateDropdown(button, menuWidth)
-        button:SetScript("OnClick", function()
-            local options = choices()
-            table.insert(options, 1, { value = "ALL", label = "All " .. plural })
-            menu.Open(options, filters[field], function(value, label)
-                filters[field] = value
-                button:SetText(caption .. ": " .. (value == "ALL" and "All" or ShortLabel(label)))
+    --- plural "Classes", filter field, menu width, function returning the choices after "All ..."
+    local function AddFilter(x, plural, key, menuWidth, choices)
+        local all = { value = "ALL", label = "All " .. plural }
+        widgets.CreateDropdown(panel, {
+            width = 108, menuWidth = menuWidth, label = all.label,
+            options = function()
+                local options = choices()
+                table.insert(options, 1, all)
+                return options
+            end,
+            current = function() return filters[key] end,
+            onSelect = function(value)
+                filters[key] = value
                 tab.Refresh()
-            end)
-        end)
+            end,
+        }):SetPoint("TOPLEFT", panel, "TOPLEFT", x, -58)
     end
 
     local function AsOptions(values)
@@ -84,13 +80,13 @@ function ns.CreateGrudgeTab(deps)
             if list then tab.Refresh() end
         end)
         search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -28)
-        AddFilter(0, "Class", "Classes", "class", 160, function()
+        AddFilter(0, "Classes", "class", 160, function()
             return AsOptions((queries.FilterOptions(grudges.All())))
         end)
-        AddFilter(116, "Zone", "Zones", "zone", 220, function()
+        AddFilter(116, "Zones", "zone", 220, function()
             return AsOptions((select(2, queries.FilterOptions(grudges.All()))))
         end)
-        AddFilter(232, "Title", "Titles", "titleId", 180, TitleOptions)
+        AddFilter(232, "Titles", "titleId", 180, TitleOptions)
         BuildDossier()
         list = widgets.CreateList(panel, "GrudgeListScroll", 0, -92, 340, 370, 24, function(row)
             view.grudgeKey = row.item.storageKey
@@ -146,8 +142,8 @@ function ns.CreateGrudgeTab(deps)
         dossier.name:SetText("|cffffc864" .. identity.Display(key, entry.name, entry.realm) .. "|r")
         dossier.title:SetText(string.format("Grudge Title: %s%s|r (%d death recap(s))", tier.color, tier.label, count))
         dossier.record:SetText(string.format("Record vs You: |cffa3e635%d PvP Kill(s)|r / |cffff6655%d Death(s)|r", tally.kills, tally.deaths))
-        dossier.meta:SetText(string.format("Level %s %s  |  Last Zone: %s  |  Added: %s", tostring(entry.level or "?"),
-            entry.class or "Unknown", entry.zone or "Unknown zone", Theme.Clock(entry.addedAt)))
+        dossier.meta:SetText(string.format("Level %s %s%s  |  Last Zone: %s  |  Added: %s", tostring(entry.level or "?"),
+            entry.class or "Unknown", entry.guild and ("  <" .. entry.guild .. ">") or "", entry.zone or "Unknown zone", Theme.Clock(entry.addedAt)))
         dossier.note:SetText((entry.note and entry.note ~= "") and entry.note or "|cff888888No grudge note recorded.|r")
         dossier.history:SetText(NoteHistory(entry))
     end

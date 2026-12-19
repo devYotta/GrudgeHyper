@@ -1,5 +1,6 @@
 -- GrudgeHyper UI/Widgets.lua
--- Reusable building blocks for every window: text, panes, buttons, lists, menus. No addon data here.
+-- Reusable building blocks for every window: text, panes, buttons, lists. Dropdowns are in UI/Dropdown.lua.
+-- No addon data here.
 local _, ns = ...
 
 local TOOLTIP_BACKGROUND = "Interface\\Tooltips\\UI-Tooltip-Background"
@@ -211,83 +212,6 @@ function ns.CreateWidgets()
         return box
     end
 
-    local MENU_ROW, MENU_MAX_ROWS = 22, 12
-
-    --- Single-choice menu that opens under `anchor`. options = { { value = any, label = text }, ... }.
-    --- Long lists show 12 rows and scroll with the mouse wheel. Clicking elsewhere closes it.
-    function widgets.CreateDropdown(anchor, menuWidth)
-        local dropdown, rows = {}, {}
-        local options, current, onSelect, offset = {}, nil, nil, 0
-        local width = menuWidth or math.max(160, math.floor(anchor:GetWidth() or 160))
-
-        local catcher = CreateFrame("Frame", nil, UIParent)
-        catcher:SetAllPoints(UIParent)
-        catcher:SetFrameStrata("FULLSCREEN_DIALOG")
-        catcher:EnableMouse(true)
-        catcher:Hide()
-        local menu = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        menu:SetFrameStrata("TOOLTIP")
-        menu:SetClampedToScreen(true)
-        menu:Hide()
-        widgets.ApplyBackdrop(menu, { bg = { 0.08, 0.05, 0.03, 0.96 }, border = { 0.78, 0.58, 0.22, 0.95 } })
-        local more = widgets.CreateText(menu, "GameFontDisableSmall", "BOTTOM", menu, "BOTTOM", 0, 5, width - 10)
-        more:SetJustifyH("CENTER")
-
-        function dropdown.Hide()
-            menu:Hide()
-        end
-        catcher:SetScript("OnMouseDown", dropdown.Hide)
-        menu:SetScript("OnHide", function() catcher:Hide() end)
-        anchor:HookScript("OnHide", dropdown.Hide)
-
-        local function Choose(row)
-            dropdown.Hide()
-            onSelect(row.item.value, row.item.label)
-        end
-
-        local function Draw()
-            for i = 1, math.max(#rows, math.min(#options, MENU_MAX_ROWS)) do
-                local row = rows[i]
-                if not row then
-                    row = widgets.CreateSelectButton(menu, width - 10, MENU_ROW - 2, Choose)
-                    row:SetPoint("TOPLEFT", menu, "TOPLEFT", 5, -5 - (i - 1) * MENU_ROW)
-                    rows[i] = row
-                end
-                local option = i <= MENU_MAX_ROWS and options[i + offset] or nil
-                row.item = option
-                if option then
-                    row.text:SetText(option.label)
-                    row:SetSelected(option.value == current)
-                end
-                row:SetShown(option ~= nil)
-            end
-        end
-
-        menu:EnableMouseWheel(true)
-        menu:SetScript("OnMouseWheel", function(_, delta)
-            offset = ns.Util.Clamp(offset - delta, 0, math.max(0, #options - MENU_MAX_ROWS))
-            Draw()
-        end)
-
-        function dropdown.Open(newOptions, currentValue, callback)
-            if menu:IsShown() then
-                dropdown.Hide()
-                return
-            end
-            options, current, onSelect, offset = newOptions, currentValue, callback, 0
-            local scrolls = #options > MENU_MAX_ROWS
-            menu:SetSize(width, math.min(#options, MENU_MAX_ROWS) * MENU_ROW + (scrolls and 26 or 10))
-            more:SetText(scrolls and "Scroll for more" or "")
-            Draw()
-            menu:ClearAllPoints()
-            menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-            catcher:Show()
-            menu:Show()
-        end
-
-        return dropdown
-    end
-
     --- Trims an icon's border and, where the client supports masks, makes it round.
     function widgets.RoundIcon(parent, icon, size)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -309,5 +233,6 @@ function ns.CreateWidgets()
         frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     end
 
+    ns.InstallDropdown(widgets)
     return widgets
 end

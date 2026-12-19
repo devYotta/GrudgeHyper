@@ -10,7 +10,6 @@ local TEXTURES = {
     white = "Interface\\Buttons\\WHITE8X8",
     flare = "Interface\\Buttons\\UI-ActionButton-Border",
     spark = "Interface\\CastingBar\\UI-CastingBar-Spark",
-    emblem = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
 }
 
 local TOTAL_SECONDS = 0.22 + 2.0 + 0.5 -- enter + hold + exit
@@ -167,7 +166,7 @@ function ns.CreateKillBanner(deps)
         glow:SetAlpha(0)
         banner.glow = glow
 
-        -- Emblem (skull icon) with a thin gold ring.
+        -- Emblem with a thin gold ring.
         local emblemFrame = CreateFrame("Frame", nil, banner, "BackdropTemplate")
         emblemFrame:SetSize(54, 54)
         emblemFrame:SetPoint("LEFT", banner, "LEFT", 16, 1)
@@ -176,8 +175,7 @@ function ns.CreateKillBanner(deps)
         local emblem = emblemFrame:CreateTexture(nil, "ARTWORK")
         emblem:SetPoint("TOPLEFT", emblemFrame, "TOPLEFT", 5, -5)
         emblem:SetPoint("BOTTOMRIGHT", emblemFrame, "BOTTOMRIGHT", -5, 5)
-        emblem:SetTexture(TEXTURES.emblem)
-        emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ns.Icons.Apply(emblem, ns.Icons.KILL_BANNER)
         banner.emblemFrame = emblemFrame
 
         -- Impact flare behind the emblem.

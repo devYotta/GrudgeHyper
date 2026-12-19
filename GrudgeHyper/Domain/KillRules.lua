@@ -6,6 +6,9 @@ local _, ns = ...
 local KillRules = { DUPLICATE_WINDOW_SECONDS = 3 }
 ns.KillRules = KillRules
 
+-- Enemies whose level shows as a skull are at least this many levels higher.
+KillRules.SKULL_LEVEL_GAP = 10
+
 --- Matches `message` against a client format string ("%s dies, honorable kill Rank: %s (%d ...)") and
 --- returns the text of its FIRST argument. Locales that reorder arguments ("%2$s ... %1$s") work too.
 function KillRules.MatchFirstArgument(message, template)

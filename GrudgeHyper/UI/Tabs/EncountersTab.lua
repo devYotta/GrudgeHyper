@@ -29,6 +29,8 @@ function ns.CreateEncountersTab(deps)
         tooltip:AddLine(string.format("Record vs You: %d PvP Kill(s) / %d Death(s)", tally.kills, tally.deaths), 0.92, 0.76, 0.36)
         tooltip:AddLine("Interaction: " .. (entry.lastSource or "Manual"), 0.55, 0.85, 1.0)
         tooltip:AddLine("Zone: " .. (entry.zone or "Unknown zone"), 0.8, 0.8, 0.8)
+        if entry.guild then tooltip:AddLine("Guild: <" .. entry.guild .. ">", 0.25, 0.9, 0.35) end
+        if entry.layerId then tooltip:AddLine("Layer ID: " .. entry.layerId, 0.8, 0.8, 0.8) end
         tooltip:AddLine("Last seen: " .. Theme.Clock(entry.lastSeen), 0.7, 0.7, 0.7)
     end
 

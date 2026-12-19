@@ -34,6 +34,14 @@ function ns.CreateSafeApi()
         return true
     end
 
+    --- True for a value that exists but may not be read. Unlike `not IsReadable`, false for nil.
+    function api.IsSecret(value)
+        if api.IsReadable(value) then
+            return false
+        end
+        return api.Describe(value) == "<secret>"
+    end
+
     --- Readable string (numbers are converted), or nil.
     function api.ToString(value)
         if not api.IsReadable(value) then

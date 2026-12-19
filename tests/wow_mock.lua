@@ -7,7 +7,7 @@ RegisterForDrag SetAllPoints SetAutoFocus SetBlendMode SetClampedToScreen SetCol
 SetFrameLevel SetFrameStrata SetJustifyH SetJustifyV SetMaxLetters SetMovable SetObeyStepOnDrag SetScrollChild
 SetStatusBarColor SetStatusBarTexture SetTexCoord SetTextColor SetTextInsets SetValueStep SetVertexColor SetWordWrap
 StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetScale SetPoint
-SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping]]
+SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping SetNormalTexture SetPushedTexture]]
 
 local W = {}
 W.__index = W
@@ -65,6 +65,7 @@ function W:GetCenter() return 100, 100 end
 function W:GetEffectiveScale() return 1 end
 function W:GetFrameLevel() return 1 end
 function W:SetBackdrop(backdrop) assert(self.template and self.template:find("BackdropTemplate"), "SetBackdrop needs BackdropTemplate"); self.backdrop = backdrop end
+function W:SetButtonState(state) self.state = state end
 function W:SetTexture(path) self.texture = path end
 function W:SetText(text)
     assert(type(text) == "string" or type(text) == "number", "SetText got " .. type(text))
@@ -176,7 +177,7 @@ function Mock.NewWorld(start)
         CanCompareUnitTokens = function() return true end,
         HasSecretRestrictions = function() return false end,
     }
-    env.Enum = { AddOnRestrictionType = { PvPMatch = 3, Map = 4 } }
+    env.Enum = { DamageMeterType = { DamageTaken = 8 }, AddOnRestrictionType = { PvPMatch = 3, Map = 4 } }
     env.C_RestrictedActions = {
         GetAddOnRestrictionState = function(kind) return world.restrictions[kind] or 0 end,
         IsAddOnRestrictionActive = function(kind) return (world.restrictions[kind] or 0) ~= 0 end,
@@ -190,6 +191,7 @@ function Mock.NewWorld(start)
     env.UnitClass = function(token) return Unit(token).class, Unit(token).class end
     env.UnitLevel = function(token) return Unit(token).level end
     env.UnitFactionGroup = function(token) return Unit(token).faction end
+    env.GetGuildInfo = function(token) return Unit(token).guild, "Member", 1 end
     env.UnitIsDead = function(token) return Unit(token).dead == true end
     env.UnitIsEnemy = function(_, token) return Unit(token).enemy == true end
     env.UnitCanAttack = env.UnitIsEnemy
@@ -217,6 +219,13 @@ function Mock.NewWorld(start)
     env.C_DamageMeter = {
         GetAvailableCombatSessions = function() return world.meter end,
         GetCombatSessionFromID = function() return { combatSources = { {}, {} } } end,
+        -- world.damageTaken: list of { unitName, unitClassFilename, ... } that damaged the player
+        GetCombatSessionSourceFromID = function(_, kind, guid)
+            assert(kind == 8 and guid == world.units.player.guid, "wrong damage meter query")
+            local spells = {}
+            for i, details in ipairs(world.damageTaken or {}) do spells[i] = { spellID = i, combatSpellDetails = details } end
+            return { combatSpells = spells }
+        end,
     }
     env.C_AddOns = { GetAddOnMetadata = function() return "1.8.0" end }
     env.PlaySound = function(id) table.insert(world.sounds, id); world.handle = (world.handle or 0) + 1; return true, world.handle end

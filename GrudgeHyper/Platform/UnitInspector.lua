@@ -2,6 +2,8 @@
 -- Read-only, secret-safe questions about a unit token. Returns plain Lua values or nil.
 local _, ns = ...
 
+local OPPOSITE = { Alliance = "Horde", Horde = "Alliance" }
+
 --- deps: safeApi, identity
 function ns.CreateUnitInspector(deps)
     local api, identity = deps.safeApi, deps.identity
@@ -97,6 +99,18 @@ function ns.CreateUnitInspector(deps)
         return playerFaction
     end
 
+    --- "own" | "opposing", or nil when either side is unknown or neutral.
+    function units.Allegiance(faction)
+        local own = playerFaction or units.RefreshPlayerFaction()
+        if not own or not faction then
+            return nil
+        end
+        if faction == own then
+            return "own"
+        end
+        return OPPOSITE[own] == faction and "opposing" or nil
+    end
+
     local function IsHostileBy(query, unit)
         local ok, hostile = api.Call(query, "player", unit)
         return ok and api.IsReadable(hostile) and hostile == true
@@ -118,19 +132,36 @@ function ns.CreateUnitInspector(deps)
         return faction ~= nil and own ~= nil and faction ~= own
     end
 
-    --- classFile, level, faction (each may be nil).
+    --- classFile, level, faction, isSkull (each may be nil). isSkull: the level is hidden because the unit is
+    --- at least 10 levels higher.
     function units.Metadata(unit)
         if not units.CanInspectIdentity(unit) then
-            return nil, nil, nil
+            return nil, nil, nil, nil
         end
         local okClass, _, rawClass = api.Call(UnitClass, unit)
         local okLevel, rawLevel = api.Call(UnitLevel, unit)
         local okFaction, rawFaction = api.Call(UnitFactionGroup, unit)
         local level = okLevel and api.ToNumber(rawLevel) or nil
+        local isSkull = level and level < 0 or nil
         if level and level <= 0 then
             level = nil
         end
-        return okClass and api.ToString(rawClass) or nil, level, okFaction and api.ToString(rawFaction) or nil
+        return okClass and api.ToString(rawClass) or nil, level, okFaction and api.ToString(rawFaction) or nil, isSkull
+    end
+
+    function units.OwnLevel()
+        local ok, level = api.Call(UnitLevel, "player")
+        return ok and api.ToNumber(level) or nil
+    end
+
+    --- Guild name, or nil when the player has none or the client has not loaded it yet.
+    function units.Guild(unit)
+        if not units.CanInspectIdentity(unit) then
+            return nil
+        end
+        local ok, rawGuild = api.Call(GetGuildInfo, unit)
+        local guild = ok and identity.Clean(rawGuild) or ""
+        return guild ~= "" and guild or nil
     end
 
     --- The logged-in character's short name.

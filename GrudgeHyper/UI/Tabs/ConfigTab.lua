@@ -11,8 +11,8 @@ function ns.CreateConfigTab(deps)
     local rulesets, sounds, killBanner = deps.rulesets, deps.sounds, deps.killBanner
     local maintenance, vengeance = deps.maintenance, deps.vengeance
     local tab = { id = "config" }
-    local panel, rulesetStatus, characterStatus, rulesetButton, characterList
-    local soundButton, lifetimeText, retentionSlider, retentionLabel
+    local panel, rulesetStatus, characterStatus, rulesetField, characterList
+    local soundField, lifetimeText, retentionSlider, retentionLabel
     local checkboxes = {}
 
     local function AddCheckbox(parent, x, y, key, label, width)
@@ -33,17 +33,17 @@ function ns.CreateConfigTab(deps)
         rulesetStatus = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -14, 380)
         characterStatus = widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -36, 380)
 
-        rulesetButton = widgets.CreateButton(pane, 184, "Ruleset: PVP")
-        rulesetButton:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -66)
-        local menu, options = widgets.CreateDropdown(rulesetButton), {}
+        local options = {}
         for i, ruleset in ipairs(ns.Rulesets.ALL) do
             options[i] = { value = ruleset, label = ruleset }
         end
-        rulesetButton:SetScript("OnClick", function()
-            menu.Open(options, servers.ActiveKey(), function(ruleset) rulesets.Select(ruleset, true) end)
-        end)
+        rulesetField = widgets.CreateDropdown(pane, {
+            width = 184, caption = "Ruleset:", options = options, current = servers.ActiveKey,
+            onSelect = function(ruleset) rulesets.Select(ruleset, true) end,
+        })
+        rulesetField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -66)
         widgets.CreateButton(pane, 186, "Auto-Detect Ruleset", rulesets.Redetect)
-            :SetPoint("LEFT", rulesetButton, "RIGHT", 8, 0)
+            :SetPoint("LEFT", rulesetField, "RIGHT", 8, 0)
 
         widgets.CreateText(pane, "GameFontNormalSmall", "TOPLEFT", pane, "TOPLEFT", 14, -108, 380)
             :SetText("|cfff0d394Characters on Active Ruleset|r")
@@ -51,10 +51,6 @@ function ns.CreateConfigTab(deps)
     end
 
     -- Right pane: alerts and sound -----------------------------------------------------------------
-
-    local function ShowSoundPreset()
-        soundButton:SetText("Alert Sound: " .. sounds.Preset().label .. "  v")
-    end
 
     local function BuildAlertsPane()
         widgets.CreateSectionHeader(panel, 420, 0, 408, "Target Alerts, Sound & UI")
@@ -69,21 +65,21 @@ function ns.CreateConfigTab(deps)
         widgets.CreateButton(pane, 100, "Preview", killBanner.Preview)
             :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -150)
 
-        soundButton = widgets.CreateButton(pane, 256, "")
-        soundButton:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -214)
-        local menu, options = widgets.CreateDropdown(soundButton), {}
+        local options = {}
         for i, preset in ipairs(ns.SOUND_PRESETS) do
             options[i] = { value = preset.id, label = preset.label }
         end
-        soundButton:SetScript("OnClick", function()
-            menu.Open(options, sounds.Preset().id, function(presetId)
+        soundField = widgets.CreateDropdown(pane, {
+            width = 256, caption = "Alert Sound:", options = options,
+            current = function() return sounds.Preset().id end,
+            onSelect = function(presetId)
                 settings.Set("soundPreset", presetId)
-                ShowSoundPreset()
                 sounds.Play()
-            end)
-        end)
+            end,
+        })
+        soundField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -214)
         widgets.CreateButton(pane, 112, "Test Sound", function() sounds.Play() end)
-            :SetPoint("LEFT", soundButton, "RIGHT", 10, 0)
+            :SetPoint("LEFT", soundField, "RIGHT", 10, 0)
         lifetimeText = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -246, 380)
     end
 
@@ -183,12 +179,12 @@ function ns.CreateConfigTab(deps)
         rulesetStatus:SetText(string.format("Active Ruleset: |cffe8b85a%s|r  (%s)", ruleset,
             rulesets.IsManual() and "Manual Override" or "Detected / Saved"))
         characterStatus:SetText("Current Character: " .. servers.OwnCharacterName())
-        rulesetButton:SetText("Ruleset: " .. ruleset)
+        rulesetField.SetLabel(ruleset)
         characterList:SetText(CharacterLines(ruleset))
         for key, box in pairs(checkboxes) do
             box:SetChecked(settings.Get(key) == true)
         end
-        ShowSoundPreset()
+        soundField.SetLabel(sounds.Preset().label)
         lifetimeText:SetText(string.format("Lifetime (%s): |cffa3e635%d PvP Kill(s)|r / |cffff6655%d Death(s)|r",
             ruleset, lifetime.totalKills, lifetime.totalDeaths))
         local retention = settings.Number("historyRetentionSeconds")

@@ -115,6 +115,40 @@ function ns.CreateVengeanceService(deps)
         profile.bestRevengeStreak = math.max(profile.bestRevengeStreak, profile.revengeStreak, rival.streak)
     end
 
+    -- What makes this revenge special: the victim's level, guild and class.
+    local function RecordRevenge(state, rival, kill)
+        local profile, stats = state.profile, state.profile.stats
+        if Util.Number(kill.levelGap, 0) >= Rules.GIANT_LEVEL_GAP then
+            stats.giantRevenges = stats.giantRevenges + 1
+        end
+        if api.ToString(kill.guild) then
+            rival.revengeGuild = kill.guild
+            local members = 0
+            for _, other in pairs(state.rivals) do
+                if other.revengeGuild == kill.guild then members = members + 1 end
+            end
+            if members > stats.maxGuildRevenge then
+                stats.maxGuildRevenge, profile.topRevengeGuild = members, kill.guild
+            end
+        end
+        for _, class in ipairs(Rules.CLASSES) do
+            if rival.class == class and not profile.revengeClasses[class] then
+                profile.revengeClasses[class] = true
+                stats.revengeClasses = stats.revengeClasses + 1
+            end
+        end
+    end
+
+    -- Evening the score counts once per comeback; the rival must get ahead again for the next one.
+    local function CheckComeback(state, rival)
+        if rival.kills >= rival.deaths then
+            if rival.worstDeficit >= Rules.COMEBACK_DEFICIT then
+                state.profile.stats.comebacks = state.profile.stats.comebacks + 1
+            end
+            rival.worstDeficit = 0
+        end
+    end
+
     --- Scores one stored kill exactly once. `kill.vhEventId` links the record to its ledger event.
     function vengeance.OnKill(kill, source)
         local state = repo.State()
@@ -141,7 +175,9 @@ function ns.CreateVengeanceService(deps)
         rival.firstVictoryAwarded = true
 
         local isFirstClash = rival.kills + rival.deaths == 0
+        rival.worstDeficit = math.max(rival.worstDeficit, rival.deaths - rival.kills)
         rival.kills = rival.kills + 1
+        CheckComeback(state, rival)
         Util.PushCapped(rival.killTimes, now, LIMITS.KILL_TIMES)
         Touch(state, rival, kill, kill.class, kill.level, now)
         local stats = state.profile.stats
@@ -151,6 +187,7 @@ function ns.CreateVengeanceService(deps)
         local eventId = repo.NextId(state, "ev")
         if #debts > 0 then
             SettleDebts(state, rival, debts, eventId, now)
+            RecordRevenge(state, rival, kill)
         end
         local applied = ApplyVP(state, killVP + firstVP + settleVP)
         repo.AddLedger(state, {
@@ -171,6 +208,9 @@ function ns.CreateVengeanceService(deps)
             applied = applied, settled = #debts, rewarded = killVP > 0, knownRival = rival.deaths > 0, now = now,
         }, ApplyVP)
         Finish(state)
+        if #debts > 0 then
+            bus.Publish(ns.Events.REVENGE_TAKEN, rival.key)
+        end
     end
 
     -- Confirmed death ------------------------------------------------------------------------------
@@ -220,6 +260,7 @@ function ns.CreateVengeanceService(deps)
         end
         local isFirstClash = rival.kills + rival.deaths == 0
         rival.deaths = rival.deaths + 1
+        rival.worstDeficit = math.max(rival.worstDeficit, rival.deaths - rival.kills)
         stats.deaths = stats.deaths + 1
         Touch(state, rival, death, killer.class, killer.level, now)
 

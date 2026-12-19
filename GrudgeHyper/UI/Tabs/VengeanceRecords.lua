@@ -16,6 +16,7 @@ function ns.CreateVengeanceAchievements(deps)
         tooltip:SetText(item.definition.title)
         tooltip:AddLine(item.definition.desc, 1, 1, 1, true)
         tooltip:AddLine(string.format("Progress: %d / %d", item.current, item.definition.target), 0.9, 0.9, 0.9)
+        if item.hint then tooltip:AddLine(item.hint, 0.55, 0.85, 1.0, true) end
         tooltip:AddLine("Cosmetic reward: epithet \"" .. tostring(item.definition.epithet) .. "\" (shown on the Overview).", 0.92, 0.76, 0.36, true)
         if item.unlocked then
             tooltip:AddLine("Unlocked " .. ClockOrNever(item.unlockedAt), 0.64, 0.89, 0.21)
@@ -32,7 +33,7 @@ function ns.CreateVengeanceAchievements(deps)
         for i, definition in ipairs(ns.VengeanceRules.ACHIEVEMENTS) do
             local record = state.achievements[definition.id]
             items[i] = {
-                definition = definition, current = (progress.Achievement(state, definition)),
+                definition = definition, hint = progress.AchievementHint(state, definition), current = (progress.Achievement(state, definition)),
                 unlocked = record ~= nil and record.unlocked == true, unlockedAt = record and record.unlockedAt,
             }
         end

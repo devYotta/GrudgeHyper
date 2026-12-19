@@ -2,19 +2,17 @@
 -- The grimoire window: frame, title bar, opacity slider and bookmark tabs. Built on first open.
 local _, ns = ...
 
-local Theme = ns.Theme
-
 -- Top to bottom. Titles appear as tooltips only.
 local BOOKMARKS = {
-    { id = "vengeance", title = "Vengeance Hall", icon = "INV_Misc_Bone_HumanSkull_01",
+    { id = "vengeance", title = "Vengeance Hall",
       desc = "Blood Debts, revenge ranks, nemeses, achievements, and your PvP chronicle" },
-    { id = "encounters", title = "PvP History", icon = "icon_scenarios",
+    { id = "encounters", title = "PvP History",
       desc = "Inspected players, verified PvP kills, and combat sessions" },
-    { id = "deaths", title = "Death Recaps", icon = "inv_faction_zandalariempire_round",
+    { id = "deaths", title = "Death Recaps",
       desc = "Death chronicles and deduplicated player candidate review" },
-    { id = "grudge", title = "Grudge List", icon = "ability_warrior_revenge",
+    { id = "grudge", title = "Grudge List",
       desc = "Tracked players, grudge notes, titles, and filters" },
-    { id = "config", title = "Grimoire Config", icon = "inv_10_engineering_manufacturedparts_gear_firey",
+    { id = "config", title = "Grimoire Config",
       desc = "Server ruleset, alerts, retention, and reset/purge options" },
 }
 local GOLD, BRONZE = { 0.98, 0.78, 0.34, 1.0 }, { 0.66, 0.48, 0.20, 0.85 }
@@ -100,10 +98,7 @@ function ns.CreateMainWindow(deps)
         button.icon = button:CreateTexture(nil, "ARTWORK")
         button.icon:SetSize(28, 28)
         button.icon:SetPoint("CENTER", button, "CENTER", 1, 0)
-        if not pcall(button.icon.SetTexture, button.icon, "Interface\\Icons\\" .. bookmark.icon) then
-            button.icon:SetTexture(Theme.FALLBACK_ICON)
-        end
-        button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ns.Icons.Apply(button.icon, ns.Icons.TABS[bookmark.id])
         button:SetScript("OnClick", function() window.ShowTab(bookmark.id) end)
         widgets.AddTooltip(button, "ANCHOR_RIGHT", function(self, tooltip)
             widgets.SetBorderColor(self, GOLD)
@@ -151,7 +146,7 @@ function ns.CreateMainWindow(deps)
         local icon = frame:CreateTexture(nil, "ARTWORK")
         icon:SetSize(24, 24)
         icon:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -11)
-        icon:SetTexture(Theme.ADDON_ICON)
+        ns.Icons.Apply(icon, ns.Assets.ADDON_ICON)
         title = widgets.CreateText(frame, "GameFontNormalLarge", "LEFT", icon, "RIGHT", 8, 0, 440)
         CreateFrame("Button", nil, frame, "UIPanelCloseButton"):SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
         local hint = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -18, -45, 460)

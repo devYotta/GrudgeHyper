@@ -72,6 +72,37 @@ function ns.CreateServerRepository(deps)
         end
     end
 
+    -- Confirms and counts killers that the stored recap names but that were saved as "possible".
+    -- Safe to repeat: confirmed players are skipped.
+    local function ConfirmRecapKillers(server)
+        for _, death in ipairs(server.deaths) do
+            local named = {}
+            for _, event in ipairs(type(death) == "table" and type(death.recapEvents) == "table" and death.recapEvents or {}) do
+                if type(event) == "table" then named[identity.Canonical(event.sourceName)] = true end
+            end
+            for _, player in ipairs(type(death) == "table" and type(death.players) == "table" and death.players or {}) do
+                if type(player) == "table" and player.recapConfirmed == false
+                    and named[identity.Canonical(player.displayKey or player.key, player.name, player.realm)] then
+                    player.recapConfirmed = true
+                    player.sources = type(player.sources) == "table" and player.sources or {}
+                    table.insert(player.sources, 1, "Death Recap")
+                    player.source = table.concat(player.sources, ", ")
+                    BackfillTally(server, "deaths", "lastDeathAt", player.displayKey or player.key,
+                        player.name, player.realm, death.timestamp)
+                end
+            end
+        end
+    end
+
+    --- Repairs stored deaths of every ruleset. Called once each time the database is opened.
+    function servers.RepairDeaths()
+        local db, keys = database.Root(), {}
+        for key in pairs(db.servers) do keys[#keys + 1] = key end
+        for _, key in ipairs(keys) do
+            if ns.Rulesets.Normalize(key) == key then ConfirmRecapKillers(servers.Get(key)) end
+        end
+    end
+
     --- Record of a ruleset (created / repaired on demand), or nil while the database is closed.
     function servers.Get(key)
         local db = database.Root()

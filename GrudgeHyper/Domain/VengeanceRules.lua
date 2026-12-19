@@ -6,10 +6,6 @@ local _, ns = ...
 local Rules = {}
 ns.VengeanceRules = Rules
 
--- Set to true only after adding vh_hero_banner, vh_neutral_crest, vh_blood_debt_icon and vh_nemesis_icon
--- (.tga) to Assets\Vengeance\ in this addon's folder. The page is complete without them.
-Rules.CUSTOM_ART = false
-
 -- ----------------------------------------------------------------------------
 -- Scoring (Vengeance Points are a LOCAL, non-tradable addon score only)
 -- ----------------------------------------------------------------------------
@@ -54,6 +50,11 @@ Rules.NEMESIS = {
 }
 
 Rules.MERCIFUL_COUNT = 3
+Rules.GIANT_LEVEL_GAP = 5           -- levels above the user that make a revenge kill a giant's fall
+Rules.COMEBACK_DEFICIT = 5          -- kills a rival must have been ahead before the score is evened
+
+-- Every class an opposing player can have.
+Rules.CLASSES = { "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }
 
 -- ----------------------------------------------------------------------------
 -- Ranks (derived from CURRENT VP; highest rank ever reached is stored separately)
@@ -84,6 +85,13 @@ Rules.ACHIEVEMENTS = {
     { id = "RELENTLESS",          title = "Relentless",          desc = "You keep coming back.",                         metric = "bestStreak",    target = 3,   epithet = "the Relentless" },
     { id = "NEMESIS_BREAKER",     title = "Nemesis Breaker",     desc = "The rivalry turns in your favor.",              metric = "bestStreak",    target = 5,   epithet = "Nemesis-Breaker" },
     { id = "THE_MERCIFUL",        title = "The Merciful",        desc = "Not every debt must end in blood.",             metric = "pardonedDebts", target = Rules.MERCIFUL_COUNT, epithet = "the Merciful" },
+    { id = "GIANT_SLAYER",        title = "Giant Slayer",        desc = "Take revenge on a player at least " .. Rules.GIANT_LEVEL_GAP .. " levels above you.", metric = "giantRevenges", target = 1, epithet = "Giant Slayer" },
+    { id = "GUILD_GRIEVANCE",     title = "Guild Grievance",     desc = "Take revenge on 3 members of the same guild.",  metric = "maxGuildRevenge", target = 3,  epithet = "Guild-Hunter" },
+    { id = "GUILD_WAR",           title = "Guild War",           desc = "Take revenge on 5 members of the same guild.",  metric = "maxGuildRevenge", target = 5,  epithet = "the Warbringer" },
+    { id = "GUILD_BREAKER",       title = "Guild Breaker",       desc = "Take revenge on 10 members of the same guild.", metric = "maxGuildRevenge", target = 10, epithet = "Guild-Breaker" },
+    { id = "AGAINST_ALL_ODDS",    title = "Against All Odds",    desc = "Take revenge in a fight where 3 or more players damaged you.", metric = "maxRevengeAttackers", target = 3, epithet = "the Unbowed" },
+    { id = "CLASS_DISMISSED",     title = "Class Dismissed",     desc = "Take revenge on every class.",                  metric = "revengeClasses",  target = #Rules.CLASSES, epithet = "Bane of All Classes" },
+    { id = "EVEN_SCORE",          title = "Even the Score",      desc = "Draw level with a rival who was at least " .. Rules.COMEBACK_DEFICIT .. " kills ahead of you.", metric = "comebacks", target = 1, epithet = "the Equalizer" },
 }
 
 -- ----------------------------------------------------------------------------

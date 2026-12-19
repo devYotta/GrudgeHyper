@@ -5,10 +5,10 @@ local _, ns = ...
 
 local MAX_CACHED_GUIDS = 200
 
---- deps: players, identity, units, environment, settings, clock, bus, log
+--- deps: players, identity, units, layers, environment, settings, clock, bus, log
 function ns.CreateEncounterService(deps)
     local players, identity, units = deps.players, deps.identity, deps.units
-    local environment, settings, clock = deps.environment, deps.settings, deps.clock
+    local layers, environment, settings, clock = deps.layers, deps.environment, deps.settings, deps.clock
     local bus, log = deps.bus, deps.log
     local guidToKey, guidOrder = {}, {} -- session only, never saved
     local pendingToken, pendingTimer
@@ -69,7 +69,7 @@ function ns.CreateEncounterService(deps)
         end
 
         local now = clock.Now()
-        local class, level, faction = units.Metadata(unit)
+        local class, level, faction, isSkull = units.Metadata(unit)
         local entry, storageKey = players.FindEncounter(key, name, realm)
         storageKey = storageKey or identity.Canonical(key, name, realm)
         entry = entry or { firstSeen = now }
@@ -80,7 +80,10 @@ function ns.CreateEncounterService(deps)
         entry.isPlayer = true
         entry.class = class or entry.class or "Unknown"
         entry.level = level or entry.level
+        entry.isSkull = isSkull or (not level and entry.isSkull) or nil
         entry.faction = faction or entry.faction
+        entry.guild = units.Guild(unit) or entry.guild
+        entry.layerId = layers.Current()
         entry.zone = environment.Zone()
         entry.lastSeen = now
         entry.lastSource = source or "Manual"

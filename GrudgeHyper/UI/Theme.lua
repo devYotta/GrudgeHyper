@@ -9,10 +9,22 @@ ns.Theme = {
     STATUS_COLORS = {
         WANTED = "|cffff6655", NEMESIS = "|cfff0c24b", AVENGED = "|cffa3e635", PARDONED = "|cff9ca3af",
     },
-    ADDON_ICON = ns.MEDIA_PATH .. "GrudgeHyperIcon",
-    BADGE_ICON = "Interface\\Icons\\Ability_Warrior_BattleShout",
-    FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark",
 }
+
+--- Color code of a class token such as "MAGE"; the default text color for unknown classes.
+function ns.Theme.ClassColor(class)
+    local color = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[class or ""]
+    return color and color.colorStr and ("|c" .. color.colorStr) or "|cffe6d7b0"
+end
+
+--- 12345 -> "12,345"
+function ns.Theme.Number(value)
+    local text, count = tostring(ns.Util.Round(value)), 1
+    while count > 0 do
+        text, count = text:gsub("^(%-?%d+)(%d%d%d)", "%1,%2")
+    end
+    return text
+end
 
 --- "2026-01-31 18:05:09"
 function ns.Theme.Clock(timestamp)

@@ -17,6 +17,20 @@ function ns.CreateKillService(deps)
         return players.FindEncounter(key, name, realm) or players.FindGrudge(key, name, realm)
     end
 
+    -- Levels the victim was above the user: negative when lower, nil when unknown.
+    local function LevelGap(known)
+        if known and known.isSkull then
+            return ns.KillRules.SKULL_LEVEL_GAP
+        end
+        local level, own = known and tonumber(known.level), units.OwnLevel()
+        return level and own and level - own or nil
+    end
+
+    -- The guild may have loaded after the player was first seen, so the target is asked again.
+    local function GuildOf(known, victimGuid)
+        return victimGuid and units.GUID("target") == victimGuid and units.Guild("target") or known and known.guild or nil
+    end
+
     --- Records one verified PvP kill. Returns the new record, or nil when paused, unusable or duplicate.
     function kills.Record(rawVictim, source, victimGuid)
         if not database.IsOpen() then
@@ -62,6 +76,7 @@ function ns.CreateKillService(deps)
         local record = {
             timestamp = now, victim = victim, victimGuid = victimGuid, isPlayer = true,
             class = known and known.class or "Unknown", level = known and known.level or "?",
+            levelGap = LevelGap(known), guild = GuildOf(known, victimGuid),
             zone = environment.Zone(), characterFullName = character, source = source,
             pvpZone = context.pvpZone, warMode = context.warMode,
         }

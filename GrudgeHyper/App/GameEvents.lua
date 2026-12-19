@@ -35,13 +35,14 @@ function ns.CreateGameEvents(deps)
     return gameEvents
 end
 
---- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, sessions, players, servers, units,
----       environment, sounds, minimap, database, clock, bus, log
+--- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, sessions, fights, players, servers, units,
+---       layers, environment, sounds, minimap, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
     local kills, deaths, sessions, players = deps.kills, deps.deaths, deps.sessions, deps.players
-    local servers, units, environment = deps.servers, deps.units, deps.environment
+    local servers, units, layers, environment = deps.servers, deps.units, deps.layers, deps.environment
+    local fights = deps.fights
     local sounds, minimap, database = deps.sounds, deps.minimap, deps.database
     local clock, bus, log = deps.clock, deps.bus, deps.log
     local E = ns.Events
@@ -85,12 +86,22 @@ function ns.CreateEventRouter(deps)
 
     -- Player and world state -----------------------------------------------------------------------
 
-    for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
+    for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }) do
         on(event, environment.RefreshZone)
     end
+    on("ZONE_CHANGED_NEW_AREA", function()
+        layers.Forget()
+        environment.RefreshZone()
+    end)
     on("PLAYER_LEVEL_UP", rulesets.RegisterCharacter)
-    on("PLAYER_REGEN_DISABLED", sessions.OnCombatStart)
-    on("PLAYER_REGEN_ENABLED", sessions.OnCombatEnd)
+    on("PLAYER_REGEN_DISABLED", function()
+        fights.OnCombatStart()
+        sessions.OnCombatStart()
+    end)
+    on("PLAYER_REGEN_ENABLED", function()
+        fights.OnCombatEnd()
+        sessions.OnCombatEnd()
+    end)
     on("UI_SCALE_CHANGED", minimap.UpdatePosition)
 
     local pauseReason
@@ -110,12 +121,16 @@ function ns.CreateEventRouter(deps)
     -- Encounters, kills and deaths -----------------------------------------------------------------
 
     on("PLAYER_TARGET_CHANGED", function()
+        layers.Observe("target")
         if database.IsOpen() then
             encounters.Track("target", "Manual Target")
             bus.Publish(E.TARGET_CHANGED)
         end
     end)
-    on("UPDATE_MOUSEOVER_UNIT", encounters.OnMouseover)
+    on("UPDATE_MOUSEOVER_UNIT", function()
+        layers.Observe("mouseover")
+        encounters.OnMouseover()
+    end)
     on("PARTY_KILL", kills.OnPartyKill)
     on("CHAT_MSG_COMBAT_HOSTILE_DEATH", kills.OnSlainMessage)
     on("CHAT_MSG_COMBAT_HONOR_GAIN", kills.OnHonorMessage)

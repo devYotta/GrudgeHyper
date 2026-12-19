@@ -10,15 +10,16 @@ ns.VengeanceState = VengeanceState
 local STAT_KEYS = {
     "kills", "deaths", "revengeKills", "settledDebts", "pardonedDebts",
     "unresolvedDeaths", "maxRivalKills", "maxRivalDays",
+    "giantRevenges", "maxGuildRevenge", "maxRevengeAttackers", "revengeClasses", "comebacks",
 }
-local RIVAL_COUNTERS = { "kills", "deaths", "revengeKills", "settled", "pardoned", "streak", "bestStreak" }
+local RIVAL_COUNTERS = { "kills", "deaths", "revengeKills", "settled", "pardoned", "streak", "bestStreak", "worstDeficit" }
 local VALID_DEBT_STATUS = { WANTED = true, AVENGED = true, PARDONED = true, ARCHIVED = true }
 
 local function NewProfile()
     local profile = {
         points = 0, earned = 0, lost = 0, highestRank = 1,
         revengeStreak = 0, bestRevengeStreak = 0,
-        stats = {}, penaltyDay = { day = "", amount = 0 },
+        stats = {}, revengeClasses = {}, penaltyDay = { day = "", amount = 0 },
     }
     for _, key in ipairs(STAT_KEYS) do
         profile.stats[key] = 0
@@ -39,7 +40,7 @@ function VengeanceState.NewRival(canonical, displayKey, name, realm, now)
         key = canonical, displayKey = displayKey, name = name, realm = realm or "",
         class = "Unknown", firstAt = now, lastAt = now,
         kills = 0, deaths = 0, revengeKills = 0, settled = 0, pardoned = 0,
-        firstVictoryAwarded = false, streak = 0, bestStreak = 0,
+        firstVictoryAwarded = false, streak = 0, bestStreak = 0, worstDeficit = 0,
         killTimes = {}, daysSeen = {}, penaltyLog = {}, debtIds = {},
     }
 end
@@ -77,6 +78,7 @@ local function RepairRival(key, r)
     r.realm = IsString(r.realm) and r.realm or ""
     r.class = IsString(r.class) and r.class or "Unknown"
     r.level = IsNumber(r.level) and r.level or nil
+    r.revengeGuild = IsString(r.revengeGuild) and r.revengeGuild or nil
     r.zone = IsString(r.zone) and r.zone or nil
     r.firstZone = IsString(r.firstZone) and r.firstZone or nil
     r.firstAt, r.lastAt = Num(r.firstAt, 0, 0), Num(r.lastAt, 0, 0)
@@ -88,6 +90,23 @@ local function RepairRival(key, r)
     r.daysSeen = Filter(r.daysSeen, IsString)
     r.penaltyLog = Filter(r.penaltyLog, function(e) return IsTable(e) and IsNumber(e.t) and IsNumber(e.a) end)
     r.debtIds = Filter(r.debtIds, IsString)
+end
+
+-- Data from before classes were collected is filled in from the rivals who were already paid back.
+local function RepairRevengeClasses(state)
+    local profile, saved = state.profile, state.profile.revengeClasses
+    local classes, count = {}, 0
+    local function Has(class)
+        if IsTable(saved) then return saved[class] == true end
+        for _, rival in pairs(state.rivals) do
+            if rival.class == class and rival.revengeKills > 0 then return true end
+        end
+        return false
+    end
+    for _, class in ipairs(Rules.CLASSES) do
+        if Has(class) then classes[class], count = true, count + 1 end
+    end
+    profile.revengeClasses, profile.stats.revengeClasses = classes, count
 end
 
 function VengeanceState.Repair(state)
@@ -106,6 +125,7 @@ function VengeanceState.Repair(state)
             state.rivals[key] = nil
         end
     end
+    RepairRevengeClasses(state)
     for id, debt in pairs(state.debts) do
         if IsTable(debt) and IsString(id) and IsString(debt.rivalKey) and state.rivals[debt.rivalKey] then
             debt.id = id

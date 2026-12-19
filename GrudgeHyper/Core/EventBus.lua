@@ -15,6 +15,7 @@ ns.Events = {
     TARGET_CHANGED = "TARGET_CHANGED",               -- the user selected another target
     TARGET_STALE = "TARGET_STALE",                   -- same target, displayed status may be outdated
     VENGEANCE_CHANGED = "VENGEANCE_CHANGED",
+    REVENGE_TAKEN = "REVENGE_TAKEN",                 -- rivalKey: a kill settled Blood Debts
     RANK_REACHED = "RANK_REACHED",                   -- rank definition
     TOAST = "TOAST",                                 -- title, text, rgb
     RULESET_CHANGED = "RULESET_CHANGED",             -- rulesetKey

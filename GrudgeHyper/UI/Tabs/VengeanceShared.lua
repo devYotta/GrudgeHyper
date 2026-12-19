@@ -1,28 +1,12 @@
 -- GrudgeHyper UI/Tabs/VengeanceShared.lua
--- Wording, icons and tooltips shared by the Vengeance Hall sections.
+-- Wording and tooltips shared by the Vengeance Hall sections.
 local _, ns = ...
 
 local Theme, Rules = ns.Theme, ns.VengeanceRules
 local S, SCORE = Rules.SCORING, Rules.NEMESIS.SCORE
 
-local Shared = {
-    ICONS = {
-        coin = "Interface\\Icons\\INV_Misc_Coin_01",
-        victory = "Interface\\Icons\\Ability_Warrior_Revenge",
-        debt = "Interface\\Icons\\INV_Misc_Note_01",
-        nemesis = "Interface\\Icons\\INV_Sword_27",
-        skull = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
-    },
-}
+local Shared = {}
 ns.VengeanceUI = Shared
-
---- Optional artwork in Assets\Vengeance, used only when VengeanceRules.CUSTOM_ART is on.
-function Shared.Art(name, builtIn)
-    if Rules.CUSTOM_ART then
-        return ns.MEDIA_PATH .. "Assets\\Vengeance\\" .. name
-    end
-    return builtIn
-end
 
 function Shared.ClockOrNever(timestamp)
     return type(timestamp) == "number" and timestamp > 0 and Theme.Clock(timestamp) or "never"

@@ -21,6 +21,23 @@ function ns.CreateVengeanceProgress(deps)
         return math.min(definition.target, value), definition.target
     end
 
+    --- Extra tooltip line for achievements whose progress is not obvious, or nil.
+    function progress.AchievementHint(state, definition)
+        local profile = state.profile
+        if definition.metric == "revengeClasses" then
+            local missing = {}
+            for _, class in ipairs(Rules.CLASSES) do
+                if not profile.revengeClasses[class] then
+                    missing[#missing + 1] = class:sub(1, 1) .. class:sub(2):lower()
+                end
+            end
+            return #missing > 0 and ("Still missing: " .. table.concat(missing, ", ")) or nil
+        elseif definition.metric == "maxGuildRevenge" then
+            return profile.topRevengeGuild and ("Best so far: <" .. profile.topRevengeGuild .. ">") or nil
+        end
+        return nil
+    end
+
     local function EvaluateAchievements(state)
         for _, definition in ipairs(Rules.ACHIEVEMENTS) do
             local record = state.achievements[definition.id]
@@ -158,6 +175,13 @@ function ns.CreateVengeanceProgress(deps)
 
     function progress.AfterDeath(state, now, applyVP)
         Advance(state, now, applyVP)
+    end
+
+    --- attackers: different players who damaged the user in a fight with a revenge kill.
+    function progress.AfterRevengeFight(state, attackers)
+        local stats = state.profile.stats
+        stats.maxRevengeAttackers = math.max(stats.maxRevengeAttackers, attackers)
+        EvaluateAchievements(state)
     end
 
     function progress.AfterPardon(state)

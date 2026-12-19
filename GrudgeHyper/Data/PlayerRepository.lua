@@ -25,7 +25,7 @@ function ns.CreatePlayerRepository(deps)
         return server and server.playerTallies or {}
     end
 
-    -- True when the same name is already known on a DIFFERENT realm (Eve-A vs Eve-B).
+    -- True when the same name is already known on a DIFFERENT realm.
     local function HasCompetitor(canonical)
         local name, realm = identity.SplitCanonical(canonical)
         if realm == "" then

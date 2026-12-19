@@ -1,7 +1,9 @@
 -- GrudgeHyper Domain/Identity.lua
 -- Canonical player identity. A player is stored under the lower-case key "name-realm", or "name" when
--- the realm is unknown. Chat lines and recaps often omit the realm that targeting records, so lookups
--- may also match "same name, one side has no realm" - but only when that match is unique.
+-- the realm is unknown. On WoW Forever the "realm" part is the character's surname: UnitName returns it
+-- separately, while the death recap and chat lines write "First Surname". Split accepts both forms. Chat
+-- lines and recaps often omit the realm that targeting records, so lookups may also match "same name,
+-- one side has no realm" - but only when that match is unique.
 local _, ns = ...
 
 local PATTERN_CHARS = "([%(%)%.%%%+%-%*%?%[%]%^%$])"
@@ -42,6 +44,9 @@ function ns.CreateIdentity(deps)
             return short .. "-" .. realm, short, realm
         end
         local parsedName, parsedRealm = key:match("^([^%-]+)%-(.+)$")
+        if not parsedName then
+            parsedName, parsedRealm = key:match("^(%S+) (.+)$") -- "First Surname"
+        end
         if parsedName then
             parsedName, parsedRealm = identity.Clean(parsedName), identity.Clean(parsedRealm)
             if parsedName ~= "" and parsedRealm ~= "" then
@@ -89,7 +94,7 @@ function ns.CreateIdentity(deps)
 
     --- The single lookup used for grudges, tallies and encounters. Returns entry, storageKey or nil.
     --- Order: exact key, then canonical scan, then a UNIQUE loose match. hasCompetitor(canonical)
-    --- vetoes the loose step when the name is known on another realm (Eve-A is never Eve-B).
+    --- vetoes the loose step when the name is known on another realm.
     function identity.FindEntry(map, canonical, hasCompetitor)
         if type(map) ~= "table" or canonical == "" then
             return nil, nil

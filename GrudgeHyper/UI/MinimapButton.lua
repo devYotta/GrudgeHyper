@@ -72,7 +72,7 @@ function ns.CreateMinimapButton(deps)
         button:RegisterForDrag("RightButton")
         local glow = AddTexture("BACKGROUND", 33, ROUND, 0.92, 0.72, 0.32, 0.45, true)
         AddTexture("BACKGROUND", 22, ROUND, 0.10, 0.07, 0.04, 0.94)
-        AddTexture("ARTWORK", 20, ns.Theme.ADDON_ICON, 1, 1, 1, 1)
+        AddTexture("ARTWORK", 20, ns.Assets.ADDON_ICON, 1, 1, 1, 1)
         AddTexture("OVERLAY", 52, RING, 1, 1, 1, 1)
         local ringGlow = AddTexture("OVERLAY", 52, RING, 0.95, 0.78, 0.38, 0.72, true)
 

@@ -1,5 +1,6 @@
 -- GrudgeHyper Services/GrudgeService.lua
--- The Grudge List. Entries are only ever added, edited or removed by an explicit user action.
+-- The Grudge List. Entries are only ever added, edited or removed by an explicit user action, and only
+-- players of the opposing faction can be added.
 local _, ns = ...
 
 --- deps: database, players, servers, identity, units, environment, encounters, settings, safeApi, clock, bus, log
@@ -19,7 +20,23 @@ function ns.CreateGrudgeService(deps)
             settings.Number("maxGrudgeNotes"))
     end
 
-    --- info: { displayKey|key, name, realm, class, level, zone }. Adds, or updates an existing entry.
+    --- true, or false and the reason. Existing entries can always be edited. A record without a faction
+    --- is accepted: only opposing players are recorded in the first place.
+    function grudges.CanAdd(info)
+        local key = identity.DisplayKey(info)
+        if players.FindGrudge(key, info.name, info.realm) then
+            return true
+        end
+        local encounter = not info.faction and players.FindEncounter(key, info.name, info.realm) or nil
+        local faction = api.ToString(info.faction) or (encounter and encounter.faction)
+        if units.Allegiance(faction) == "own" then
+            return false, string.format("%s is in your own faction (%s). Only opposing players can be added to the Grudge List.",
+                identity.Display(key, info.name, info.realm), faction)
+        end
+        return true
+    end
+
+    --- info: { displayKey|key, name, realm, class, level, zone, guild, faction }. Adds, or updates an entry.
     function grudges.Add(info, note)
         if not database.IsOpen() or type(info) ~= "table" then
             return false
@@ -27,6 +44,11 @@ function ns.CreateGrudgeService(deps)
         local fullKey, name, realm = identity.Split(identity.DisplayKey(info), info.name, info.realm)
         local canonical = string.lower(fullKey)
         if not identity.IsUsable(canonical) then
+            return false
+        end
+        local allowed, reason = grudges.CanAdd(info)
+        if not allowed then
+            log.Print(reason)
             return false
         end
         local now = clock.Now()
@@ -38,6 +60,8 @@ function ns.CreateGrudgeService(deps)
         entry.class = (class and class ~= "Unknown") and class or entry.class or "Unknown"
         entry.level = (level and level > 0) and level or entry.level
         entry.zone = (zone and zone ~= "") and zone or entry.zone
+        entry.guild = api.ToString(info.guild) or entry.guild
+        entry.faction = api.ToString(info.faction) or entry.faction
         entry.updatedAt = now
         local text = identity.Trim(note)
         if text ~= "" then
@@ -78,11 +102,19 @@ function ns.CreateGrudgeService(deps)
             log.Print("Target player identity is currently restricted or unreadable.")
             return
         end
-        local class, level = units.Metadata("target")
+        local class, level, faction = units.Metadata("target")
+        if not units.Allegiance(faction) and not players.FindGrudge(key, name, realm) then
+            log.Print("The target's faction could not be read. Only opposing players can be added to the Grudge List.")
+            return
+        end
         local text = identity.Trim(message)
-        grudges.Add({
+        local added = grudges.Add({
             displayKey = key, name = name, realm = realm, class = class, level = level, zone = environment.Zone(),
+            guild = units.Guild("target"), faction = faction,
         }, text:match('^"(.-)"$') or text)
+        if not added then
+            return
+        end
         -- Marking a player is a deliberate interaction: they are a death candidate from now on.
         encounters.Track("target", "Manual Target")
     end

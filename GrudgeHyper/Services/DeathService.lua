@@ -8,11 +8,11 @@ local RECAP_ATTEMPTS = 3          -- first try plus two one-second waits
 local RECAP_RETRY_SECONDS = 1.0
 local STUCK_WAIT_SECONDS = 10     -- a wait older than this is abandoned so later deaths still record
 
---- deps: database, journal, servers, players, identity, environment, deathRecap, rulesets, settings, clock, bus, log
+--- deps: database, journal, servers, players, identity, environment, layers, deathRecap, rulesets, settings, clock, bus, log
 function ns.CreateDeathService(deps)
     local database, journal, servers, players = deps.database, deps.journal, deps.servers, deps.players
     local identity, environment, recap = deps.identity, deps.environment, deps.deathRecap
-    local rulesets, settings, clock = deps.rulesets, deps.settings, deps.clock
+    local layers, rulesets, settings, clock = deps.layers, deps.rulesets, deps.settings, deps.clock
     local bus, log = deps.bus, deps.log
     local waitingSince, lastRecordedAt = nil, 0
     local lastRecap
@@ -25,11 +25,11 @@ function ns.CreateDeathService(deps)
 
     -- Returns the known player behind a recap source and where they are known from.
     local function MatchSource(event)
-        local entry = players.FindEncounter(event.sourceName, event.rawSource)
+        local entry = players.FindEncounter(event.sourceName)
         if entry then
             return entry.isPlayer ~= false and entry or nil, "candidate history"
         end
-        return players.FindGrudge(identity.Split(event.rawSource)), "Grudge List"
+        return players.FindGrudge(event.sourceName), "Grudge List"
     end
 
     local function NewCandidateList(now)
@@ -55,6 +55,9 @@ function ns.CreateDeathService(deps)
             end
             if known.class and known.class ~= "Unknown" then candidate.class = known.class end
             if known.zone and known.zone ~= "" then candidate.zone = known.zone end
+            candidate.guild = known.guild or candidate.guild
+            candidate.faction = known.faction or candidate.faction
+            candidate.layerId = known.layerId or candidate.layerId
             candidate.level = known.level or candidate.level
             candidate.lastSeen = known.lastSeen or candidate.lastSeen
             return candidate
@@ -142,9 +145,6 @@ function ns.CreateDeathService(deps)
         log.Trace("death recap read: id=%s table=%s rawEvents=%s namedSources=%s",
             summary.recapId or "default", summary.tableReturned, summary.rawEvents, summary.namedEvents)
         local candidates = CollectCandidates(events, now)
-        for _, event in ipairs(events) do
-            event.rawSource = nil -- matching detail, not part of the saved record
-        end
 
         lastRecordedAt = now
         rulesets.RegisterCharacter()
@@ -156,7 +156,7 @@ function ns.CreateDeathService(deps)
             id = "death_" .. now .. "_" .. (#journal.Deaths() + 1),
             timestamp = now, zone = environment.Zone(), server = servers.ActiveKey(),
             characterFullName = character, players = candidates, recapEvents = events,
-            pvpZone = context.pvpZone, warMode = context.warMode,
+            layerId = layers.Current(), pvpZone = context.pvpZone, warMode = context.warMode,
         }
         journal.AddDeath(record)
         log.Trace("death recorded: candidates=%d recapConfirmed=%d", #candidates, confirmed)

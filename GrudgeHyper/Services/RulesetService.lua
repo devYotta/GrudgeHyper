@@ -37,6 +37,7 @@ function ns.CreateRulesetService(deps)
         Activate(rulesets.Detect())
         ns.Schema.Migrate(database.Root(), servers.Active(), identity, servers.OwnCharacterName())
         servers.Active() -- counts migrated logs into the tallies
+        servers.RepairDeaths()
     end
 
     function rulesets.RegisterCharacter()

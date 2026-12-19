@@ -2,9 +2,9 @@
 -- Read-only gateway to Blizzard's C_DamageMeter session list. Never resets Blizzard's meter.
 local _, ns = ...
 
---- deps: safeApi, identity
+--- deps: safeApi, identity, units
 function ns.CreateDamageMeter(deps)
-    local api, identity = deps.safeApi, deps.identity
+    local api, identity, units = deps.safeApi, deps.identity, deps.units
     local meter = {}
 
     function meter.IsAvailable()
@@ -51,6 +51,55 @@ function ns.CreateDamageMeter(deps)
             ids[#ids + 1] = SessionId(info)
         end
         return ids
+    end
+
+    --- ID of the newest session, or nil.
+    function meter.LatestSessionId()
+        local raw = RawSessions()
+        return raw[#raw] and SessionId(raw[#raw]) or nil
+    end
+
+    -- Players have a class; NPCs have none. Pets are not counted as a second attacker.
+    local function IsPlayerSource(details)
+        local class = api.ToString(details.unitClassFilename)
+        return class ~= nil and class ~= ""
+            and not (api.IsReadable(details.isMob) and details.isMob == true)
+            and not (api.IsReadable(details.isPet) and details.isPet == true)
+    end
+
+    --- Names of the players who damaged `ownGuid` in a session, or nil while the data is unavailable or secret.
+    function meter.PlayerAttackers(sessionId, ownGuid)
+        local kind = type(Enum) == "table" and type(Enum.DamageMeterType) == "table" and Enum.DamageMeterType.DamageTaken
+        if not kind or not ownGuid or not api.Has(C_DamageMeter, "GetCombatSessionSourceFromID") then
+            return nil
+        end
+        local ok, source = api.Call(C_DamageMeter.GetCombatSessionSourceFromID, sessionId, kind, ownGuid)
+        if not ok or not api.IsReadable(source) or type(source) ~= "table"
+            or not api.IsReadable(source.combatSpells) or type(source.combatSpells) ~= "table" then
+            return nil
+        end
+        local names, seen = {}, {}
+        local ownName = identity.Canonical((units.PlayerKey("player")))
+        for _, spell in ipairs(source.combatSpells) do
+            if not api.IsReadable(spell) or type(spell) ~= "table" then
+                return nil
+            end
+            local details = spell.combatSpellDetails
+            if api.IsSecret(details) then
+                return nil
+            end
+            if type(details) == "table" then
+                if api.IsSecret(details.unitName) or api.IsSecret(details.unitClassFilename) then
+                    return nil
+                end
+                local name = identity.Clean(details.unitName)
+                if name ~= "" and not seen[name] and IsPlayerSource(details) and identity.Canonical(name) ~= ownName then
+                    seen[name] = true
+                    names[#names + 1] = name
+                end
+            end
+        end
+        return names
     end
 
     function meter.Sessions()

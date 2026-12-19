@@ -3,15 +3,15 @@
 local _, ns = ...
 
 local SECTIONS = {
-    { id = "overview", label = "Overview", width = 120, icon = "INV_Misc_Book_09",
+    { id = "overview", label = "Overview", width = 120,
       tip = "Your rank, progress, debts, challenges and latest events at a glance." },
-    { id = "debts", label = "Blood Debts", width = 130, icon = "INV_Misc_Note_01",
+    { id = "debts", label = "Blood Debts", width = 130,
       tip = "Players who defeated you (recap-confirmed) and what you owe each other." },
-    { id = "nemeses", label = "Hall of Nemeses", width = 150, icon = "INV_Sword_27",
+    { id = "nemeses", label = "Hall of Nemeses", width = 150,
       tip = "Your personal rival rankings and dossiers." },
-    { id = "achievements", label = "Achievements", width = 136, icon = "INV_Jewelry_Ring_03",
+    { id = "achievements", label = "Achievements", width = 136,
       tip = "Local, cosmetic milestones and their epithets." },
-    { id = "chronicle", label = "Chronicle", width = 118, icon = "INV_Misc_Book_11",
+    { id = "chronicle", label = "Chronicle", width = 118,
       tip = "The story of your rivalries, written from confirmed events only." },
 }
 local ACTIVE = {
@@ -71,8 +71,7 @@ function ns.CreateVengeanceTab(deps)
         button.icon = button:CreateTexture(nil, "ARTWORK")
         button.icon:SetSize(18, 18)
         button.icon:SetPoint("LEFT", button, "LEFT", 7, 0)
-        button.icon:SetTexture("Interface\\Icons\\" .. section.icon)
-        button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ns.Icons.Apply(button.icon, ns.Icons.SECTIONS[section.id])
         button.label = widgets.CreateText(button, "GameFontNormalSmall", "LEFT", button.icon, "RIGHT", 5, 0, section.width - 34)
         button.label:SetText(section.label)
         button:SetScript("OnClick", function() nav.ShowSection(section.id) end)

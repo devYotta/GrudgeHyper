@@ -3,7 +3,7 @@
 local _, ns = ...
 
 local Theme, Rules, Shared = ns.Theme, ns.VengeanceRules, ns.VengeanceUI
-local ICONS = Shared.ICONS
+local Icons = ns.Icons
 local ACCENTS = {
     gold = { 1.0, 0.76, 0.30 }, green = { 0.48, 0.88, 0.52 }, red = { 1.0, 0.34, 0.25 }, blue = { 0.58, 0.72, 1.0 },
 }
@@ -64,22 +64,22 @@ function ns.CreateVengeanceOverview(deps, nav)
         local crest = frame:CreateTexture(nil, "ARTWORK")
         crest:SetPoint("TOPLEFT", frame, "TOPLEFT", 7, -7)
         crest:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -7, 7)
-        crest:SetTexture(Shared.Art("vh_neutral_crest", ICONS.skull))
-        crest:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        Icons.Apply(crest, Icons.CREST)
     end
 
     local function BuildHero(parent)
         local frame = widgets.CreateInset(parent, 0, 0, 828, 88)
-        if Rules.CUSTOM_ART then
+        local background = ns.Assets.HERO_BANNER
+        if background then
             local art = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
             art:SetAllPoints(frame)
-            art:SetTexture(Shared.Art("vh_hero_banner"))
+            art:SetTexture(background)
             art:SetAlpha(0.72)
         end
         local base = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
         base:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
         base:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
-        base:SetColorTexture(0.10, 0.035, 0.025, Rules.CUSTOM_ART and 0.48 or 0.80)
+        base:SetColorTexture(0.10, 0.035, 0.025, background and 0.48 or 0.80)
         -- Ember glow along the bottom edge: three additive strips of { height, strength }.
         for _, strip in ipairs({ { 26, 0.10 }, { 16, 0.12 }, { 7, 0.14 } }) do
             local ember = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
@@ -142,8 +142,7 @@ function ns.CreateVengeanceOverview(deps, nav)
         local image = card:CreateTexture(nil, "ARTWORK")
         image:SetSize(32, 32)
         image:SetPoint("LEFT", card, "LEFT", 10, 0)
-        image:SetTexture(icon)
-        image:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        Icons.Apply(image, icon)
         local value = widgets.CreateText(card, "GameFontNormalLarge", "TOPLEFT", card, "TOPLEFT", 52, -10, width - 60)
         value:SetTextColor(accent[1], accent[2], accent[3])
         widgets.CreateText(card, "GameFontDisableSmall", "TOPLEFT", card, "TOPLEFT", 52, -34, width - 60):SetText(caption)
@@ -153,19 +152,19 @@ function ns.CreateVengeanceOverview(deps, nav)
 
     local function BuildCards(parent)
         cards = {
-            points = BuildCard(parent, 1, ICONS.coin, ACCENTS.gold, "VENGEANCE POINTS", "Vengeance Points", {
+            points = BuildCard(parent, 1, Icons.CARDS.points, ACCENTS.gold, "VENGEANCE POINTS", "Vengeance Points", {
                 "Your local progression score. It is not Blizzard Honor, currency, reputation or an achievement.",
                 "Hover the help button in the banner for the full scoring rules.",
             }),
-            kills = BuildCard(parent, 2, ICONS.victory, ACCENTS.green, "CONFIRMED VICTORIES", "Confirmed victories", {
+            kills = BuildCard(parent, 2, Icons.CARDS.kills, ACCENTS.green, "CONFIRMED VICTORIES", "Confirmed victories", {
                 "Open-world honorable kills recorded by " .. ns.DISPLAY_NAME .. ".",
                 "Battleground and arena activity is excluded.",
             }),
-            debts = BuildCard(parent, 3, Shared.Art("vh_blood_debt_icon", ICONS.debt), ACCENTS.red, "ACTIVE BLOOD DEBTS", "Active Blood Debts", {
+            debts = BuildCard(parent, 3, Icons.CARDS.debts, ACCENTS.red, "ACTIVE BLOOD DEBTS", "Active Blood Debts", {
                 "A debt is created only when a death recap clearly attributes your death to an opposing player.",
                 "Possible candidates never create debts or penalties.",
             }, "Click to open Blood Debts.", OpenSection("debts")),
-            nemeses = BuildCard(parent, 4, Shared.Art("vh_nemesis_icon", ICONS.nemesis), ACCENTS.blue, "RECORDED NEMESES", "Recorded nemeses", {
+            nemeses = BuildCard(parent, 4, Icons.CARDS.nemeses, ACCENTS.blue, "RECORDED NEMESES", "Recorded nemeses", {
                 "Rivals with confirmed kills, recap-attributed deaths, or existing Grudge List tallies.",
                 "Nearby enemies are never added automatically.",
             }, "Click to open the Hall of Nemeses.", OpenSection("nemeses")),

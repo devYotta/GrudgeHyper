@@ -13,4 +13,4 @@ ns.LEGACY_DB_NAME = "CamelGrudgeDB" -- 1.x data, imported once (see Data/Databas
 
 -- Prefix for named frames and the base path for bundled media.
 ns.FRAME_PREFIX = "GrudgeHyper"
-ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\"
+ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\UI\\Assets\\"
