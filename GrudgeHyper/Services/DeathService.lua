@@ -1,0 +1,210 @@
+-- GrudgeHyper Services/DeathService.lua
+-- Records each death together with the players who may have caused it. A player counts as "confirmed"
+-- only when the death recap names them AND they are already known (recent encounter or Grudge List);
+-- everyone else seen recently is listed as merely possible.
+local _, ns = ...
+
+local RECAP_ATTEMPTS = 3          -- first try plus two one-second waits
+local RECAP_RETRY_SECONDS = 1.0
+local STUCK_WAIT_SECONDS = 10     -- a wait older than this is abandoned so later deaths still record
+
+--- deps: database, journal, servers, players, identity, environment, deathRecap, rulesets, settings, clock, bus, log
+function ns.CreateDeathService(deps)
+    local database, journal, servers, players = deps.database, deps.journal, deps.servers, deps.players
+    local identity, environment, recap = deps.identity, deps.environment, deps.deathRecap
+    local rulesets, settings, clock = deps.rulesets, deps.settings, deps.clock
+    local bus, log = deps.bus, deps.log
+    local waitingSince, lastRecordedAt = nil, 0
+    local lastRecap
+    local deaths = {}
+
+    --- Summary of the last recap read, for /ghyper debug.
+    function deaths.LastRecap()
+        return lastRecap
+    end
+
+    -- Returns the known player behind a recap source and where they are known from.
+    local function MatchSource(event)
+        local entry = players.FindEncounter(event.sourceName, event.rawSource)
+        if entry then
+            return entry.isPlayer ~= false and entry or nil, "candidate history"
+        end
+        return players.FindGrudge(identity.Split(event.rawSource)), "Grudge List"
+    end
+
+    local function NewCandidateList(now)
+        local byCanonical, ordered = {}, {}
+        local list = {}
+
+        -- Finds or creates the candidate for a known player and copies over what is known.
+        function list.Add(known, fallbackKey)
+            local fullKey, name, realm = identity.Split(known.displayKey or known.key or fallbackKey, known.name, known.realm)
+            local canonical = string.lower(fullKey)
+            if not identity.IsUsable(canonical) then
+                return nil
+            end
+            local candidate = byCanonical[canonical]
+            if not candidate then
+                candidate = {
+                    key = canonical, displayKey = fullKey, name = name, realm = realm,
+                    class = "Unknown", level = "?", zone = environment.Zone(), lastSeen = now,
+                    recapConfirmed = false, sources = {}, source = "",
+                }
+                byCanonical[canonical] = candidate
+                ordered[#ordered + 1] = candidate
+            end
+            if known.class and known.class ~= "Unknown" then candidate.class = known.class end
+            if known.zone and known.zone ~= "" then candidate.zone = known.zone end
+            candidate.level = known.level or candidate.level
+            candidate.lastSeen = known.lastSeen or candidate.lastSeen
+            return candidate
+        end
+
+        function list.AddSource(candidate, text)
+            for _, existing in ipairs(candidate.sources) do
+                if existing == text then return end
+            end
+            candidate.sources[#candidate.sources + 1] = text
+        end
+
+        function list.Finish()
+            for _, candidate in ipairs(ordered) do
+                candidate.source = table.concat(candidate.sources, ", ")
+            end
+            table.sort(ordered, function(a, b)
+                if a.recapConfirmed ~= b.recapConfirmed then return a.recapConfirmed end
+                return (a.lastSeen or 0) > (b.lastSeen or 0)
+            end)
+            return ordered
+        end
+        return list
+    end
+
+    local function CollectCandidates(events, now)
+        local list, traced = NewCandidateList(now), {}
+        for _, event in ipairs(events) do
+            local known, matchedBy = MatchSource(event)
+            if not traced[event.sourceName] then
+                traced[event.sourceName] = true
+                log.Trace("recap source '%s': %s", event.sourceName,
+                    known and ("confirmed via " .. matchedBy) or "not a tracked player (ignored)")
+            end
+            local candidate = known and list.Add(known, event.sourceName)
+            if candidate then
+                candidate.recapConfirmed = true
+                list.AddSource(candidate, "Death Recap (" .. event.spellName
+                    .. (matchedBy == "Grudge List" and ", Grudge List" or "") .. ")")
+            end
+        end
+        local retention = settings.Number("historyRetentionSeconds")
+        for key, entry in pairs(players.Encounters()) do
+            if type(entry) == "table" and entry.isPlayer ~= false and now - (tonumber(entry.lastSeen) or 0) <= retention then
+                local candidate = list.Add(entry, key)
+                if candidate then
+                    list.AddSource(candidate, (entry.lastSource or "Manual Interaction") .. " (Possible)")
+                end
+            end
+        end
+        return list.Finish()
+    end
+
+    -- Returns how many distinct players the recap confirmed.
+    local function CountConfirmed(candidates, now)
+        local count = 0
+        for _, candidate in ipairs(candidates) do -- candidates are already unique per canonical key
+            if candidate.recapConfirmed then
+                count = count + 1
+                players.CountTally("deaths", candidate.displayKey, candidate.name, candidate.realm, now)
+            end
+        end
+        return count
+    end
+
+    --- Stores the death that just happened, with or without an identified attacker.
+    function deaths.Record()
+        if not database.IsOpen() then
+            return nil
+        end
+        local pauseReason = environment.PauseReason()
+        if pauseReason then
+            log.Trace("death not recorded: logging paused (%s)", pauseReason)
+            return nil
+        end
+        local now = clock.Now()
+        local debounce = settings.Number("deathDebounceSeconds")
+        if now - lastRecordedAt < debounce then
+            log.Trace("death ignored: another death was recorded within %ss", debounce)
+            return nil
+        end
+
+        local events, summary = recap.Read()
+        lastRecap = summary
+        log.Trace("death recap read: id=%s table=%s rawEvents=%s namedSources=%s",
+            summary.recapId or "default", summary.tableReturned, summary.rawEvents, summary.namedEvents)
+        local candidates = CollectCandidates(events, now)
+        for _, event in ipairs(events) do
+            event.rawSource = nil -- matching detail, not part of the saved record
+        end
+
+        lastRecordedAt = now
+        rulesets.RegisterCharacter()
+        local character = servers.OwnCharacterName()
+        local lifetime = servers.CountLifetime("deaths", character)
+        local confirmed = CountConfirmed(candidates, now)
+        local context = environment.Context()
+        local record = {
+            id = "death_" .. now .. "_" .. (#journal.Deaths() + 1),
+            timestamp = now, zone = environment.Zone(), server = servers.ActiveKey(),
+            characterFullName = character, players = candidates, recapEvents = events,
+            pvpZone = context.pvpZone, warMode = context.warMode,
+        }
+        journal.AddDeath(record)
+        log.Trace("death recorded: candidates=%d recapConfirmed=%d", #candidates, confirmed)
+        bus.Publish(ns.Events.DEATH_RECORDED, record)
+
+        if #candidates == 0 then
+            log.Printf("Death saved for %s (attacker unresolved | Lifetime deaths: %d).", character, lifetime)
+        else
+            log.Printf("Death review saved for %s (%d candidate(s), %d recap-confirmed | Lifetime deaths: %d).",
+                character, #candidates, confirmed, lifetime)
+        end
+        return record
+    end
+
+    local function RecordReported()
+        local ok, err = pcall(deaths.Record)
+        if not ok then
+            log.ReportError("Death recording", err)
+            log.Print("|cffff6655Death recording error:|r " .. tostring(err))
+        end
+    end
+
+    --- PLAYER_DEAD. The recap may fill in a moment later, so wait up to ~2 seconds for it.
+    function deaths.OnPlayerDead()
+        if not database.IsOpen() then
+            return
+        end
+        log.Trace("PLAYER_DEAD received | logging=%s", environment.PauseReason() or "active")
+        if waitingSince and clock.Now() - waitingSince < STUCK_WAIT_SECONDS then
+            return
+        end
+        if not clock.HasTimers() then
+            RecordReported()
+            return
+        end
+        waitingSince = clock.Now()
+        local function Try(attempt)
+            local ok, ready = pcall(recap.IsReady)
+            if not ok or ready or attempt >= RECAP_ATTEMPTS then
+                waitingSince = nil
+                RecordReported()
+            else
+                log.Trace("death recap not ready yet (attempt %s), waiting 1s", attempt)
+                clock.After(RECAP_RETRY_SECONDS, function() Try(attempt + 1) end)
+            end
+        end
+        Try(1)
+    end
+
+    return deaths
+end

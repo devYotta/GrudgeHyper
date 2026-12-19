@@ -1,0 +1,139 @@
+-- GrudgeHyper Services/EncounterService.lua
+-- Remembers opposing players the user deliberately targeted or hovered. They become death candidates
+-- and let a later kill signal be tied to a real player. Nothing is scanned or polled.
+local _, ns = ...
+
+local MAX_CACHED_GUIDS = 200
+
+--- deps: players, identity, units, environment, settings, clock, bus, log
+function ns.CreateEncounterService(deps)
+    local players, identity, units = deps.players, deps.identity, deps.units
+    local environment, settings, clock = deps.environment, deps.settings, deps.clock
+    local bus, log = deps.bus, deps.log
+    local guidToKey, guidOrder = {}, {} -- session only, never saved
+    local pendingToken, pendingTimer
+    local encounters = {}
+
+    local function CacheGUID(unit, fullKey)
+        local guid = units.GUID(unit)
+        if not guid then
+            return
+        end
+        if not guidToKey[guid] then
+            guidOrder[#guidOrder + 1] = guid
+            if #guidOrder > MAX_CACHED_GUIDS then
+                guidToKey[table.remove(guidOrder, 1)] = nil
+            end
+        end
+        guidToKey[guid] = fullKey
+    end
+
+    --- Identity of a recently inspected player, even after the target changed.
+    function encounters.KeyForGUID(guid)
+        return guidToKey[guid]
+    end
+
+    --- A grudged player is tracked by definition, even when hostility checks are inconclusive.
+    function encounters.IsGrudgedUnit(unit)
+        if not units.IsPlayer(unit) then
+            return false
+        end
+        local key, name, realm = units.PlayerKey(unit)
+        return key ~= nil and players.FindGrudge(key, name, realm) ~= nil
+    end
+
+    function encounters.IsTrackable(unit)
+        return units.IsOpposingPlayer(unit) or encounters.IsGrudgedUnit(unit)
+    end
+
+    --- Records the unit as a recent encounter. Returns the entry, or nil when it does not qualify.
+    function encounters.Track(unit, source)
+        local function Skip(...)
+            if unit == "target" then log.Trace(...) end
+            return nil
+        end
+        local pauseReason = environment.PauseReason()
+        if pauseReason then
+            return Skip("target not logged: logging paused (%s)", pauseReason)
+        end
+        if not units.IsPlayer(unit) then
+            return nil
+        end
+        local key, name, realm = units.PlayerKey(unit)
+        if not key then
+            return Skip("target not logged: player identity is restricted or unreadable")
+        end
+        local grudged = players.FindGrudge(key, name, realm) ~= nil
+        if not grudged and not units.IsOpposingPlayer(unit) then
+            return Skip("target %s not logged: not an opposing player (run /ghyper probe)", key)
+        end
+
+        local now = clock.Now()
+        local class, level, faction = units.Metadata(unit)
+        local entry, storageKey = players.FindEncounter(key, name, realm)
+        storageKey = storageKey or identity.Canonical(key, name, realm)
+        entry = entry or { firstSeen = now }
+        entry.key = storageKey
+        entry.displayKey = key
+        entry.name = name
+        entry.realm = realm or entry.realm or ""
+        entry.isPlayer = true
+        entry.class = class or entry.class or "Unknown"
+        entry.level = level or entry.level
+        entry.faction = faction or entry.faction
+        entry.zone = environment.Zone()
+        entry.lastSeen = now
+        entry.lastSource = source or "Manual"
+        players.SaveEncounter(storageKey, entry)
+        CacheGUID(unit, key)
+
+        if unit == "target" then
+            log.Trace("target logged as death candidate: %s (on Grudge List=%s)", key, grudged)
+        end
+        bus.Publish(ns.Events.ENCOUNTERS_CHANGED)
+        return entry
+    end
+
+    -- Something stable that tells two hovered players apart.
+    local function MouseoverToken()
+        if not units.IsPlayer("mouseover") then
+            return nil
+        end
+        return units.GUID("mouseover") or units.PlayerKey("mouseover")
+    end
+
+    --- Debounced: only a player still under the cursor after the delay is recorded.
+    function encounters.OnMouseover()
+        local token = MouseoverToken()
+        if pendingTimer then
+            if token ~= nil and token == pendingToken then
+                return -- already waiting for this player
+            end
+            pendingTimer.Cancel()
+            pendingTimer = nil
+        end
+        pendingToken = token
+        if not token then
+            return
+        end
+        local function Settle()
+            pendingTimer = nil
+            if MouseoverToken() == token then
+                encounters.Track("mouseover", "Mouseover")
+                bus.Publish(ns.Events.MOUSEOVER_SETTLED)
+            end
+        end
+        if clock.HasTimers() then
+            pendingTimer = clock.After(settings.Number("mouseoverDebounceSeconds"), Settle)
+        else
+            Settle()
+        end
+    end
+
+    bus.Subscribe(ns.Events.DATA_RESET, function()
+        if pendingTimer then pendingTimer.Cancel() end
+        pendingTimer, pendingToken = nil, nil
+    end)
+
+    return encounters
+end

@@ -1,0 +1,39 @@
+-- GrudgeHyper Data/Defaults.lua
+-- Every setting and its default, in one place. Missing keys are filled in when the database opens.
+local _, ns = ...
+
+ns.DEFAULTS = {
+    -- Retention and limits
+    historyRetentionSeconds = 600,
+    maxManualHistory = 300,
+    maxGrudgeNotes = 20,
+    maxDeathHistory = 200,
+    maxKillHistory = 200,
+    maxCombatSessions = 100,
+    minCombatDurationSeconds = 10,
+    deathDebounceSeconds = 3,
+    -- Alerts
+    mouseoverDebounceSeconds = 0.4,
+    alertCooldownSeconds = 30,
+    maxAlertSoundSeconds = 3.0,
+    showTargetBadge = true,
+    playTargetSound = true,
+    soundPreset = "horn_queue",
+    announceTargetInChat = true,
+    announceMouseoverInChat = false,
+    -- Window and minimap
+    minUiAlpha = 0.45,
+    maxUiAlpha = 1.00,
+    defaultUiAlpha = 0.94,
+    minimapRimOffset = 8,
+    minimapAngle = 225,
+    showMinimapButton = true,
+    -- Vengeance Hall
+    vhNotifications = true,   -- toast for rank-ups / achievements / challenges / new debts
+    vhRankSound = false,      -- short sound on rank-up
+    vhTargetStatus = true,    -- WANTED / NEMESIS / AVENGED beside the target frame
+    vhShowChallenges = true,  -- daily / weekly challenges on the Overview
+    -- Kill banner
+    killBannerEnabled = true,
+    killBannerSound = false,
+}

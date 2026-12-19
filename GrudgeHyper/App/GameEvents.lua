@@ -1,0 +1,126 @@
+-- GrudgeHyper App/GameEvents.lua
+-- The boundary between WoW and the addon: the only place that listens to game events. Each event is
+-- translated into one or two service calls; what happens next travels on the internal bus.
+local _, ns = ...
+
+--- Plumbing: one frame, guarded registration, isolated handlers. deps: log
+function ns.CreateGameEvents(deps)
+    local log = deps.log
+    local frame = CreateFrame("Frame")
+    local handlers, received = {}, {}
+    local gameEvents = {}
+
+    frame:SetScript("OnEvent", function(_, event, ...)
+        received[event] = (received[event] or 0) + 1
+        local ok, err = pcall(handlers[event], ...)
+        if not ok then
+            log.ReportError("Event " .. event, err)
+        end
+    end)
+
+    --- Events this client does not know are skipped. Returns whether the event is registered.
+    function gameEvents.On(event, handler)
+        local ok = pcall(frame.RegisterEvent, frame, event)
+        if ok then
+            handlers[event] = handler
+        end
+        return ok
+    end
+
+    --- registered, number received this session (for /ghyper debug)
+    function gameEvents.Status(event)
+        return handlers[event] ~= nil, received[event] or 0
+    end
+
+    return gameEvents
+end
+
+--- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, sessions, players, servers, units,
+---       environment, sounds, minimap, database, clock, bus, log
+function ns.CreateEventRouter(deps)
+    local on = deps.gameEvents.On
+    local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
+    local kills, deaths, sessions, players = deps.kills, deps.deaths, deps.sessions, deps.players
+    local servers, units, environment = deps.servers, deps.units, deps.environment
+    local sounds, minimap, database = deps.sounds, deps.minimap, deps.database
+    local clock, bus, log = deps.clock, deps.bus, deps.log
+    local E = ns.Events
+
+    -- Lifecycle ------------------------------------------------------------------------------------
+
+    local function Initialize()
+        if database.IsOpen() then
+            return
+        end
+        maintenance.Open()
+        minimap.Create()
+        clock.Every(60, players.PruneEncounters)
+    end
+
+    on("ADDON_LOADED", function(loadedName)
+        if loadedName == ns.addonName then Initialize() end
+    end)
+
+    on("PLAYER_LOGIN", function()
+        units.RefreshPlayerFaction()
+        Initialize() -- only if ADDON_LOADED was missed
+        environment.RefreshZone()
+        rulesets.RegisterCharacter()
+        bus.Publish(E.TARGET_STALE)
+        log.Printf("Loaded v%s (%s — %s). Use /ghyper or /grudge \"note\".",
+            ns.VERSION, servers.ActiveKey(), servers.OwnCharacterName())
+    end)
+
+    on("PLAYER_ENTERING_WORLD", function()
+        units.RefreshPlayerFaction()
+        environment.RefreshZone()
+        rulesets.RegisterCharacter()
+        bus.Publish(E.WORLD_ENTERED)
+    end)
+
+    on("PLAYER_LOGOUT", function()
+        players.PruneEncounters()
+        sounds.Stop()
+    end)
+
+    -- Player and world state -----------------------------------------------------------------------
+
+    for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
+        on(event, environment.RefreshZone)
+    end
+    on("PLAYER_LEVEL_UP", rulesets.RegisterCharacter)
+    on("PLAYER_REGEN_DISABLED", sessions.OnCombatStart)
+    on("PLAYER_REGEN_ENABLED", sessions.OnCombatEnd)
+    on("UI_SCALE_CHANGED", minimap.UpdatePosition)
+
+    local pauseReason
+    for _, event in ipairs({
+        "ADDON_RESTRICTION_STATE_CHANGED", "PVP_MATCH_ACTIVE", "PVP_MATCH_INACTIVE", "PLAYER_JOINED_PVP_MATCH",
+    }) do
+        on(event, function()
+            local reason = environment.PauseReason()
+            if reason ~= pauseReason then
+                pauseReason = reason
+                log.Trace("logging state changed (%s): %s", event, reason and ("PAUSED - " .. reason) or "active")
+                bus.Publish(E.LOGGING_STATE_CHANGED, reason)
+            end
+        end)
+    end
+
+    -- Encounters, kills and deaths -----------------------------------------------------------------
+
+    on("PLAYER_TARGET_CHANGED", function()
+        if database.IsOpen() then
+            encounters.Track("target", "Manual Target")
+            bus.Publish(E.TARGET_CHANGED)
+        end
+    end)
+    on("UPDATE_MOUSEOVER_UNIT", encounters.OnMouseover)
+    on("PARTY_KILL", kills.OnPartyKill)
+    on("CHAT_MSG_COMBAT_HOSTILE_DEATH", kills.OnSlainMessage)
+    on("CHAT_MSG_COMBAT_HONOR_GAIN", kills.OnHonorMessage)
+    on("PLAYER_PVP_KILLS_CHANGED", kills.OnKillCounterChanged)
+    on("PLAYER_DEAD", deaths.OnPlayerDead)
+
+    return { Initialize = Initialize }
+end

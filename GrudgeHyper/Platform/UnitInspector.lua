@@ -1,0 +1,144 @@
+-- GrudgeHyper Platform/UnitInspector.lua
+-- Read-only, secret-safe questions about a unit token. Returns plain Lua values or nil.
+local _, ns = ...
+
+--- deps: safeApi, identity
+function ns.CreateUnitInspector(deps)
+    local api, identity = deps.safeApi, deps.identity
+    local playerFaction
+    local units = {}
+
+    function units.CanInspectIdentity(unit)
+        if api.Has(C_Secrets, "ShouldUnitIdentityBeSecret") then
+            local ok, isSecret = api.Call(C_Secrets.ShouldUnitIdentityBeSecret, unit)
+            -- The answer itself may be secret, so it is checked before being tested for truth.
+            if ok and api.IsReadable(isSecret) and isSecret then
+                return false
+            end
+        end
+        return true
+    end
+
+    --- fullKey ("Name-Realm" or "Name"), name, realm - or nil when the identity is not readable.
+    function units.PlayerKey(unit)
+        if not units.CanInspectIdentity(unit) then
+            return nil
+        end
+        local ok, rawName, rawRealm = api.Call(UnitName, unit)
+        if not ok then
+            return nil
+        end
+        local name = identity.Clean(rawName)
+        if name == "" then
+            return nil
+        end
+        local realm = identity.Clean(rawRealm)
+        if realm ~= "" then
+            return name .. "-" .. realm, name, realm
+        end
+        return name, name, nil
+    end
+
+    function units.Exists(unit)
+        local ok, exists = api.Call(UnitExists, unit)
+        return (ok and api.IsReadable(exists) and exists) and true or false
+    end
+
+    function units.IsPlayer(unit)
+        if not units.Exists(unit) then
+            return false
+        end
+        local ok, isPlayer = api.Call(UnitIsPlayer, unit)
+        return ok and api.IsReadable(isPlayer) and isPlayer == true
+    end
+
+    function units.IsDead(unit)
+        local ok, dead = api.Call(UnitIsDead, unit)
+        return ok and api.IsReadable(dead) and dead == true
+    end
+
+    --- The value itself if it is a readable, non-empty GUID string, else nil.
+    function units.ReadableGUID(value)
+        if not api.IsReadable(value) or type(value) ~= "string" or value == "" then
+            return nil
+        end
+        return value
+    end
+
+    function units.GUID(unit)
+        local ok, guid = api.Call(UnitGUID, unit)
+        if not ok then
+            return nil
+        end
+        return units.ReadableGUID(guid)
+    end
+
+    --- Name lookup for a player GUID reported by the client itself.
+    function units.PlayerKeyFromGUID(guid)
+        local ok, _, _, _, _, _, rawName, rawRealm = api.Call(GetPlayerInfoByGUID, guid)
+        local name = ok and api.ToString(rawName) or nil
+        if not name or name == "" then
+            return nil
+        end
+        local realm = api.ToString(rawRealm)
+        if realm and realm ~= "" then
+            return name .. "-" .. realm
+        end
+        return name
+    end
+
+    function units.RefreshPlayerFaction()
+        local ok, faction = api.Call(UnitFactionGroup, "player")
+        playerFaction = ok and api.ToString(faction) or playerFaction
+        return playerFaction
+    end
+
+    function units.PlayerFaction()
+        return playerFaction
+    end
+
+    local function IsHostileBy(query, unit)
+        local ok, hostile = api.Call(query, "player", unit)
+        return ok and api.IsReadable(hostile) and hostile == true
+    end
+
+    function units.IsOpposingPlayer(unit)
+        if not units.IsPlayer(unit) then
+            return false
+        end
+        -- Two units may only be compared when the client permits it (secret-value rules).
+        local canCompare = not api.Has(C_Secrets, "CanCompareUnitTokens")
+            or api.QueryBool(C_Secrets.CanCompareUnitTokens, "player", unit) ~= false
+        if canCompare and (IsHostileBy(UnitIsEnemy, unit) or IsHostileBy(UnitCanAttack, unit)) then
+            return true
+        end
+        local own = playerFaction or units.RefreshPlayerFaction()
+        local ok, rawFaction = api.Call(UnitFactionGroup, unit)
+        local faction = ok and api.ToString(rawFaction) or nil
+        return faction ~= nil and own ~= nil and faction ~= own
+    end
+
+    --- classFile, level, faction (each may be nil).
+    function units.Metadata(unit)
+        if not units.CanInspectIdentity(unit) then
+            return nil, nil, nil
+        end
+        local okClass, _, rawClass = api.Call(UnitClass, unit)
+        local okLevel, rawLevel = api.Call(UnitLevel, unit)
+        local okFaction, rawFaction = api.Call(UnitFactionGroup, unit)
+        local level = okLevel and api.ToNumber(rawLevel) or nil
+        if level and level <= 0 then
+            level = nil
+        end
+        return okClass and api.ToString(rawClass) or nil, level, okFaction and api.ToString(rawFaction) or nil
+    end
+
+    --- The logged-in character's short name.
+    function units.OwnName()
+        local ok, rawName = api.Call(UnitName, "player")
+        local name = ok and identity.Clean(rawName) or ""
+        return name ~= "" and name or "Player"
+    end
+
+    return units
+end

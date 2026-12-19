@@ -1,0 +1,86 @@
+## Interface: 16001
+## Title: GrudgeHyper
+## Notes: Local PvP encounter ledger, death recap review, personal Grudge List, and Vengeance Hall (Blood Debts, ranks, nemeses) for WoW Forever.
+## Author: Yotta
+## Version: 1.0.0-alpha
+## IconTexture: Interface\AddOns\GrudgeHyper\GrudgeHyperIcon
+## Category: PvP
+## SavedVariables: GrudgeHyperDB
+## OptionalDeps: CamelGrudge
+
+# 1. Core: namespace, event bus, DI container (no WoW API)
+Core\Namespace.lua
+Core\EventBus.lua
+Core\Container.lua
+
+# 2. Platform: the only files that read game state
+Platform\SafeApi.lua
+Platform\Clock.lua
+Platform\Logger.lua
+Platform\UnitInspector.lua
+Platform\PvPEnvironment.lua
+Platform\DeathRecap.lua
+Platform\DamageMeter.lua
+Platform\SoundPlayer.lua
+
+# 3. Domain: pure rules
+Domain\Util.lua
+Domain\Identity.lua
+Domain\Rulesets.lua
+Domain\Titles.lua
+Domain\KillRules.lua
+Domain\DeathAttribution.lua
+Domain\VengeanceRules.lua
+Domain\ChronicleText.lua
+
+# 4. Data: SavedVariables, schema, repositories
+Data\Defaults.lua
+Data\Schema.lua
+Data\VengeanceState.lua
+Data\Database.lua
+Data\Settings.lua
+Data\ServerRepository.lua
+Data\PlayerRepository.lua
+Data\JournalRepository.lua
+Data\VengeanceRepository.lua
+
+# 5. Services: use cases
+Services\RulesetService.lua
+Services\PlayerQueries.lua
+Services\EncounterService.lua
+Services\GrudgeService.lua
+Services\KillService.lua
+Services\DeathService.lua
+Services\CombatSessionService.lua
+Services\VengeanceProgress.lua
+Services\VengeanceService.lua
+Services\RivalQueries.lua
+Services\AlertService.lua
+Services\MaintenanceService.lua
+Services\DiagnosticsService.lua
+
+# 6. Presentation
+UI\Theme.lua
+UI\Widgets.lua
+UI\Dialogs.lua
+UI\ViewState.lua
+UI\RefreshScheduler.lua
+UI\TargetBadges.lua
+UI\Toast.lua
+UI\KillBanner.lua
+UI\MinimapButton.lua
+UI\Tabs\EncountersTab.lua
+UI\Tabs\DeathsTab.lua
+UI\Tabs\GrudgeTab.lua
+UI\Tabs\VengeanceShared.lua
+UI\Tabs\VengeanceOverview.lua
+UI\Tabs\VengeanceRivals.lua
+UI\Tabs\VengeanceRecords.lua
+UI\Tabs\VengeanceTab.lua
+UI\Tabs\ConfigTab.lua
+UI\MainWindow.lua
+
+# 7. App: composition root and game boundary
+App\GameEvents.lua
+App\SlashCommands.lua
+App\Bootstrap.lua

@@ -1,0 +1,87 @@
+-- GrudgeHyper Core/EventBus.lua
+-- Minimal publish/subscribe used for INTERNAL state changes. WoW game events never travel on it
+-- directly: App/GameEvents.lua translates them into service calls, and services publish the result.
+local _, ns = ...
+
+-- Closed list of internal events. Using a name that is not listed is an error, so typos fail loudly.
+ns.Events = {
+    KILL_RECORDED = "KILL_RECORDED",                 -- killRecord, sourceTag
+    KILL_DUPLICATE = "KILL_DUPLICATE",               -- existingKillRecord, sourceTag
+    DEATH_RECORDED = "DEATH_RECORDED",               -- deathRecord
+    GRUDGE_CHANGED = "GRUDGE_CHANGED",               -- "added" | "removed", canonicalKey
+    ENCOUNTERS_CHANGED = "ENCOUNTERS_CHANGED",
+    SESSIONS_CHANGED = "SESSIONS_CHANGED",
+    MOUSEOVER_SETTLED = "MOUSEOVER_SETTLED",         -- debounced player mouseover
+    TARGET_CHANGED = "TARGET_CHANGED",               -- the user selected another target
+    TARGET_STALE = "TARGET_STALE",                   -- same target, displayed status may be outdated
+    VENGEANCE_CHANGED = "VENGEANCE_CHANGED",
+    RANK_REACHED = "RANK_REACHED",                   -- rank definition
+    TOAST = "TOAST",                                 -- title, text, rgb
+    RULESET_CHANGED = "RULESET_CHANGED",             -- rulesetKey
+    SETTING_CHANGED = "SETTING_CHANGED",             -- key, value
+    LOGGING_STATE_CHANGED = "LOGGING_STATE_CHANGED", -- pauseReason or nil
+    LOGS_CLEARED = "LOGS_CLEARED",
+    DATA_RESET = "DATA_RESET",
+    WORLD_ENTERED = "WORLD_ENTERED",
+}
+
+--- deps.onError(event, err): receives every subscriber error.
+function ns.CreateEventBus(deps)
+    local onError = deps.onError
+    local subscribers = {}
+    local sequence = 0
+    local bus = {}
+
+    local function CheckEvent(event)
+        if type(event) ~= "string" or ns.Events[event] == nil then
+            error("unknown internal event: " .. tostring(event), 3)
+        end
+    end
+
+    --- Higher priority runs first; equal priorities run in subscription order.
+    --- Returns a function that removes the subscription.
+    function bus.Subscribe(event, handler, priority)
+        CheckEvent(event)
+        if type(handler) ~= "function" then
+            error("bus handler must be a function", 2)
+        end
+        sequence = sequence + 1
+        local entry = { handler = handler, priority = priority or 0, order = sequence }
+        -- Copy-on-write: a Publish that is already iterating keeps its own stable list.
+        local list = { entry }
+        for _, existing in ipairs(subscribers[event] or {}) do
+            list[#list + 1] = existing
+        end
+        table.sort(list, function(a, b)
+            if a.priority ~= b.priority then return a.priority > b.priority end
+            return a.order < b.order
+        end)
+        subscribers[event] = list
+        return function()
+            local kept = {}
+            for _, existing in ipairs(subscribers[event] or {}) do
+                if existing ~= entry then kept[#kept + 1] = existing end
+            end
+            subscribers[event] = kept
+        end
+    end
+
+    function bus.SubscribeMany(events, handler, priority)
+        for _, event in ipairs(events) do
+            bus.Subscribe(event, handler, priority)
+        end
+    end
+
+    --- Synchronous. One failing subscriber never prevents the others, or the publisher, from finishing.
+    function bus.Publish(event, ...)
+        CheckEvent(event)
+        for _, entry in ipairs(subscribers[event] or {}) do
+            local ok, err = pcall(entry.handler, ...)
+            if not ok and onError then
+                onError(event, err)
+            end
+        end
+    end
+
+    return bus
+end
