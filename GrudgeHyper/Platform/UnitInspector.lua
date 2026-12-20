@@ -132,6 +132,34 @@ function ns.CreateUnitInspector(deps)
         return OPPOSITE[own] == faction and "opposing" or nil
     end
 
+    --- "First Surname" of any readable player, the form the game uses for whispers.
+    function units.FullName(unit)
+        local key, name, surname = units.PlayerKey(unit)
+        return key and (surname and name .. " " .. surname or name) or nil
+    end
+
+    function units.IsSelf(unit)
+        return api.QueryBool(UnitIsUnit, "player", unit) == true or units.FullName(unit) == units.OwnFullName()
+    end
+
+    function units.IsOwnFaction(unit)
+        local ok, faction = api.Call(UnitFactionGroup, unit)
+        return units.Allegiance(ok and api.ToString(faction) or nil) == "own"
+    end
+
+    function units.InCombat()
+        return api.QueryBool(UnitAffectingCombat, "player") == true
+    end
+
+    --- Whether a group member is in the same copy of the world; nil when the game does not say.
+    function units.IsInSameWorld(unit)
+        local ok, reason = api.Call(UnitPhaseReason, unit)
+        if not ok or api.IsSecret(reason) then
+            return nil
+        end
+        return not api.IsReadable(reason)
+    end
+
     local function IsHostileBy(query, unit)
         local ok, hostile = api.Call(query, "player", unit)
         return ok and api.IsReadable(hostile) and hostile == true

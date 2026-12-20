@@ -24,6 +24,7 @@ ns.Events = {
     LOGS_CLEARED = "LOGS_CLEARED",
     DATA_RESET = "DATA_RESET",
     WORLD_ENTERED = "WORLD_ENTERED",
+    PROFILE_RECEIVED = "PROFILE_RECEIVED",           -- profile, isNew: first answer of this player
 }
 
 --- deps.onError(event, err): receives every subscriber error.

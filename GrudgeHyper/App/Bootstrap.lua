@@ -24,6 +24,7 @@ Register("environment", ns.CreatePvPEnvironment, { "safeApi" })
 Register("deathRecap", ns.CreateDeathRecap, { "safeApi", "identity", "units" })
 Register("meter", ns.CreateDamageMeter, { "safeApi", "identity", "units" })
 Register("gameEvents", ns.CreateGameEvents, { "log" })
+Register("messages", ns.CreateAddonMessages, { "safeApi", "identity", "environment", "clock", "log" })
 
 -- Data ---------------------------------------------------------------------------------------------
 Register("database", function() return ns.CreateDatabase({ globals = _G }) end)
@@ -57,6 +58,10 @@ Register("fights", ns.CreateFightService,
 Register("rivals", ns.CreateRivalQueries, { "vengeanceRepo", "players", "identity" })
 Register("alerts", ns.CreateAlertService,
     { "players", "queries", "identity", "units", "settings", "sounds", "clock", "bus", "log" })
+Register("profiles", ns.CreateProfileService,
+    { "messages", "vengeanceRepo", "progress", "identity", "units", "settings", "clock", "bus", "log" })
+Register("networkTest", ns.CreateNetworkTestService,
+    { "messages", "units", "identity", "safeApi", "settings", "clock", "log" })
 Register("maintenance", ns.CreateMaintenanceService,
     { "database", "servers", "players", "journal", "rulesets", "environment", "vengeance", "bus", "log" })
 Register("diagnostics", ns.CreateDiagnosticsService,
@@ -73,6 +78,9 @@ Register("badges", ns.CreateTargetBadges,
 Register("toast", ns.CreateToast, { "widgets", "settings", "clock", "bus" })
 Register("killBanner", ns.CreateKillBanner,
     { "widgets", "players", "rivals", "identity", "environment", "settings", "sounds", "clock", "bus", "log" })
+Register("playerTooltip", ns.CreatePlayerTooltip, { "safeApi", "units", "profiles", "bus" })
+Register("profilePanel", ns.CreateProfilePanel,
+    { "widgets", "profiles", "units", "safeApi", "clock", "log", "bus" })
 Register("encountersTab", ns.CreateEncountersTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "rivals", "journal", "servers",
       "identity", "environment", "settings", "clock" })
@@ -93,10 +101,11 @@ Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "
 
 -- App ----------------------------------------------------------------------------------------------
 Register("slash", ns.CreateSlashCommands,
-    { "database", "servers", "grudges", "window", "killBanner", "badges", "maintenance", "diagnostics",
-      "vengeance", "identity", "log" })
+    { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest",
+      "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
-      "servers", "units", "layers", "environment", "sounds", "minimap", "database", "clock", "bus", "log" })
+      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles",
+      "profilePanel", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

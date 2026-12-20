@@ -109,7 +109,7 @@ function W:RegisterEvent(event)
 end
 function W:AddMessage(message) table.insert(self.world.chat, message) end
 function W:SetOwner(owner) self.owner, self.lines = owner, {} end
-function W:AddLine(line) assert(type(line) == "string", "tooltip line must be text"); table.insert(self.lines, line) end
+function W:AddLine(line) assert(type(line) == "string", "tooltip line must be text"); self.lines = self.lines or {}; table.insert(self.lines, line) end
 function W:Click(button)
     if self.disabled then return false end
     if self.kind == "CheckButton" then self.checked = not self.checked end
@@ -245,6 +245,25 @@ function Mock.NewWorld(start)
     env.C_Timer = {
         After = function(delay, fn) table.insert(world.timers, { at = world.now + delay, fn = fn }) end,
         NewTicker = function(seconds, fn) local t = { every = seconds, at = world.now + seconds, fn = fn }; table.insert(world.tickers, t); return t end,
+    }
+
+    env.UnitIsUnit = function(a, b) return world.units[a] ~= nil and world.units[a] == world.units[b] end
+    env.UnitAffectingCombat = function() return world.combat == true end
+    env.UnitPhaseReason = function(token) return Unit(token).phase end
+    env.GetNumGuildMembers = function() return #(world.roster or {}) end
+    env.GetGuildRosterInfo = function(index) return world.roster[index] end
+    env.Enum.TooltipDataType = { Unit = 2 }
+    env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) assert(kind == 2); world.unitTooltip = fn end }
+    -- world.send(text, channel, target) returns a result code. Without it, every message is accepted and lost.
+    world.outbox = {}
+    env.C_ChatInfo = {
+        RegisterAddonMessagePrefix = function(prefix) world.prefix = prefix; return 0 end,
+        InChatMessagingLockdown = function() return world.lockdown == true end,
+        SendAddonMessage = function(prefix, text, channel, target)
+            assert(#prefix <= 16 and #text <= 255, "message too long")
+            table.insert(world.outbox, { text = text, channel = channel, target = target })
+            return world.send and world.send(text, channel, target) or 0
+        end,
     }
 
     function world:Load(root, files, addonName, ns)

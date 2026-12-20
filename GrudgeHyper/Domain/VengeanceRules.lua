@@ -72,6 +72,7 @@ Rules.RANKS = {
 -- ----------------------------------------------------------------------------
 -- Achievements (local and cosmetic - NOT Blizzard achievements)
 -- metric names are resolved in Services/VengeanceProgress.lua
+-- Add new ones at the end: profiles sent to other players rely on the order.
 -- ----------------------------------------------------------------------------
 Rules.ACHIEVEMENTS = {
     { id = "FIRST_BLOOD",         title = "First Blood",         desc = "Get your first honorable kill.",                metric = "kills",         target = 1,   epithet = "the Blooded" },

@@ -181,6 +181,7 @@ function ns.CreateConfigTab(deps)
         AddCheckbox(pane, 316, -8, "vhNotifications", "Pop-ups (ranks, debts, achievements)", 236)
         AddCheckbox(pane, 316, -36, "vhRankSound", "Rank-up sound", 236)
         AddCheckbox(pane, 580, -8, "vhShowChallenges", "Daily and weekly challenges", 236)
+        AddCheckbox(pane, 580, -36, "shareProfile", "Show my profile to other players", 236)
         local x = 14
         for _, action in ipairs(DATA_ACTIONS) do
             widgets.CreateButton(pane, action.width, action.label, function()

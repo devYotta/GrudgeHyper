@@ -24,6 +24,9 @@ ns.DEFAULTS = {
     deathSound = true,        -- when a player on the Grudge List took part in killing the user
     announceTargetInChat = true,
     announceMouseoverInChat = false,
+    -- Other players
+    shareProfile = true,      -- rank, points and achievements for players who hover over or inspect the user
+    profileNoticeShown = false,
     -- Window and minimap
     minUiAlpha = 0.45,
     maxUiAlpha = 1.00,

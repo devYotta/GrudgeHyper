@@ -144,7 +144,7 @@ end
 local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
-    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, ownSounds = true, deathSound = true, killBannerVoice = true }
+    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, ownSounds = true, deathSound = true, killBannerVoice = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
@@ -471,10 +471,10 @@ Test("config: every option is saved and takes effect", function()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
     local boxes = 0
     for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" then boxes = boxes + 1; widget:Click() end end
-    Equal(boxes, 13, "checkboxes")
+    Equal(boxes, 14, "checkboxes")
     local changed, defaults = 0, world.ns.DEFAULTS
     for key, value in pairs(DB(world).config) do if value ~= defaults[key] then changed = changed + 1 end end
-    Equal(changed, 13, "changed settings")
+    Equal(changed, 15, "changed settings, and the profile notice")
     True(not world.env.GrudgeHyperTargetBadge.shown, "badge hidden")
     True(not world.env.GrudgeHyperMinimapButton.shown, "minimap button hidden")
     world.env.GrudgeHyperRetentionSlider:SetValue(305)
@@ -1190,6 +1190,169 @@ Test("container and bus: wrong wiring fails loudly", function()
     True(not pcall(bus.Publish, "TYPO"), "unknown event")
 end)
 
+-- Several players --------------------------------------------------------------------------------------
+
+--- Worlds that can send each other messages, one per name ("First Surname"). net.Step moves time in all of them.
+local function Network(names)
+    local net = { worlds = {} }
+    for i, fullName in ipairs(names) do
+        local first, surname = fullName:match("^(%S+) (%S+)$")
+        local world = New(function(w)
+            w.units.player = { name = first, realm = surname, class = "MAGE", level = 60, faction = "Alliance", guid = "Player-1-" .. i, guild = "Blood Oath" }
+            w.roster = names
+        end)
+        net.worlds[i], net.worlds[fullName] = world, world
+        world.send = function(text, channel, target)
+            if channel == "WHISPER" and not net.worlds[target] then return 12 end
+            for j, name in ipairs(names) do
+                if channel == "GUILD" or name == target then
+                    local receiver = net.worlds[j]
+                    table.insert(receiver.timers, { at = receiver.now + 0.25, fn = function()
+                        receiver:Fire("CHAT_MSG_ADDON", "GrudgeHyper", text, channel, fullName, "", 0, 0, "", 0)
+                    end })
+                end
+            end
+            return 0
+        end
+    end
+    function net.Step(seconds)
+        for _ = 1, seconds do
+            for _, world in ipairs(net.worlds) do world:Advance(1) end
+        end
+    end
+    --- Player i as another player sees them.
+    function net.Unit(i)
+        local copy = {}
+        for key, value in pairs(net.worlds[i].units.player) do copy[key] = value end
+        return copy
+    end
+    function net.Hover(i, unit)
+        local world = net.worlds[i]
+        world.units.mouseover = unit
+        world.env.GameTooltip:SetOwner(world.env.UIParent)
+        world.env.GameTooltip:Show()
+        world:Fire("UPDATE_MOUSEOVER_UNIT")
+    end
+    return net
+end
+local function TooltipText(world) return table.concat(world.env.GameTooltip.lines, " / ") end
+local STRANGER = { name = "Thom", realm = "Plain", class = "ROGUE", level = 9, faction = "Alliance", guid = "Player-1-9" }
+
+Test("profiles: hovering a player with the addon shows rank and points, for both", function()
+    local net = Network({ "Hero Dawn", "Jaina Frost" })
+    local hero, jaina = net.worlds[1], net.worlds[2]
+    Server(jaina).vengeance.profile.points = 1240
+    net.Hover(1, net.Unit(2)); net.Step(3)
+    True(TooltipText(hero):find("Executioner", 1, true) and TooltipText(hero):find("1,240 Vengeance Points", 1, true), TooltipText(hero))
+    Equal(#hero.env.GameTooltip.lines, 2, "lines are added once")
+    -- The next tooltip has them at once, for both sides, without another message.
+    hero.env.GameTooltip:SetOwner(); hero.unitTooltip(hero.env.GameTooltip); Equal(#hero.env.GameTooltip.lines, 2)
+    net.Hover(2, net.Unit(1)); net.Step(2); jaina.unitTooltip(jaina.env.GameTooltip)
+    True(TooltipText(jaina):find("Outcast", 1, true), TooltipText(jaina))
+    Equal(#hero.outbox, 1); Equal(#jaina.outbox, 1); Equal(hero.prefix, "GrudgeHyper")
+    for _, world in ipairs(net.worlds) do NoErrors(world); CheckWording(TooltipText(world), "tooltip") end
+end)
+
+Test("profiles: who is asked, how often, and never with sharing off", function()
+    local net = Network({ "Hero Dawn", "Jaina Frost" })
+    local hero, jaina = net.worlds[1], net.worlds[2]
+    True(ChatHas(hero, "You can turn this off in Settings."), "notice"); Equal(DB(hero).config.profileNoticeShown, true)
+    local function Hover(unit) net.Hover(1, nil); net.Hover(1, unit); net.Step(2); return #hero.outbox end
+    Equal(Hover(Enemy("Foe")), 0, "enemy"); Equal(Hover(net.Unit(1)), 0, "yourself"); Equal(Hover({ name = "Wolf", player = false, faction = "Alliance" }), 0, "NPC")
+    hero.combat = true; Equal(Hover(STRANGER), 0, "combat"); hero.combat = false
+    hero.lockdown = true; Equal(Hover(STRANGER), 0, "lockdown"); hero.lockdown = false
+    hero.instance = { true, "party" }; Equal(Hover(STRANGER), 0, "instance"); hero.instance = { false, "none" }
+    Equal(Hover(STRANGER), 1); Equal(hero.outbox[1].target, "Thom Plain"); Equal(Hover(STRANGER), 1, "asked twice")
+    net.Step(600); Equal(Hover(STRANGER), 2, "again after ten minutes")
+    local settings = DB(jaina).config; settings.shareProfile = false
+    Equal(Hover(net.Unit(2)), 3); Equal(#jaina.outbox, 0, "sharing off, no answer"); net.Hover(2, net.Unit(1)); net.Step(2); Equal(#jaina.outbox, 0, "sharing off, no question")
+    jaina:Slash("/ghyper", "net"); net.Step(2); Equal(#jaina.outbox, 0); True(ChatHas(jaina, "sharing is turned off in Settings"))
+    NoErrors(hero); NoErrors(jaina)
+end)
+
+Test("profiles: inspect button and window", function()
+    local net = Network({ "Hero Dawn", "Jaina Frost" })
+    local hero, jaina = net.worlds[1], net.worlds[2]
+    local state = Server(jaina).vengeance
+    state.profile.points, state.profile.stats.kills = 160, 37
+    state.achievements.FIRST_BLOOD = { unlocked = true, progress = 1 }
+    local inspect = hero.env.CreateFrame("Frame", "InspectFrame", hero.env.UIParent)
+    inspect:Hide(); hero:Fire("ADDON_LOADED", "Blizzard_InspectUI")
+    hero.units.target = net.Unit(2); inspect.unit = "target"; inspect:Show()
+    True(not hero:Button("GrudgeHyper Profile"), "no answer yet"); net.Step(2); Click(hero, "GrudgeHyper Profile")
+    local frame = hero.env.GrudgeHyperProfileFrame
+    local function Text() return table.concat(hero:VisibleText(frame), " / ") end
+    True(Text():find("Waiting for their achievements...", 1, true), Text()); net.Step(6)
+    for _, text in ipairs({ "Jaina Frost", "Avenger", "160 Vengeance Points", "190 VP to Ravager", "1 of 18 unlocked", "37 / 100", "Unlocked" }) do
+        True(Text():find(text, 1, true), text .. " missing in " .. Text())
+    end
+    True(not Text():find("Waiting", 1, true)); True(hero:HoverAll(frame) >= 18, "tooltips")
+    for _, text in ipairs(hero:VisibleText(frame)) do CheckWording(text, "profile") end
+    net.Step(10); inspect.unit = nil; inspect:Hide(); True(not frame.shown, "closes with the inspect window")
+    hero.units.target = nil; hero:Slash("/ghyper", "profile"); True(Text():find("Hero Dawn", 1, true) and Text():find("0 of 18", 1, true), "own profile")
+    frame:Hide(); hero.units.target = STRANGER; hero:Slash("/ghyper", "profile"); True(not frame.shown); True(ChatHas(hero, "No profile from your target yet"))
+    NoErrors(hero); NoErrors(jaina)
+end)
+
+Test("messages: nonsense, floods and secrets are ignored", function()
+    local net = Network({ "Hero Dawn", "Jaina Frost" })
+    local hero = net.worlds[1]
+    local function Get(text, sender, channel, prefix)
+        hero:Fire("CHAT_MSG_ADDON", prefix or "GrudgeHyper", text, channel or "WHISPER", sender or "Jaina Frost")
+    end
+    for _, text in ipairs({ "", "\t", "1", "1\tASK", "2\tASK\t0\t5\t1\tx", "1\tASK\t0\t-5\t1\tx", "1\tASK\t0\t5e9\t1\tx", "1\tASK\t0\t99999999\t1\tx",
+        "1\tprofile\t1\t1\tx", "1\tUNKNOWN\t1", "1\tFEATS\t1*", "1\tPROFILE\t1", "1\tPROFILE" .. ("\t1"):rep(30), ("x"):rep(300) }) do Get(text) end
+    local good = "1\tPROFILE\t700\t2\tx"
+    Get(good, nil, "GUILD"); Get(good, nil, nil, "Other"); Get(good, ""); Get(Mock.Secret()); Get(good, Mock.Secret()); Get(good, nil, nil, Mock.Secret())
+    net.Step(2); Equal(#hero.outbox, 0, "no answer to nonsense")
+    hero.units.mouseover = net.Unit(2); hero.env.GameTooltip:SetOwner(); hero.unitTooltip(hero.env.GameTooltip)
+    Equal(#hero.env.GameTooltip.lines, 0, "nothing stored")
+    Get(good); hero.env.GameTooltip:SetOwner(); hero.unitTooltip(hero.env.GameTooltip); True(TooltipText(hero):find("Warlord", 1, true), "a good one still works")
+    for _ = 1, 100 do Get("1\tASK\t1\t5\t1\tx") end
+    net.Step(20); Equal(#hero.outbox, 2, "one answer in 30 seconds, whatever is asked"); NoErrors(hero)
+    -- Received text cannot carry color codes, links or line breaks.
+    local _, fields = hero.ns.WireFormat.Decode("1\tPROFILE\t|cffff0000Red|r\na"); Equal(fields[1], "cffff0000Redra")
+    local feats = hero.ns.Profile.ReadAchievements("9*,x,-1,3"); Equal(#feats, 18); Equal(feats[1].current, 1); Equal(feats[1].unlocked, true); Equal(feats[2].current + feats[3].current, 0); Equal(feats[4].current, 3)
+end)
+
+Test("messages: five at once, then one per second; throttled ones are repeated; nothing waits for a pause to end", function()
+    local world = New()
+    local ns = world.ns
+    local messages = ns.CreateAddonMessages({ safeApi = ns.CreateSafeApi(), identity = ns.CreateIdentity({ toString = tostring }),
+        environment = { PauseReason = function() return nil end }, clock = ns.CreateClock(), log = { Trace = function() end } })
+    local codes, results = {}, {}
+    local function Result(status) results[#results + 1] = status end
+    world.send = function() return table.remove(codes, 1) or 0 end
+    for i = 1, 12 do True(messages.Whisper("A B", "text " .. i, Result)) end
+    Equal(#world.outbox, 5); world:Advance(3); Equal(#world.outbox, 8); world:Advance(10); Equal(#world.outbox, 12); Equal(world.outbox[12].text, "text 12")
+    world:Advance(10); codes, results, world.outbox = { 3, 3 }, {}, {}
+    messages.Whisper("A B", "again", Result); world:Advance(6); Equal(#world.outbox, 3, "repeated"); Equal(table.concat(results, " "), "sent")
+    codes = { 12 }; messages.Whisper("Gone Away", "x", Result); world:Advance(2); Equal(results[2], "offline")
+    for _ = 1, 100 do messages.Guild("x") end
+    Equal(messages.Waiting(), 40, "queue limit"); world.lockdown, world.outbox = true, {}; world:Advance(3)
+    Equal(#world.outbox, 0); Equal(messages.Waiting(), 0); True(not messages.Guild("x"))
+end)
+
+Test("net test: names, world copies, answers and speed", function()
+    local net = Network({ "Hero Dawn", "Jaina Frost", "Thrall Stone" })
+    local hero = net.worlds[1]
+    hero.units.party1, hero.units.party2 = net.Unit(2), net.Unit(3); hero.units.party2.phase = 2
+    hero:Slash("/ghyper", "net burst"); True(ChatHas(hero, "Target a player who answered"))
+    hero.units.target = net.Unit(2); hero:Slash("/ghyper", "net"); net.Step(6)
+    for _, text in ipairs({ 'first "Hero", surname "Dawn", guild list "Hero Dawn"', "Jaina Frost: in the same world as you.", "Thrall Stone: in another copy of the world.",
+        '"Jaina Frost" got your whisper and sees you as "Hero Dawn".',
+        '"Thrall Stone" got your guild message and sees you as "Hero Dawn". In their guild list you are "Hero Dawn".' }) do
+        True(ChatHas(hero, text), text .. " missing in " .. table.concat(hero.chat, " / "))
+    end
+    net.Step(10); hero:Slash("/ghyper", "net burst"); net.Step(10)
+    True(ChatHas(hero, "accepted 20 of 20 messages at once.")); True(ChatHas(hero, "Jaina Frost received 20 messages."))
+    hero:Slash("/ghyper", "net burst"); True(ChatHas(hero, "Please wait a minute"))
+    for _, world in ipairs(net.worlds) do
+        NoErrors(world)
+        for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
+    end
+end)
+
 Test("globals, names and protected actions", function()
     local world = New()
     world:Slash("/ghyper", "")
@@ -1203,7 +1366,8 @@ Test("globals, names and protected actions", function()
         local source = ReadFile("GrudgeHyper/" .. file)
         for _, word in ipairs({ "SendChatMessage", "C_ChatInfo", "TargetUnit", "CastSpell", "RunMacro", "SetOverrideBinding", "SecureActionButton",
             "StartAttack", "MoveForward", "SetAttribute", "SendAddonMessage", "RunScript", "loadstring" }) do
-            True(not source:find(word, 1, true), file .. " uses " .. word)
+            local isMessenger = file == "Platform/AddonMessages.lua" and (word == "C_ChatInfo" or word == "SendAddonMessage")
+            True(isMessenger or not source:find(word, 1, true), file .. " uses " .. word)
         end
     end
 end)
