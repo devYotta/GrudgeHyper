@@ -106,5 +106,11 @@ function ns.CreateGuildOverviewService(deps)
 
     function overview.Summary() return wanted.Summary() end
 
+    --- The guild tabard's images, or nil: the example guild has none.
+    function overview.Tabard()
+        if repo.IsDemo() then return nil end
+        return roster.TabardFiles()
+    end
+
     return overview
 end

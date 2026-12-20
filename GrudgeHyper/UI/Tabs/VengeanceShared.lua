@@ -136,12 +136,6 @@ function Shared.CreateNavButton(widgets, bar, width, item, onClick, isActive, he
     return button
 end
 
---- Changes a button's width after it was made.
-function Shared.ResizeNavButton(button, width)
-    button:SetWidth(width)
-    button.label:SetWidth(width - 46)
-end
-
 --- A small wax seal with a number in a button's corner; nothing for 0. Without the image the number goes into the
 --- label instead.
 function Shared.SetNavCount(widgets, button, label, count)

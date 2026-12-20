@@ -2035,6 +2035,38 @@ Test("rewards and moderation: broken saved data", function()
     net.Finish()
 end)
 
+Test("guild overview: the guild's own tabard replaces the crest, mirrored into a whole", function()
+    local net = GuildNet(); local hero = net.worlds[1]
+    local function Pieces(world)
+        local shown = {}
+        for _, widget in ipairs(world.widgets) do
+            if type(widget.texture) == "number" and widget.texture >= 9000 and widget:IsVisible() then shown[#shown + 1] = widget end
+        end
+        return shown
+    end
+    local function Crest(world)
+        for _, widget in ipairs(world.widgets) do
+            if widget.texture == world.ns.Assets.GV_CREST and widget:IsVisible() then return true end
+        end
+        return false
+    end
+    hero.env.GetGuildTabardFiles = function() return 9001, 9002, 9003, 9004, 9005, 9006 end
+    hero:Slash("/ghyper", "guild"); hero:Advance(1)
+    local pieces = Pieces(hero); Equal(#pieces, 12, "each half shown twice"); True(not Crest(hero), "no crest under the tabard")
+    local uses = {}
+    for _, piece in ipairs(pieces) do uses[piece.texture] = (uses[piece.texture] or 0) + 1 end
+    for file = 9001, 9006 do Equal(uses[file], 2, "image " .. file .. " as it is and mirrored") end
+    for _, broken in ipairs({ function() return nil end, function() return 9001, 9002, 9003 end, function() return 9001, 9002, 9003, 9004, 9005, 0 end,
+        function() error("not in this client") end, "not a function" }) do
+        hero.env.GetGuildTabardFiles = broken; Bookmark(hero, "vengeance"); Bookmark(hero, "guild"); hero:Advance(1)
+        Equal(#Pieces(hero), 0); True(Crest(hero), "crest without a whole tabard")
+    end
+    hero.env.GetGuildTabardFiles = function() return 9001, 9002, 9003, 9004, 9005, 9006 end
+    local world = New(function(w) w.env.GetGuildTabardFiles = hero.env.GetGuildTabardFiles end); world:Slash("/ghyper", "guild demo"); world:Advance(1)
+    Equal(#Pieces(world), 0, "the example guild has no tabard"); True(Crest(world))
+    NoErrors(hero); NoErrors(world)
+end)
+
 Test("guild pages: Rewards and Manage open from the leaderboard and lead back to it", function()
     local world = New(); world:Slash("/ghyper", "guild master"); world:Advance(1)
     True(Shows(world, "PLAYERS"), "the example opens on Manage"); True(world:Button("Rewards")); True(world:Button("Manage"))

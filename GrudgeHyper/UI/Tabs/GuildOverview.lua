@@ -11,6 +11,7 @@ local ACCENTS = {
 }
 local HUNT_COLORS = { open = { 0.35, 0.95, 0.40 }, closed = { 1.0, 0.30, 0.22 } }
 local TOP = 5
+local TABARD_SIZE = 112
 local GUILD_FACTS = { "Kills", "The Hunt", "Busiest zone", "Members", "Rewards" }
 local OWN_FACTS = { "Kills", "Next place", "Nominations", "Rally", "Missed rallies" }
 
@@ -112,7 +113,27 @@ function ns.CreateGuildOverview(deps, nav)
         crest:SetSize(124, 124)
         crest:SetPoint("CENTER", frame, "TOPLEFT", 104, -74)
         Icons.Apply(crest, Icons.GUILD_CREST)
-        return glow
+        return glow, crest
+    end
+
+    -- The guild's own tabard, in place of the crest. Each of its six images holds one half of a layer, made to wrap
+    -- around a character, so every one is shown twice: as it is on the right and mirrored on the left.
+    local function BuildTabard(frame)
+        local tabard = CreateFrame("Frame", nil, frame)
+        tabard:SetSize(TABARD_SIZE, TABARD_SIZE)
+        tabard:SetPoint("CENTER", frame, "TOPLEFT", 104, -74)
+        tabard.pieces = {}
+        for file = 1, 6 do
+            for side = 0, 1 do -- 0: right, 1: left
+                local piece = tabard:CreateTexture(nil, "ARTWORK", nil, 2 + math.ceil(file / 2))
+                piece:SetSize(TABARD_SIZE / 2, TABARD_SIZE / 2)
+                piece:SetPoint((file % 2 == 1 and "TOP" or "BOTTOM") .. (side == 1 and "LEFT" or "RIGHT"))
+                piece:SetTexCoord(side == 1 and 0.5 or 1, side == 1 and 1 or 0.5, 0, 1)
+                tabard.pieces[#tabard.pieces + 1] = { texture = piece, file = file }
+            end
+        end
+        tabard:Hide()
+        return tabard
     end
 
     local function BuildStatus(frame)
@@ -154,7 +175,9 @@ function ns.CreateGuildOverview(deps, nav)
                 ember:SetColorTexture(0.75, 0.12, 0.08, strip[2])
             end
         end
-        hero = { glow = BuildCrest(frame) }
+        hero = {}
+        hero.glow, hero.crest = BuildCrest(frame)
+        hero.tabard = BuildTabard(frame)
         hero.guild = widgets.CreateText(frame, "GameFontNormalLarge", "TOP", frame, "TOPLEFT", 104, -140, 176)
         hero.guild:SetJustifyH("CENTER")
         BuildStatus(frame)
@@ -321,6 +344,12 @@ function ns.CreateGuildOverview(deps, nav)
         Icons.Apply(hero.light, isOpen and Icons.STATUS.open or Icons.STATUS.closed)
         hero.text:SetText(isOpen and "|cffa3e635Hunt Open|r" or "|cffff6655Hunt Closed|r")
         hero.guild:SetText("|cffffd98a" .. tostring(deps.guildRepo.GuildName()) .. "|r")
+        local files = overview.Tabard()
+        if files then
+            for _, piece in ipairs(hero.tabard.pieces) do piece.texture:SetTexture(files[piece.file]) end
+        end
+        hero.tabard:SetShown(files ~= nil)
+        hero.crest:SetShown(files == nil)
     end
 
     local function ShowPlace(summary)

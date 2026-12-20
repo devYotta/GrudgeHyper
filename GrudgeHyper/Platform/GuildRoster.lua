@@ -35,6 +35,20 @@ function ns.CreateGuildRoster(deps)
         if api.Has(C_GuildInfo, "GuildRoster") then api.Call(C_GuildInfo.GuildRoster) end
     end
 
+    --- The user's guild tabard as six images: background, emblem and border, each an upper and a lower half. nil
+    --- without a guild, without a tabard, or when this client can't tell.
+    function roster.TabardFiles()
+        local results = { api.Call(GetGuildTabardFiles) }
+        if not results[1] then return nil end
+        local files = {}
+        for i = 1, 6 do
+            local file = results[i + 1]
+            files[i] = api.ToNumber(file) or api.ToString(file)
+            if not files[i] or files[i] == 0 or files[i] == "" then return nil end
+        end
+        return files
+    end
+
     --- Rank of a member by canonical name, or nil when it is not known.
     function roster.RankOf(key)
         local list = Ranks()
