@@ -21,7 +21,7 @@ local HELP = {
     "/ghyper net tests the connection to your target and your guild, /ghyper net burst tests its speed",
 }
 
---- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, assist, view, maintenance,
+--- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, nominations, assist, view, maintenance,
 ---       diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
@@ -65,7 +65,7 @@ function ns.CreateSlashCommands(deps)
             deps.view.guildPage = "reports"
             window.ShowTab("guild")
         end,
-        nominate = deps.wanted.NominateTarget,
+        nominate = deps.nominations.AskTarget,
         net = deps.networkTest.Run,
         ["net burst"] = deps.networkTest.Burst,
         vp = vengeance.PrintSummary,

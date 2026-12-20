@@ -10,6 +10,26 @@ ns.Icons = Icons
 
 Icons.FALLBACK = "INV_Misc_QuestionMark" -- used when the client rejects an icon
 
+-- Class icons: one sheet of the game, cut by the game's own table when it has one.
+local CLASS_SHEET = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
+local CLASS_CUTS = {
+    WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.49609375, 0, 0.25 }, ROGUE = { 0.49609375, 0.7421875, 0, 0.25 },
+    DRUID = { 0.7421875, 0.98828125, 0, 0.25 }, HUNTER = { 0, 0.25, 0.25, 0.5 }, SHAMAN = { 0.25, 0.49609375, 0.25, 0.5 },
+    PRIEST = { 0.49609375, 0.7421875, 0.25, 0.5 }, WARLOCK = { 0.7421875, 0.98828125, 0.25, 0.5 }, PALADIN = { 0, 0.25, 0.5, 0.75 },
+}
+
+--- Shows the icon of a class ("ROGUE"). Hides the texture and returns false for an unknown class.
+function Icons.ApplyClass(texture, class)
+    local cuts = type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[class or ""] or CLASS_CUTS[class or ""]
+    if type(cuts) ~= "table" or texture:SetTexture(CLASS_SHEET) == false then
+        texture:Hide()
+        return false
+    end
+    texture:SetTexCoord(cuts[1], cuts[2], cuts[3], cuts[4])
+    texture:Show()
+    return true
+end
+
 -- Main window tabs
 Icons.TABS = {
     vengeance = "ability_rogue_deadlybrew",

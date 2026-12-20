@@ -5,7 +5,7 @@ local _, ns = ...
 local Theme = ns.Theme
 local HISTORY_LINES = 5
 
---- deps: widgets, dialogs, view, players, queries, grudges, wanted, servers, identity
+--- deps: widgets, dialogs, view, players, queries, grudges, wanted, nominations, servers, identity
 function ns.CreateGrudgeTab(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
     local Shared = ns.VengeanceUI -- loaded after this file, so looked up here
@@ -13,7 +13,7 @@ function ns.CreateGrudgeTab(deps)
     local servers, identity = deps.servers, deps.identity
     local tab = { id = "grudge" }
     local filters = { class = "ALL", zone = "ALL", titleId = "ALL", search = "" }
-    local panel, list, dossier, editButton, removeButton, nominateButton
+    local panel, list, dossier, classIcon, editButton, removeButton, nominateButton
 
     --- plural "Classes", filter field, menu width, function returning the choices after "All ..."
     local function AddFilter(x, plural, key, menuWidth, choices)
@@ -57,6 +57,7 @@ function ns.CreateGrudgeTab(deps)
             name = Line("GameFontNormalLarge", -16), title = Line("GameFontHighlight", -44),
             record = Line("GameFontHighlightSmall", -68), meta = Line("GameFontDisableSmall", -90),
         }
+        classIcon = Shared.CreateClassIcon(inset, 16, -16)
         Shared.CreateHeading(widgets, inset, 14, -120, 448, "WHAT THEY DID")
         dossier.note = widgets.CreateWrappedText(inset, "GameFontHighlight", 16, -152, 444)
         Shared.CreateHeading(widgets, inset, 14, -232, 448, "NOTE HISTORY")
@@ -73,9 +74,16 @@ function ns.CreateGrudgeTab(deps)
         removeButton:SetPoint("LEFT", editButton, "RIGHT", 12, 0)
         nominateButton = widgets.CreateButton(inset, 140, "Nominate in Guild", function()
             local entry = grudges.Find(view.grudgeKey)
-            if entry then deps.wanted.NominateGrudge(entry) end
+            if entry then deps.nominations.Ask(deps.wanted.GrudgeEnemy(entry)) end
         end)
         nominateButton:SetPoint("LEFT", removeButton, "RIGHT", 12, 0)
+        widgets.AddTooltip(nominateButton, "ANCHOR_TOP", function(_, tooltip)
+            local entry = grudges.Find(view.grudgeKey)
+            local isOpen, why = deps.wanted.CanNominate(entry and deps.wanted.GrudgeEnemy(entry), true)
+            tooltip:SetText("Nominate in Guild", 1.00, 0.78, 0.39)
+            tooltip:AddLine(isOpen and "Puts this player on your guild's Hunt. You'll be asked first, because a nomination is final."
+                or why or "Pick a player first.", 0.9, 0.9, 0.9, true)
+        end)
     end
 
     function tab.Build(parent)
@@ -120,6 +128,7 @@ function ns.CreateGrudgeTab(deps)
 
     local function ShowNoSelection()
         dossier.name:SetText("Nobody selected")
+        Shared.ShowClassIcon(classIcon, dossier.name, nil)
         dossier.title:SetText("")
         dossier.record:SetText("")
         dossier.meta:SetText("")
@@ -138,7 +147,7 @@ function ns.CreateGrudgeTab(deps)
     local function ShowDossier(entry, counts)
         editButton:SetEnabled(entry ~= nil)
         removeButton:SetEnabled(entry ~= nil)
-        nominateButton:SetEnabled(entry ~= nil)
+        nominateButton:SetEnabled(entry ~= nil and deps.wanted.CanNominate(deps.wanted.GrudgeEnemy(entry), true))
         if not entry then
             ShowNoSelection()
             return
@@ -147,6 +156,7 @@ function ns.CreateGrudgeTab(deps)
         local tier, count = queries.Title(key, counts)
         local tally = players.Tally(key)
         dossier.name:SetText("|cffffc864" .. identity.Display(key, entry.name, entry.realm) .. "|r")
+        Shared.ShowClassIcon(classIcon, dossier.name, entry.class)
         dossier.title:SetText(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")))
         dossier.record:SetText("Your record: " .. Theme.ColoredRecord(tally.kills, tally.deaths))
         dossier.meta:SetText(string.format("%s%s  |  Last zone: %s  |  Added %s", Theme.LevelAndClass(entry.level, entry.class),

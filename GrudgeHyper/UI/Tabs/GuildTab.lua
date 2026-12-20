@@ -39,7 +39,7 @@ local PRIVACY = "While this is on, guildmates with GrudgeHyper see your nominati
     .. "Players of other guilds you meet see your guild's name, its active members, and its record of rallies and rewards. "
     .. "If you report a player, your officers and guild master see your name. Your grudges, notes and other deaths stay private."
 
---- deps: widgets, dialogs, view, wanted, assist, moderation, rewards, summaries, overview, guildRepo, guildSync, calendar, settings
+--- deps: widgets, dialogs, view, wanted, nominations, assist, moderation, rewards, summaries, overview, guildRepo, guildSync, calendar, settings
 function ns.CreateGuildTab(deps)
     local widgets, wanted, repo = deps.widgets, deps.wanted, deps.guildRepo
     local assist, view = deps.assist, deps.view

@@ -32,7 +32,7 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
     local config = MODES[mode]
     local filter, search = config.filters[1], ""
     local selectedKey, selectedItem
-    local filterField, list, emptyText, dossier, pardonButton, grudgeButton
+    local filterField, list, emptyText, dossier, classIcon, pardonButton, grudgeButton
     local section = {}
 
     local function NameOf(item)
@@ -69,6 +69,7 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
             streak = Line("GameFontHighlightSmall", -104), meta = Line("GameFontDisableSmall", -124),
             score = Line("GameFontDisableSmall", -144),
         }
+        classIcon = Shared.CreateClassIcon(inset, 16, -14)
         Line("GameFontNormal", -172):SetText("|cfff0d394History|r")
         dossier.timeline = widgets.CreateWrappedText(inset, "GameFontHighlightSmall", 16, -194, 444, 134)
 
@@ -139,9 +140,11 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
         if not item then
             for _, text in pairs(dossier) do text:SetText("") end
             dossier.name:SetText("Nobody selected")
+            Shared.ShowClassIcon(classIcon, dossier.name, nil)
             return
         end
         dossier.name:SetText("|cffffc864" .. NameOf(item) .. "|r")
+        Shared.ShowClassIcon(classIcon, dossier.name, item.class)
         dossier.status:SetText(string.format("Status: %s   |   Title: %s",
             item.status ~= "" and ((Theme.STATUS_COLORS[item.status] or "") .. item.status .. "|r") or "none", item.titleLabel))
         dossier.record:SetText(string.format("Your record: %s   |   %s",

@@ -275,6 +275,18 @@ CheckPage("Chronicle", Section("Chronicle"), { "You won your first fight against
 CheckPage("PvP History", function(w) Bookmark(w, "encounters") end, { "Level 59 |cffe6d7b0Mage", "targeted", "3 kills, 5 deaths", "3 enemies seen in the last 10 min",
     "On your Grudge List: 1  |  Owing you a Blood Debt: 1", "Today: 3  |  Last 7 days: 3  |  Best zone: Duskwood (3)", "Most killed: Stabby-Razor (2)", "|cffff6655Revenge|r  |cffe8b85a+55 VP|r" })
 CheckPage("Death Recaps", function(w) Bookmark(w, "deaths") end, { "3 suspects", "|cffc4b28ePage|r 1", "Evidence: death recap (Pyroblast), targeted" })
+Test("dossiers: the class icon stands before the name", function()
+    local function ClassIcon(world)
+        for _, widget in ipairs(world.widgets) do
+            if type(widget.texture) == "string" and widget.texture:find("UI-CharacterCreate-Classes", 1, true) and widget:IsVisible() then return widget end
+        end
+    end
+    for _, open in ipairs({ function(w) Bookmark(w, "grudge") end, Section("Blood Debts"), Section("Hall of Nemeses") }) do
+        open(new); new:Advance(1); local icon = ClassIcon(new); True(icon, "icon shown")
+    end
+    NoErrors(new)
+end)
+
 CheckPage("Grudge List", function(w) Bookmark(w, "grudge") end, { "Level 60 Rogue", "ganked me at the bridge", "named in 2 death recaps", "Showing 1 of 1 grudges" })
 CheckPage("Settings", function(w) Bookmark(w, "config") end, { "Remember seen players for 10 min", "Playing on |cffe8b85aPVP|r", "Hero, Level 60 Mage" })
 
@@ -1436,7 +1448,12 @@ local function GuildNet(names)
         for _, score in ipairs(net.Summary(i).ranking) do if score.name == name then return score.points end end
         return nil
     end
-    function net.Nominate(i, unit) Target(net.worlds[i], unit); net.worlds[i]:Slash("/ghyper", "nominate") end
+    -- Nominates the target and says yes when asked.
+    function net.Nominate(i, unit)
+        Target(net.worlds[i], unit); net.worlds[i]:Slash("/ghyper", "nominate")
+        local dialog = net.worlds[i].env.GrudgeHyperConfirmDialog
+        if dialog and dialog.shown then dialog.accept:Click() end
+    end
     function net.Kill(i, unit)
         Target(net.worlds[i], unit); net.worlds[i]:Fire("PARTY_KILL", net.worlds[i].units.player.guid, unit.guid)
     end
@@ -1541,7 +1558,7 @@ Test("guild: nominate, hunt, help and score, the same for every member", functio
     -- The nominator's own kill pays nothing, a friend cannot be nominated, and the Grudge List works too.
     net.Nominate(1, net.Unit(2)); True(ChatHas(net.worlds[1], "Target a player of the enemy faction first."))
     local second = Enemy("Sly", { level = 52 }); Target(net.worlds[1], second); net.worlds[1]:Slash("/grudge", "x"); net.worlds[1]:Slash("/ghyper", "")
-    Bookmark(net.worlds[1], "grudge"); Click(net.worlds[1], "Nominate in Guild"); net.Step(8); net.Kill(1, second); net.Step(8)
+    Bookmark(net.worlds[1], "grudge"); Click(net.worlds[1], "Nominate in Guild"); net.worlds[1].env.GrudgeHyperConfirmDialog.accept:Click(); net.Step(8); net.Kill(1, second); net.Step(8)
     True(ChatHas(net.worlds[1], "You nominated them yourself this month, so you get no guild points.")); Equal(net.Points(5, "Hero Dawn"), 0)
     -- Eight levels lower: half.
     local third = Enemy("Weak", { level = 52 }); net.Nominate(1, third); net.Step(8); net.Kill(4, third); net.Step(8); Equal(net.Points(2, "Rexxar Wild"), 5)
@@ -1663,9 +1680,9 @@ Test("guild demo: works alone, saves and sends nothing", function()
         local sent = #world.outbox
         Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills")); True(Shows(world, "Penalties")); Click(world, "Month:"); world:Advance(1)
         world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "leaderboard") end
-        Click(world, "The Hunt"); local foe = Enemy("Practice"); Target(world, foe); Click(world, "Nominate Your Target"); world:Advance(1)
+        Click(world, "The Hunt"); local foe = Enemy("Practice"); Target(world, foe); Click(world, "Nominate Your Target"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1)
         True(Shows(world, "Nominated by you")); True(world.env.GrudgeHyperTargetBadge.shown, "badge")
-        True(Shows(world, "Locked")); Hovered(world, "Withdraw Nomination"):Click(); world:Advance(1); True(not Shows(world, "Nominated by you")); True(Shows(world, "Withdrawn")); True(Shows(world, "Empty Slot"))
+        True(Shows(world, "Locked")); True(not world:Button("Nominate Your Target"):Click(), "no free slot while one is active")
         Target(world, Enemy("Vexa", { realm = "Gravewhisper" })); True(world.env.GrudgeHyperTargetBadge.heading:GetText() == "THE HUNT")
         world:HoverAll(Frame(world))
         for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "guild tab") end
@@ -1756,16 +1773,31 @@ Test("assistance: cancel, full group, time limit, Most Wanted first, window sett
     net.Finish()
 end)
 
-Test("guild: nomination slots open the Grudge List, lock and can be withdrawn", function()
+Test("guild: nominations are asked first, final, and need a free slot", function()
     local net = GuildNet(); local hero = net.worlds[1]; local foe = Enemy("Gank")
     Target(hero, foe); hero:Slash("/grudge", "x"); hero:Slash("/ghyper", "guild"); Click(hero, "The Hunt"); local _, hint = Hovered(hero, "Empty Slot"); True(hint:find("Grudge List", 1, true))
-    Click(hero, "Empty Slot"); True(Shows(hero, "YOUR GRUDGES")); Click(hero, "Nominate in Guild"); net.Step(8)
-    Bookmark(hero, "guild"); hero:Advance(1); True(Shows(hero, "Gank Razor")); True(Shows(hero, "Locked")); True(not Shows(hero, "Empty Slot"))
-    Click(hero, "Locked"); True(Shows(hero, "YOUR NOMINATIONS THIS WEEK"), "a locked slot does nothing")
-    local button, text = Hovered(hero, "Withdraw Nomination"); True(text:find("Takes Gank Razor off", 1, true)); button:Click(); net.Step(8)
-    Equal(#net.Summary(2).list, 0); True(Shows(hero, "Withdrawn")); True(Shows(hero, "Empty Slot"))
-    local second = Enemy("Sly"); net.Nominate(1, second); net.Step(8); net.Kill(2, second); net.Step(10); True(Shows(hero, "Killed by Jaina Frost")); True(Shows(hero, "Empty Slot"))
-    net.Nominate(1, Enemy("Third")); net.Step(8); Hovered(hero, "Withdraw Nomination"):Click(); net.Step(8); True(not Shows(hero, "Empty Slot"), "all three used"); True(not Shows(hero, "Locked"))
+    Click(hero, "Empty Slot"); True(Shows(hero, "YOUR GRUDGES")); Click(hero, "Nominate in Guild")
+    -- Asked first; saying no changes nothing.
+    local dialog = hero.env.GrudgeHyperConfirmDialog; local asked = table.concat(hero:VisibleText(dialog), " ")
+    True(asked:find("Nominate Gank Razor?", 1, true)); True(asked:find("you can't take it back or change it", 1, true)); True(asked:find("2 nominations left", 1, true))
+    for _, label in ipairs(hero:VisibleText(dialog)) do CheckWording(label, "nomination dialog") end
+    dialog:Hide(); net.Step(8); Equal(#net.Summary(2).list, 0, "not without a yes"); True(Shows(hero, "YOUR GRUDGES"))
+    -- Yes: nominated, and The Hunt opens.
+    Click(hero, "Nominate in Guild"); dialog.accept:Click(); net.Step(8); hero:Advance(1)
+    True(Shows(hero, "YOUR NOMINATIONS THIS WEEK"), "back on The Hunt"); True(Shows(hero, "Gank Razor")); True(Shows(hero, "Locked")); True(not Shows(hero, "Empty Slot"))
+    Click(hero, "Locked"); True(Shows(hero, "YOUR NOMINATIONS THIS WEEK"), "a locked slot does nothing"); True(not pcall(Hovered, hero, "Withdraw Nomination"), "final")
+    True(not hero:Button("Nominate Your Target"):Click(), "no free slot")
+    Bookmark(hero, "grudge"); True(not hero:Button("Nominate in Guild"):Click(), "no free slot")
+    local _, why = Hovered(hero, "Nominate in Guild"); True(why:find("one nomination at a time", 1, true), why)
+    -- Nobody takes it back, not even with a forged message.
+    for i = 1, 5 do net.worlds[i]:Fire("CHAT_MSG_ADDON", "GrudgeHyper", ("1~EV~" .. math.floor(hero.now) .. "~2~WITHDRAW~Gank Razor"):gsub("~", "\t"), "GUILD", "Hero Dawn", "", 0, 0, "", 0) end
+    net.Step(8); Equal(#net.Summary(2).list, 1, "still hunted")
+    -- Killed: the next slot opens. After three, none is left.
+    net.Kill(2, foe); net.Step(10); Bookmark(hero, "guild"); True(Shows(hero, "Killed by Jaina Frost")); True(Shows(hero, "Empty Slot"))
+    local second = Enemy("Sly"); net.Nominate(1, second); net.Step(8); net.Kill(2, second); net.Step(10)
+    net.Nominate(1, Enemy("Third")); net.Step(8); net.Kill(2, Enemy("Third")); net.Step(10); hero:Advance(1)
+    True(not Shows(hero, "Empty Slot"), "all three used"); True(not Shows(hero, "Locked")); True(not hero:Button("Nominate Your Target"):Click())
+    Bookmark(hero, "grudge"); local _, used = Hovered(hero, "Nominate in Guild"); True(used:find("used your 3 nominations", 1, true), used)
     net.Finish()
 end)
 

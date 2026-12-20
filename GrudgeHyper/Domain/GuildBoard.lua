@@ -199,6 +199,7 @@ function GuildBoard.Replay(events, calendar)
         end
     end
 
+    -- Kept for history from older versions. New withdrawals are refused when they arrive (WantedService).
     function RULES.WITHDRAW(event)
         local key = event.enemy:lower()
         local entry = Active(key, event.time)

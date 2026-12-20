@@ -97,6 +97,7 @@ Register("diagnostics", ns.CreateDiagnosticsService,
 Register("widgets", ns.CreateWidgets)
 Register("view", ns.CreateViewState, { "bus" })
 Register("dialogs", ns.CreateDialogs, { "widgets", "grudges", "identity", "settings", "log" })
+Register("nominations", ns.CreateNominations, { "dialogs", "wanted", "view" })
 Register("badges", ns.CreateTargetBadges,
     { "widgets", "players", "queries", "rivals", "wanted", "identity", "units", "settings", "database",
       "safeApi", "clock", "bus" })
@@ -116,10 +117,10 @@ Register("deathsTab", ns.CreateDeathsTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "journal", "servers", "identity", "units", "log",
       "clock", "deathRecap" })
 Register("grudgeTab", ns.CreateGrudgeTab,
-    { "widgets", "dialogs", "view", "players", "queries", "grudges", "wanted", "servers", "identity" })
+    { "widgets", "dialogs", "view", "players", "queries", "grudges", "wanted", "nominations", "servers", "identity" })
 Register("guildTab", ns.CreateGuildTab,
-    { "widgets", "dialogs", "view", "wanted", "assist", "moderation", "rewards", "summaries", "overview", "guildRepo", "guildSync",
-      "calendar", "settings" })
+    { "widgets", "dialogs", "view", "wanted", "nominations", "assist", "moderation", "rewards", "summaries", "overview", "guildRepo",
+      "guildSync", "calendar", "settings" })
 Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity" })
 Register("configTab", ns.CreateConfigTab,
@@ -132,7 +133,7 @@ Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "
 
 -- App ----------------------------------------------------------------------------------------------
 Register("slash", ns.CreateSlashCommands,
-    { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest", "wanted", "assist", "view",
+    { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest", "wanted", "nominations", "assist", "view",
       "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",

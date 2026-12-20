@@ -1,12 +1,44 @@
 -- GrudgeHyper UI/Tabs/GuildBounties.lua
 -- "The Hunt" page of the Guild Vendetta tab: the players the guild hunts, and the user's three nominations of the week as slots.
+-- Also the nomination itself, asked first because it is final, from the Grudge List, this page or a command.
 local _, ns = ...
 
 local Theme, GuildBoard, Icons, Shared = ns.Theme, ns.GuildBoard, ns.Icons, ns.VengeanceUI
 local SLOT_HEIGHT, SLOT_STEP = 108, 116
 local GOLD, GRAY = { 0.78, 0.58, 0.22, 0.95 }, { 0.40, 0.34, 0.26, 0.80 }
 
---- deps: widgets, wanted, view
+--- deps: dialogs, wanted, view
+function ns.CreateNominations(deps)
+    local dialogs, wanted, view = deps.dialogs, deps.wanted, deps.view
+    local nominations = {}
+
+    --- Asks before nominating; afterwards shows The Hunt. enemy: { name, class, level }
+    function nominations.Ask(enemy)
+        if not enemy or not wanted.CanNominate(enemy) then return end
+        local left = wanted.NominationsLeft() - 1
+        dialogs.Confirm({
+            title = "Nominate " .. enemy.name .. "?",
+            message = string.format("%s goes on your guild's Hunt until somebody kills them or the week ends.\n\n"
+                .. "A nomination is final: you can't take it back or change it. You'll have %s left this week, "
+                .. "and the next one only once this one is killed.",
+                enemy.name, ns.Util.CountOf(left, "nomination")),
+            confirmLabel = "Nominate",
+            onConfirm = function()
+                if wanted.Nominate(enemy) then
+                    view.guildPage = "board"
+                    view.ShowTab("guild")
+                end
+            end,
+        })
+    end
+
+    --- The same for the targeted enemy player.
+    function nominations.AskTarget() nominations.Ask(wanted.TargetEnemy()) end
+
+    return nominations
+end
+
+--- deps: widgets, wanted, view, nominations
 function ns.CreateGuildBounties(deps)
     local widgets, wanted, view = deps.widgets, deps.wanted, deps.view
     local section = {}
@@ -38,7 +70,7 @@ function ns.CreateGuildBounties(deps)
             tooltip:AddLine("Click to open your Grudge List. Pick a player there, then click \"Nominate in Guild\".", 0.9, 0.9, 0.9, true)
         elseif slot.state == "locked" then
             tooltip:SetText("Locked", 0.7, 0.7, 0.7)
-            tooltip:AddLine("You can have one nomination at a time. This slot opens when yours is killed or withdrawn.", 0.9, 0.9, 0.9, true)
+            tooltip:AddLine("You can have one nomination at a time. This slot opens when yours is killed.", 0.9, 0.9, 0.9, true)
         else
             WantedTooltip({ item = slot.entry }, tooltip)
         end
@@ -63,16 +95,6 @@ function ns.CreateGuildBounties(deps)
             if slot.state == "empty" then view.ShowTab("grudge") end
         end)
         widgets.AddTooltip(slot, "ANCHOR_LEFT", SlotTooltip)
-
-        slot.withdraw = CreateFrame("Button", nil, slot, "UIPanelCloseButton")
-        slot.withdraw:SetSize(24, 24)
-        slot.withdraw:SetPoint("TOPRIGHT", slot, "TOPRIGHT", -4, -4)
-        slot.withdraw:SetScript("OnClick", wanted.Withdraw)
-        widgets.AddTooltip(slot.withdraw, "ANCHOR_LEFT", function(_, tooltip)
-            tooltip:SetText("Withdraw Nomination", 1.00, 0.78, 0.39)
-            tooltip:AddLine(string.format("Takes %s off The Hunt. It still counts as one of your %d nominations this week.",
-                slot.entry.enemy, GuildBoard.NOMINATIONS_PER_WEEK), 0.9, 0.9, 0.9, true)
-        end)
         return slot
     end
 
@@ -83,11 +105,12 @@ function ns.CreateGuildBounties(deps)
         list = Shared.CreateList(widgets, page, "GuildWantedScroll", 0, -32, 500, 340, 40, nil, WantedTooltip)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 450)
         empty:SetText("Nobody is hunted right now. Click an empty slot to nominate somebody from your Grudge List, or target an enemy player and nominate them.")
-        widgets.CreateButton(page, 180, "Nominate Your Target", wanted.NominateTarget):SetPoint("TOPLEFT", page, "TOPLEFT", 0, -382)
+        page.nominate = widgets.CreateButton(page, 180, "Nominate Your Target", deps.nominations.AskTarget)
+        page.nominate:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -382)
         Shared.CreateHeading(widgets, page, 516, 0, 312, "YOUR NOMINATIONS THIS WEEK")
         for i = 1, GuildBoard.NOMINATIONS_PER_WEEK do slots[i] = BuildSlot(i) end
         widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 520, -388, 300)
-            :SetText("One at a time. New slots at the weekly reset.")
+            :SetText("One at a time, and final. New slots at the weekly reset.")
         return page
     end
 
@@ -117,7 +140,6 @@ function ns.CreateGuildBounties(deps)
         slot.icon:SetAlpha(isActive and 1 or 0.3)
         widgets.SetBorderColor(slot, (isActive or isEmpty) and GOLD or GRAY)
         if slot.art then slot.art:SetAlpha((isActive or isEmpty) and 1 or 0.45) end
-        slot.withdraw:SetShown(isActive)
         if entry then
             slot.name:SetText((isActive and Theme.ClassColor(entry.class) or "|cff8a8172") .. entry.enemy .. "|r")
             slot.detail:SetText((isActive and "|cffc4b28e" or "|cff8a8172") .. LevelAndClass(entry) .. "|r")
@@ -136,6 +158,7 @@ function ns.CreateGuildBounties(deps)
         list.Set(summary.list, FillWanted(summary))
         empty:SetShown(#summary.list == 0)
         for i, slot in ipairs(slots) do ShowSlot(slot, summary.nominations[i], summary.own ~= nil, summary.now) end
+        page.nominate:SetEnabled(wanted.CanNominate(nil, true))
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

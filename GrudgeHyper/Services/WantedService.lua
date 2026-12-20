@@ -93,43 +93,62 @@ function ns.CreateWantedService(deps)
         elseif not repo.IsDemo() then
             Say(string.format("Asking your guildmates to record your nomination of %s...", enemy.name))
         end
+        return isSent
     end
 
-    --- Nominates the targeted enemy player.
-    function wanted.NominateTarget()
+    --- Whether the user can nominate now: a free slot this week and no active nomination. When not, it also returns
+    --- why, and says so in chat unless isQuiet. enemy: optional, to check that player too.
+    function wanted.CanNominate(enemy, isQuiet)
+        local board, now, key = repo.Board(), calendar.Now(), OwnKey()
+        local reason, detail
+        if not board then
+            reason = "noguild"
+        elseif not (repo.IsDemo() or sync.IsSharing()) then
+            reason = "off"
+        elseif board.OwnNomination(key, now) then
+            reason, detail = "active", board.OwnNomination(key, now).enemy
+        elseif board.Used(key, now) >= GuildBoard.NOMINATIONS_PER_WEEK then
+            reason = "limit"
+        elseif enemy and wanted.Find(enemy.name) then
+            reason, detail = "listed", wanted.Find(enemy.name).by
+        end
+        if not reason then return true end
+        local text = Explain(reason, detail, enemy and enemy.name)
+        if not isQuiet then Say(text) end
+        return false, text
+    end
+
+    --- Nominations the user has left this week.
+    function wanted.NominationsLeft()
+        local board = repo.Board()
+        return math.max(0, GuildBoard.NOMINATIONS_PER_WEEK - (board and board.Used(OwnKey(), calendar.Now()) or 0))
+    end
+
+    --- The targeted enemy player as { name, class, level }, or nil after saying why not.
+    function wanted.TargetEnemy()
         if not units.IsOpposingPlayer("target") then
             Say("Target a player of the enemy faction first.")
-            return
+            return nil
         end
         local name = units.FullName("target")
         if not name then
             Say("The game hides who that is right now. Try again in a moment.")
-            return
+            return nil
         end
         local class, level = units.Metadata("target")
-        Nominate({ name = name, class = class, level = level })
+        return { name = name, class = class, level = level }
     end
 
-    --- Nominates a player from the Grudge List.
-    function wanted.NominateGrudge(entry)
-        Nominate({
-            name = identity.Spaced(identity.DisplayKey(entry), entry.name, entry.realm), class = entry.class, level = tonumber(entry.level),
-        })
+    --- A Grudge List entry as { name, class, level }.
+    function wanted.GrudgeEnemy(entry)
+        return { name = identity.Spaced(identity.DisplayKey(entry), entry.name, entry.realm), class = entry.class, level = tonumber(entry.level) }
     end
 
-    --- Takes the user's active nomination back. It still uses one of the three.
-    function wanted.Withdraw()
-        local board = repo.Board()
-        local entry = board and board.OwnNomination(OwnKey(), calendar.Now())
-        if not entry then
-            Say("You have no nomination to withdraw.")
-            return
-        end
-        local isSent, reason, detail = sync.Send("WITHDRAW", { entry.enemy }, function(isStored, copies, event)
-            if not isStored then Say("Your nomination stays. " .. ExplainFailure(event, copies, entry.enemy)) end
-        end)
-        if not isSent then Say(Explain(reason, detail, entry.enemy)) end
-    end
+    --- Nominates a player. Final: a nomination can't be taken back. Ask the user first.
+    wanted.Nominate = Nominate
+
+    -- Nominations are final. Every addon refuses a withdrawal.
+    sync.SetLiveCheck("WITHDRAW", function() return "final" end)
 
     -- Kills ----------------------------------------------------------------------------------------
 
@@ -187,8 +206,6 @@ function ns.CreateWantedService(deps)
             else
                 Say(string.format("%s put %s on The Hunt.", event.author, event.enemy))
             end
-        elseif event.kind == "WITHDRAW" and isOwn then
-            Say(string.format("You withdrew your nomination of %s.", event.enemy))
         elseif event.kind == "JOINED" and isOwn then
             local kill, points = repo.Board().Kill(event.killId), repo.Board().PointsOf(event.id)
             if kill and points > 0 then

@@ -28,7 +28,7 @@ Items marked **(S)** are suggestions that have not been confirmed yet. Everythin
 | Target was killed | The Hunt pays once. Nobody can nominate that enemy again until next month |
 | Target was not killed | The nomination ends at the weekly reset. The enemy can be nominated again |
 | Killing your own target | No points, for the whole month, even if someone else nominates the enemy later |
-| Withdrawing a nomination | Allowed, but it still uses one of the three (S) |
+| Withdrawing a nomination | Not possible. A nomination is final, and the player confirms it first (S) |
 
 If two members nominate the same enemy at the same moment, the earlier one stays. The other member gets the nomination
 back, with a short message.
@@ -253,7 +253,7 @@ fewer than 3                     ->  event is dropped, the player is told why
 | Type | Meaning | Who may send it | Needs 3 stored |
 |---|---|---|---|
 | `NOMINATE` | Adds an enemy to the list | Any member, for themselves | Yes |
-| `WITHDRAW` | Removes the sender's nomination | The nominator | Yes |
+| `WITHDRAW` | Removed a nomination in older versions. Every addon now refuses a new one | Nobody | Yes |
 | `KILL` | Sender killed an enemy from the list or a call | The killer | Yes |
 | `JOINED` | Sender was in the killer's group | That group member, within 90 s | Yes |
 | `AID` | A helper killed the enemy of a call | The helper. Others check that they accepted | Yes |
@@ -423,7 +423,7 @@ the whole tab for players without a guild.
 | Page | Content |
 |---|---|
 | Overview | Hunting status, own place and points. Top 5 by Vengeance Points with achievements. Rallies of the last hour, 24 hours, 7 and 30 days: how many, accepted, avenged. This month for the guild and for the player |
-| The Hunt | Hunted players with nominator and time left. The week's 3 nominations as slots: an empty one opens the Grudge List, the active one can be withdrawn, the others are locked meanwhile |
+| The Hunt | Hunted players with nominator and time left. The week's 3 nominations as slots: an empty one opens the Grudge List, the others are locked while one is active. Nominating asks first and then opens this page; with no free slot the nominate buttons are off |
 | Leaderboard | Current and last month, with points, rallies avenged, Hunt kills and penalties. Report a player. Its own buttons at the top open Rewards, Reports for officers and the guild master, and Settings for the guild master, and lead back |
 | Rally | Active rallies, helpers, sightings, timers |
 | Rewards (from Leaderboard) | This month's gold, payment question, history |

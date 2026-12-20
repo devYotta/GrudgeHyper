@@ -51,6 +51,22 @@ function Shared.CreateList(widgets, parent, name, x, y, width, height, ...)
     return list
 end
 
+--- Class icon in front of a dossier's name line, which was placed at x, y of parent.
+function Shared.CreateClassIcon(parent, x, y)
+    local icon = parent:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(24, 24)
+    icon:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y + 4)
+    icon:Hide()
+    return { texture = icon, parent = parent, x = x, y = y }
+end
+
+--- Shows the class beside the name, or only the name when the class is unknown.
+function Shared.ShowClassIcon(icon, nameText, class)
+    local isShown = ns.Icons.ApplyClass(icon.texture, class)
+    nameText:ClearAllPoints()
+    nameText:SetPoint("TOPLEFT", icon.parent, "TOPLEFT", isShown and icon.x + 30 or icon.x, icon.y)
+end
+
 --- Section title with an ornamental line below it; content starts 32 below y.
 function Shared.CreateHeading(widgets, parent, x, y, width, title)
     widgets.CreateText(parent, "GameFontNormal", "TOPLEFT", parent, "TOPLEFT", x + 2, y, width - 4)
