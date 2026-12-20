@@ -35,12 +35,12 @@ function ns.CreateGameEvents(deps)
     return gameEvents
 end
 
---- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, sessions, fights, players, servers, units,
+--- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
 ---       layers, environment, sounds, minimap, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
-    local kills, deaths, sessions, players = deps.kills, deps.deaths, deps.sessions, deps.players
+    local kills, deaths, players = deps.kills, deps.deaths, deps.players
     local servers, units, layers, environment = deps.servers, deps.units, deps.layers, deps.environment
     local fights = deps.fights
     local sounds, minimap, database = deps.sounds, deps.minimap, deps.database
@@ -94,14 +94,8 @@ function ns.CreateEventRouter(deps)
         environment.RefreshZone()
     end)
     on("PLAYER_LEVEL_UP", rulesets.RegisterCharacter)
-    on("PLAYER_REGEN_DISABLED", function()
-        fights.OnCombatStart()
-        sessions.OnCombatStart()
-    end)
-    on("PLAYER_REGEN_ENABLED", function()
-        fights.OnCombatEnd()
-        sessions.OnCombatEnd()
-    end)
+    on("PLAYER_REGEN_DISABLED", fights.OnCombatStart)
+    on("PLAYER_REGEN_ENABLED", fights.OnCombatEnd)
     on("UI_SCALE_CHANGED", minimap.UpdatePosition)
 
     local pauseReason

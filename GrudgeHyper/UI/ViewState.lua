@@ -5,7 +5,7 @@ local _, ns = ...
 --- deps: bus
 function ns.CreateViewState(deps)
     local bus = deps.bus
-    local view = { tab = "vengeance", vengeanceSection = "overview" } -- the tab that opens first
+    local view = { tab = "vengeance", vengeanceSection = "overview", damageLog = false } -- the tab that opens first
 
     local function ClearLogSelections()
         view.encounterKey, view.deathId, view.candidateIndex = nil, nil, nil

@@ -78,8 +78,9 @@ function ns.CreateRulesetService(deps)
             return
         end
         local class, level, faction = units.Metadata("player")
+        servers.AdoptFirstNameRecords(class, level)
         servers.UpdateCharacter(servers.OwnCharacterName(), {
-            fullName = servers.OwnCharacterName(), name = units.OwnName(), server = servers.ActiveKey(),
+            fullName = servers.OwnCharacterName(), name = units.OwnFullName(), server = servers.ActiveKey(),
             class = class, level = level, faction = faction, lastPlayed = clock.Now(),
         })
     end

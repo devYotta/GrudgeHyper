@@ -8,9 +8,14 @@ function ns.CreateServerRepository(deps)
     local activeKey = ns.Rulesets.DEFAULT
     local servers = {}
 
-    --- "Name-RULESET": characters are filed per ruleset, not per realm.
+    --- "First Surname-RULESET": characters are filed per ruleset, not per realm.
     function servers.OwnCharacterName()
-        return units.OwnName() .. "-" .. activeKey
+        return units.OwnFullName() .. "-" .. activeKey
+    end
+
+    --- The name of a character as shown to the user, without the ruleset.
+    function servers.CharacterLabel(fullName)
+        return (tostring(fullName or "?"):gsub("%-[^%-]*$", ""))
     end
 
     local function CharacterStat(server, character)
@@ -158,6 +163,73 @@ function ns.CreateServerRepository(deps)
         end
         table.sort(list, function(a, b) return a.lastPlayed > b.lastPlayed end)
         return list
+    end
+
+    local function RenameCharacter(value, old, new)
+        for key, item in pairs(value) do
+            if type(item) == "table" then
+                RenameCharacter(item, old, new)
+            elseif item == old and (key == "characterFullName" or key == "char") then
+                value[key] = new
+            end
+        end
+    end
+
+    local function HasRecord(server, character)
+        local stat = server.stats.byCharacter[character]
+        return type(stat) == "table" and (tonumber(stat.kills) or 0) + (tonumber(stat.deaths) or 0) > 0
+    end
+
+    -- Whether a character with this first name and class is also filed under another ruleset.
+    local function PlaysElsewhere(first, class)
+        for key, server in pairs(database.Root().servers) do
+            if key ~= activeKey and type(server) == "table" then
+                for fullName, info in pairs(type(server.characters) == "table" and server.characters or {}) do
+                    if type(info) == "table" and info.class == class and fullName:match("^[^ %-]+") == first then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    local function MoveCharacter(server, old, new)
+        server.characters[new] = server.characters[new] or server.characters[old]
+        server.characters[new].fullName, server.characters[new].name = new, servers.CharacterLabel(new)
+        server.characters[old] = nil
+        local stat = server.stats.byCharacter[old]
+        if type(stat) == "table" then
+            local total = CharacterStat(server, new)
+            total.kills = (tonumber(total.kills) or 0) + (tonumber(stat.kills) or 0)
+            total.deaths = (tonumber(total.deaths) or 0) + (tonumber(stat.deaths) or 0)
+            server.stats.byCharacter[old] = nil
+        end
+        RenameCharacter(server, old, new)
+    end
+
+    --- Moves what was filed under the first name alone to the full name of the logged-in character. Another
+    --- character can have the same first name, so its class and level have to fit. On the active ruleset it is also
+    --- enough that the other character plays elsewhere; on other rulesets only entries without kills or deaths move.
+    function servers.AdoptFirstNameRecords(class, level)
+        local first, fullName = units.OwnName(), units.OwnFullName()
+        if first == fullName then
+            return
+        end
+        for _, key in ipairs(ns.Rulesets.ALL) do
+            local server = database.Root().servers[key] and servers.Get(key)
+            local old = first .. "-" .. key
+            local record = server and server.characters[old]
+            if type(record) == "table" then
+                local fits = record.class == class and (tonumber(record.level) or 0) <= (tonumber(level) or 0)
+                if key == activeKey then
+                    fits = fits or (record.class ~= class and PlaysElsewhere(first, record.class))
+                else
+                    fits = fits and not HasRecord(server, old)
+                end
+                if fits then MoveCharacter(server, old, fullName .. "-" .. key) end
+            end
+        end
     end
 
     function servers.UpdateCharacter(fullName, fields)

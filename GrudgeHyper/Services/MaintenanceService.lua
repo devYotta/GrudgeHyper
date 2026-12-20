@@ -3,10 +3,10 @@
 -- Confirmation belongs to the caller (dialog or "... confirm" slash command).
 local _, ns = ...
 
---- deps: database, servers, players, journal, sessions, rulesets, environment, vengeance, bus, log
+--- deps: database, servers, players, journal, rulesets, environment, vengeance, bus, log
 function ns.CreateMaintenanceService(deps)
     local database, servers, players, journal = deps.database, deps.servers, deps.players, deps.journal
-    local sessions, rulesets, environment = deps.sessions, deps.rulesets, deps.environment
+    local rulesets, environment = deps.rulesets, deps.environment
     local vengeance, bus, log = deps.vengeance, deps.bus, deps.log
     local maintenance = {}
 
@@ -31,13 +31,12 @@ function ns.CreateMaintenanceService(deps)
         end
     end
 
-    --- Logs and sessions of the active ruleset. Tallies, grudges and Vengeance progress are kept.
+    --- Logs of the active ruleset. Tallies, grudges and Vengeance progress are kept.
     function maintenance.ClearLogs()
         players.ClearEncounters()
         journal.ClearAll()
-        sessions.Clear()
         bus.Publish(ns.Events.LOGS_CLEARED)
-        log.Printf("Cleared your PvP history, kill log, death recaps and fights on %s. Lifetime totals are still there.",
+        log.Printf("Cleared your PvP history, kill log and death recaps on %s. Lifetime totals are still there.",
             servers.ActiveKey())
     end
 

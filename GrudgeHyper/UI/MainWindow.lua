@@ -7,7 +7,7 @@ local BOOKMARKS = {
     { id = "vengeance", title = "Vengeance Hall",
       desc = "Your rank, Blood Debts, rivals and achievements." },
     { id = "encounters", title = "PvP History",
-      desc = "Enemies you've come across, your kills and your recent fights." },
+      desc = "Enemies you've come across lately, and your kills." },
     { id = "deaths", title = "Death Recaps",
       desc = "Who killed you, who helped, and who was lurking nearby." },
     { id = "grudge", title = "Grudge List",
@@ -16,6 +16,7 @@ local BOOKMARKS = {
       desc = "Alerts, sounds, ruleset and your saved data." },
 }
 local GOLD, BRONZE = { 0.98, 0.78, 0.34, 1.0 }, { 0.66, 0.48, 0.20, 1.0 }
+local TAB_LINE_IDLE = { 0.85, 0.85, 0.85, 0.14 } -- barely visible
 local TAB_OVERLAP = 6 -- how far the side tabs reach over the window's edge
 
 --- deps: widgets, dialogs, view, settings, servers, log, vengeanceTab, encountersTab, deathsTab, grudgeTab, configTab
@@ -26,7 +27,7 @@ function ns.CreateMainWindow(deps)
     for _, name in ipairs({ "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "configTab" }) do
         tabs[deps[name].id] = deps[name]
     end
-    local frame, title, opacityValue
+    local frame, rulesetText, opacityValue
     local panels, bookmarks = {}, {}
     local window = {}
 
@@ -35,8 +36,7 @@ function ns.CreateMainWindow(deps)
     end
 
     function window.RefreshTitle()
-        title:SetText(string.format("|cfff2d597%s|r |cffb59b6d v%s|r |cffe8b85a[%s]|r",
-            ns.DISPLAY_NAME, ns.VERSION, servers.ActiveKey()))
+        rulesetText:SetText(string.format("|cffe8b85a%s|r ruleset", servers.ActiveKey()))
     end
 
     --- Redraws the visible tab. A failing tab is reported and leaves the window usable.
@@ -66,6 +66,7 @@ function ns.CreateMainWindow(deps)
             button.icon:SetVertexColor(0.78, 0.74, 0.66, 0.95)
         end
         button.border:SetVertexColor(unpack(isSelected and GOLD or BRONZE))
+        button.line:SetColorTexture(unpack(isSelected and GOLD or TAB_LINE_IDLE))
     end
 
     local function ApplyTab()
@@ -94,6 +95,9 @@ function ns.CreateMainWindow(deps)
         button.selected = AddShape("BACKGROUND", 1, ns.Assets.TAB_FILL, 0.78, 0.56, 0.18, 0.30)
         AddShape("HIGHLIGHT", 0, ns.Assets.TAB_FILL, 0.95, 0.76, 0.34, 0.16)
         button.border = AddShape("BORDER", 0, ns.Assets.TAB_BORDER, unpack(BRONZE))
+        button.line = button:CreateTexture(nil, "ARTWORK")
+        button.line:SetSize(3, 28)
+        button.line:SetPoint("LEFT", button, "LEFT", 5, 0) -- between the window's edge and the icon
         button.icon = button:CreateTexture(nil, "ARTWORK")
         button.icon:SetSize(28, 28)
         button.icon:SetPoint("CENTER", button, "CENTER", 1, 0) -- the middle between the window's edge and the border
@@ -132,6 +136,28 @@ function ns.CreateMainWindow(deps)
         return slider
     end
 
+    -- The emblem stands over the window's corner; title and version share one line above the rule, the ruleset
+    -- is below it.
+    local function CreateTitle()
+        local glow = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+        glow:SetSize(104, 104)
+        glow:SetShown(glow:SetTexture(ns.Assets.VH_RANK_GLOW) ~= false)
+        glow:SetVertexColor(1.0, 0.45, 0.16, 0.55)
+        glow:SetBlendMode("ADD")
+        local icon = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+        icon:SetSize(64, 64)
+        icon:SetPoint("CENTER", frame, "TOPLEFT", 42, -28)
+        ns.Icons.Apply(icon, ns.Assets.ADDON_ICON)
+        glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
+        local hugeFont = _G.GameFontNormalHuge and "GameFontNormalHuge" or "GameFontNormalLarge"
+        local title = widgets.CreateText(frame, hugeFont, "LEFT", frame, "TOPLEFT", 80, -21)
+        -- Blood red and bronze, like the two letters of the emblem.
+        title:SetText((ns.DISPLAY_NAME:gsub("^(%u%l+)(.*)$", "|cffec5540%1|r|cfff2cf86%2|r")))
+        local version = widgets.CreateText(frame, "GameFontDisableSmall", "BOTTOMLEFT", title, "BOTTOMRIGHT", 7, 2)
+        version:SetText("v" .. ns.VERSION)
+        rulesetText = widgets.CreateText(frame, "GameFontDisableSmall", "TOPLEFT", frame, "TOPLEFT", 80, -45, 200)
+    end
+
     local function CreateHeader()
         local page = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
         page:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -38)
@@ -142,11 +168,7 @@ function ns.CreateMainWindow(deps)
         rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -38)
         rule:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -38)
         rule:SetColorTexture(0.78, 0.58, 0.22, 0.65)
-        local icon = frame:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(24, 24)
-        icon:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -11)
-        ns.Icons.Apply(icon, ns.Assets.ADDON_ICON)
-        title = widgets.CreateText(frame, "GameFontNormalLarge", "LEFT", icon, "RIGHT", 8, 0, 440)
+        CreateTitle()
         CreateFrame("Button", nil, frame, "UIPanelCloseButton"):SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
         local hint = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -18, -45, 460)
         hint:SetJustifyH("RIGHT")

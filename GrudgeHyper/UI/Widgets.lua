@@ -141,6 +141,39 @@ function ns.CreateWidgets()
         return button
     end
 
+    --- "Page 2 of 5" between two arrows. onTurn(page) is called with the page to show. pager.Set(page, pages)
+    --- updates it; pager.Turn(step) acts like an arrow and stops at the first and last page.
+    function widgets.CreatePager(parent, width, onTurn)
+        local pager, current, last = CreateFrame("Frame", nil, parent), 1, 1
+        pager:SetSize(width, 26)
+        local label = widgets.CreateText(pager, "GameFontHighlightSmall", "CENTER", pager, "CENTER", 0, 0, width - 60)
+        label:SetJustifyH("CENTER")
+        function pager.Turn(step)
+            local page = math.max(1, math.min(last, current + step))
+            if page ~= current then onTurn(page) end
+        end
+        local function CreateArrow(side, name, step)
+            local arrow = CreateFrame("Button", nil, pager)
+            local art = "Interface\\Buttons\\UI-SpellbookIcon-" .. name .. "Page-"
+            arrow:SetSize(26, 26)
+            arrow:SetPoint(side, pager, side, 0, 0)
+            arrow:SetNormalTexture(art .. "Up")
+            arrow:SetPushedTexture(art .. "Down")
+            arrow:SetDisabledTexture(art .. "Disabled")
+            arrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+            arrow:SetScript("OnClick", function() pager.Turn(step) end)
+            return arrow
+        end
+        pager.previous, pager.next = CreateArrow("LEFT", "Prev", -1), CreateArrow("RIGHT", "Next", 1)
+        function pager.Set(page, pages)
+            current, last = page, pages
+            label:SetText(string.format("|cffc4b28ePage|r %d |cffc4b28eof|r %d", page, pages))
+            pager.previous:SetEnabled(page > 1)
+            pager.next:SetEnabled(page < pages)
+        end
+        return pager
+    end
+
     --- Scrolling list with pooled rows. list.Set(items, fill): fill(row, item, index); row.item is kept
     --- current, so row handlers always see the item that is displayed now.
     function widgets.CreateList(parent, name, x, y, width, height, rowHeight, onClick, onEnter)

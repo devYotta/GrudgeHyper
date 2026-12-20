@@ -2,6 +2,7 @@
 -- Gateway to C_DeathRecap. Converts raw recap events into plain tables.
 local _, ns = ...
 
+local MAX_OLDER_IDS = 60 -- how many recaps back a death is searched
 local PLAYER_FLAG = 0x400 -- "controlled as a player character" in combat log unit flags
 
 --- deps: safeApi, identity, units
@@ -65,8 +66,7 @@ function ns.CreateDeathRecap(deps)
     --- overkill, secondsBefore }, plus a
     --- summary for diagnostics and the sources that are players (name -> { class, faction }). Each field is read on its own, so one secret field (an amount, for
     --- example) never loses the rest of the event.
-    function recap.Read()
-        local recapId = LatestId()
+    local function ReadRecap(recapId)
         local raw = RawEvents(recapId)
         local events, sources, identified, diedAt = {}, {}, 0, nil
         for index, ev in ipairs(raw or {}) do
@@ -99,6 +99,60 @@ function ns.CreateDeathRecap(deps)
             rawEvents = raw and #raw or 0, namedEvents = #events,
             identified = identified,
         }, sources
+    end
+
+    function recap.Read()
+        return ReadRecap(LatestId())
+    end
+
+    -- IDs start over with each game session, so an ID alone proves nothing: the hits have to be the same.
+    local function Matches(recapId, stored)
+        if api.QueryBool(C_DeathRecap.HasRecapEvents, recapId) == false then
+            return false
+        end
+        local events = ReadRecap(recapId)
+        if #events == 0 or #events ~= #stored then
+            return false
+        end
+        for i, event in ipairs(events) do
+            local other = stored[i]
+            if type(other) ~= "table" or event.sourceName ~= other.sourceName or event.spellName ~= other.spellName
+                or event.amount ~= other.amount then
+                return false
+            end
+        end
+        return true
+    end
+
+    -- The number in the chat link of the latest recap.
+    local function LinkedId()
+        if not api.Has(C_DeathRecap, "GetRecapLink") then
+            return nil
+        end
+        local ok, link = api.Call(C_DeathRecap.GetRecapLink)
+        return tonumber((ok and api.ToString(link) or ""):match("death:(%d+)"))
+    end
+
+    --- Whether the client still has the recap of a stored death, and its ID (nil: the latest one).
+    function recap.Find(death)
+        local stored = type(death) == "table" and type(death.recapEvents) == "table" and death.recapEvents or {}
+        if #stored == 0 or not api.Has(C_DeathRecap, "GetRecapEvents") then
+            return false
+        end
+        if death.recapId and Matches(death.recapId, stored) then
+            return true, death.recapId
+        end
+        local newest = LatestId() or LinkedId()
+        for id = newest or MAX_OLDER_IDS, math.max(1, (newest or 0) - MAX_OLDER_IDS), -1 do
+            if Matches(id, stored) then return true, id end
+        end
+        return Matches(nil, stored), nil
+    end
+
+    --- Opens the client's recap window for a stored death. False when it has no recap of it (any more).
+    function recap.Open(death)
+        local found, id = recap.Find(death)
+        return found and type(OpenDeathRecapUI) == "function" and (pcall(OpenDeathRecapUI, id))
     end
 
     return recap

@@ -11,7 +11,6 @@ ns.Events = {
     DEATH_IDENTIFIED = "DEATH_IDENTIFIED",           -- deathRecord: one more of its attackers is known now
     GRUDGE_CHANGED = "GRUDGE_CHANGED",               -- "added" | "removed", canonicalKey
     ENCOUNTERS_CHANGED = "ENCOUNTERS_CHANGED",       -- encounter entry
-    SESSIONS_CHANGED = "SESSIONS_CHANGED",
     MOUSEOVER_SETTLED = "MOUSEOVER_SETTLED",         -- debounced player mouseover
     TARGET_CHANGED = "TARGET_CHANGED",               -- the user selected another target
     TARGET_STALE = "TARGET_STALE",                   -- same target, displayed status may be outdated

@@ -54,7 +54,6 @@ Services\EncounterService.lua
 Services\GrudgeService.lua
 Services\KillService.lua
 Services\DeathService.lua
-Services\CombatSessionService.lua
 Services\VengeanceProgress.lua
 Services\VengeanceService.lua
 Services\FightService.lua

@@ -160,5 +160,14 @@ function ns.CreateRivalQueries(deps)
         return nil
     end
 
+    --- The ledger events of all kills, by the ID that a stored kill carries.
+    function rivals.KillEvents()
+        local state, events = repo.State(), {}
+        for _, event in ipairs(state and state.ledger or {}) do
+            if event.id then events[event.id] = event end
+        end
+        return events
+    end
+
     return rivals
 end

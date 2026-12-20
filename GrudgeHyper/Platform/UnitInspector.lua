@@ -185,11 +185,20 @@ function ns.CreateUnitInspector(deps)
         return guild ~= "" and guild or nil
     end
 
-    --- The logged-in character's short name.
+    --- The logged-in character's first name and surname ("" when it has none).
     function units.OwnName()
-        local ok, rawName = api.Call(UnitName, "player")
+        local ok, rawName, rawSurname = api.Call(UnitNameUnmodified or UnitName, "player")
         local name = ok and identity.Clean(rawName) or ""
-        return name ~= "" and name or "Player"
+        if name == "" then
+            return "Player", ""
+        end
+        return name, identity.Clean(rawSurname)
+    end
+
+    --- "First Surname", or only the first name when there is no surname.
+    function units.OwnFullName()
+        local name, surname = units.OwnName()
+        return surname ~= "" and name .. " " .. surname or name
     end
 
     return units

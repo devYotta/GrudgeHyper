@@ -9,8 +9,6 @@ ns.DEFAULTS = {
     maxGrudgeNotes = 20,
     maxDeathHistory = 200,
     maxKillHistory = 200,
-    maxCombatSessions = 100,
-    minCombatDurationSeconds = 10,
     deathDebounceSeconds = 3,
     -- Alerts
     mouseoverDebounceSeconds = 0.4,

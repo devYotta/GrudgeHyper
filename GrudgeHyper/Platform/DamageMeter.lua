@@ -1,5 +1,5 @@
 -- GrudgeHyper Platform/DamageMeter.lua
--- Read-only gateway to Blizzard's C_DamageMeter session list. Never resets Blizzard's meter.
+-- Read-only gateway to Blizzard's C_DamageMeter: who damaged the user. Never resets Blizzard's meter.
 local _, ns = ...
 
 --- deps: safeApi, identity, units
@@ -30,27 +30,6 @@ function ns.CreateDamageMeter(deps)
     local function SessionId(info)
         local raw = api.FirstReadable(info.sessionID, info.id)
         return api.ToNumber(raw) or api.ToString(raw)
-    end
-
-    local function SourceCount(id)
-        if id == nil then
-            return 0
-        end
-        local ok, detail = api.Call(C_DamageMeter.GetCombatSessionFromID, id)
-        if ok and api.IsReadable(detail) and type(detail) == "table"
-            and api.IsReadable(detail.combatSources) and type(detail.combatSources) == "table" then
-            return #detail.combatSources
-        end
-        return 0
-    end
-
-    --- IDs only (used when the user clears the addon's list).
-    function meter.SessionIds()
-        local ids = {}
-        for _, info in ipairs(RawSessions()) do
-            ids[#ids + 1] = SessionId(info)
-        end
-        return ids
     end
 
     --- ID of the newest session, or nil.
@@ -101,21 +80,6 @@ function ns.CreateDamageMeter(deps)
             end
         end
         return names, classes
-    end
-
-    function meter.Sessions()
-        local sessions = {}
-        for _, info in ipairs(RawSessions()) do
-            local id = SessionId(info)
-            local name = identity.Clean(info.name)
-            sessions[#sessions + 1] = {
-                sessionId = id,
-                name = name ~= "" and name or ("Fight #" .. tostring(id or "?")),
-                duration = api.ToNumber(api.FirstReadable(info.durationSeconds, info.duration)),
-                sourceCount = SourceCount(id),
-            }
-        end
-        return sessions
     end
 
     return meter

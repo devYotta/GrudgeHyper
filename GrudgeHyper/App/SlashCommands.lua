@@ -41,7 +41,7 @@ function ns.CreateSlashCommands(deps)
         vh = OpenVengeanceHall,
         vengeance = OpenVengeanceHall,
         clear = function()
-            log.Print("This clears your PvP history, kill log, death recaps and fights on " .. servers.ActiveKey() .. ". Lifetime totals stay. Type /ghyper clear confirm to go ahead.")
+            log.Print("This clears your PvP history, kill log and death recaps on " .. servers.ActiveKey() .. ". Lifetime totals stay. Type /ghyper clear confirm to go ahead.")
         end,
         ["clear confirm"] = maintenance.ClearLogs,
         purgeall = function()

@@ -49,8 +49,6 @@ Register("kills", ns.CreateKillService,
 Register("deaths", ns.CreateDeathService,
     { "database", "journal", "servers", "players", "identity", "environment", "layers", "deathRecap", "rulesets",
       "units", "meter", "settings", "clock", "bus", "log" })
-Register("sessions", ns.CreateCombatSessionService,
-    { "database", "journal", "meter", "environment", "settings", "clock", "bus" })
 Register("progress", ns.CreateVengeanceProgress, { "vengeanceRepo", "clock", "bus" })
 Register("vengeance", ns.CreateVengeanceService,
     { "vengeanceRepo", "progress", "identity", "environment", "servers", "safeApi", "clock", "bus", "log" })
@@ -60,7 +58,7 @@ Register("rivals", ns.CreateRivalQueries, { "vengeanceRepo", "players", "identit
 Register("alerts", ns.CreateAlertService,
     { "players", "queries", "identity", "units", "settings", "sounds", "clock", "bus", "log" })
 Register("maintenance", ns.CreateMaintenanceService,
-    { "database", "servers", "players", "journal", "sessions", "rulesets", "environment", "vengeance", "bus", "log" })
+    { "database", "servers", "players", "journal", "rulesets", "environment", "vengeance", "bus", "log" })
 Register("diagnostics", ns.CreateDiagnosticsService,
     { "database", "servers", "rulesets", "players", "units", "layers", "encounters", "environment", "deaths", "fights", "rivals",
       "vengeanceRepo", "gameEvents", "safeApi", "log" })
@@ -75,10 +73,11 @@ Register("toast", ns.CreateToast, { "widgets", "settings", "clock", "bus" })
 Register("killBanner", ns.CreateKillBanner,
     { "widgets", "players", "rivals", "identity", "environment", "settings", "sounds", "clock", "bus", "log" })
 Register("encountersTab", ns.CreateEncountersTab,
-    { "widgets", "dialogs", "view", "players", "queries", "grudges", "journal", "sessions", "servers",
-      "identity", "environment", "clock" })
+    { "widgets", "dialogs", "view", "players", "queries", "grudges", "rivals", "journal", "servers",
+      "identity", "environment", "settings", "clock" })
 Register("deathsTab", ns.CreateDeathsTab,
-    { "widgets", "dialogs", "view", "players", "queries", "grudges", "journal", "servers", "identity", "units", "log" })
+    { "widgets", "dialogs", "view", "players", "queries", "grudges", "journal", "servers", "identity", "units", "log",
+      "clock", "deathRecap" })
 Register("grudgeTab", ns.CreateGrudgeTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "servers", "identity" })
 Register("vengeanceTab", ns.CreateVengeanceTab,
@@ -96,7 +95,7 @@ Register("slash", ns.CreateSlashCommands,
     { "database", "servers", "grudges", "window", "killBanner", "maintenance", "diagnostics",
       "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
-    { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "sessions", "fights", "players",
+    { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
       "servers", "units", "layers", "environment", "sounds", "minimap", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

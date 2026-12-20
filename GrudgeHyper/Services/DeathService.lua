@@ -27,7 +27,7 @@ function ns.CreateDeathService(deps)
     end
 
     local function IsOwnName(canonical)
-        return canonical == identity.Canonical((units.PlayerKey("player")))
+        return canonical == identity.Canonical(units.OwnFullName())
     end
 
     -- Returns the known player behind a recap source and where they are known from.
@@ -256,6 +256,7 @@ function ns.CreateDeathService(deps)
             characterFullName = character, players = candidates, recapEvents = events,
             layerId = layers.Current(), pvpZone = context.pvpZone, warMode = context.warMode,
         }
+        record.recapId = select(2, recap.Find(record))
         journal.AddDeath(record)
         log.Trace("death recorded: candidates=%d recapConfirmed=%d", #candidates, confirmed)
         bus.Publish(ns.Events.DEATH_RECORDED, record)

@@ -143,10 +143,13 @@ end
 -- Optional fields that 1.8.0 did not record.
 local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
-    giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true,
+    giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
     ownSounds = true, deathSound = true, killBannerVoice = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
+
+-- The list of fights was dropped after 1.8.0.
+local REMOVED = { combatSessions = true, sessionSeq = true, maxCombatSessions = true, minCombatDurationSeconds = true }
 
 -- First difference between two saved tables, or nil.
 local function Difference(a, b, path)
@@ -155,7 +158,7 @@ local function Difference(a, b, path)
         return a ~= b and (path .. ": " .. Show(a) .. " vs " .. Show(b)) or nil
     end
     for key, value in pairs(a) do
-        local found = Difference(value, b[key], path .. "." .. tostring(key))
+        local found = not REMOVED[key] and Difference(value, b[key], path .. "." .. tostring(key))
         if found then return found end
     end
     for key in pairs(b) do
@@ -233,8 +236,9 @@ CheckPage("Blood Debts", Section("Blood Debts"), { "Pardon Rival", "Bounty: |cff
 CheckPage("Hall of Nemeses", Section("Hall of Nemeses"), { "Nemesis score: ", "2K / 2D" })
 CheckPage("Achievements", Section("Achievements"), { "Get 100 honorable kills.", "3 / 100" })
 CheckPage("Chronicle", Section("Chronicle"), { "You won your first fight against Stranger", "You settled 2 Blood Debts with Stabby" })
-CheckPage("PvP History", function(w) Bookmark(w, "encounters") end, { "Level 59 Mage", "targeted", "3 kills, 5 deaths" })
-CheckPage("Death Recaps", function(w) Bookmark(w, "deaths") end, { "(3 suspects, 1 named)", "Evidence: death recap (Pyroblast), targeted" })
+CheckPage("PvP History", function(w) Bookmark(w, "encounters") end, { "Level 59 |cffe6d7b0Mage", "targeted", "3 kills, 5 deaths", "3 enemies seen in the last 10 min",
+    "On your Grudge List: 1  |  Owing you a Blood Debt: 1", "Today: 3  |  Last 7 days: 3  |  Best zone: Duskwood (3)", "Most killed: Stabby-Razor (2)", "|cffff6655Revenge|r  |cffe8b85a+55 VP|r" })
+CheckPage("Death Recaps", function(w) Bookmark(w, "deaths") end, { "3 suspects", "|cffc4b28ePage|r 1", "Evidence: death recap (Pyroblast), targeted" })
 CheckPage("Grudge List", function(w) Bookmark(w, "grudge") end, { "Level 60 Rogue", "ganked me at the bridge", "named in 2 death recaps", "Showing 1 of 1 grudges" })
 CheckPage("Settings", function(w) Bookmark(w, "config") end, { "Remember seen players for 10 min", "Playing on |cffe8b85aPVP|r", "Hero, Level 60 Mage" })
 
@@ -707,6 +711,142 @@ Test("surnames: a grudged killer named by the recap is confirmed and counted", f
     NoErrors(world)
 end)
 
+Test("surnames: own characters are filed and shown with their full name", function()
+    local function Login(db, surname, class, level)
+        return New(function(w)
+            w.env.GrudgeHyperDB = db
+            local own = w.units.player; own.name, own.realm, own.class, own.level = "Hero", surname, class or "MAGE", level or 60
+        end)
+    end
+    -- Records from before: filed under the first name alone.
+    local world = Login(nil, nil, "MAGE", 59)
+    Die(world, { { sourceName = "Foe Testname", amount = 900 } }); HonorKill(world, "Foe-Razor")
+    local key = DB(world).lastServer
+    True(Server(world).characters["Hero-" .. key], "old form")
+    -- Same first name, other class: a different character, so nothing moves.
+    world = Login(DB(world), "Other", "ROGUE"); local server = Server(world)
+    Equal(server.deaths[1].characterFullName, "Hero-" .. key); True(server.characters["Hero-" .. key] and server.characters["Hero Other-" .. key], "both")
+    world = Login(DB(world), "Long", "MAGE"); server = Server(world)
+    Equal(server.deaths[1].characterFullName, "Hero Long-" .. key); Equal(server.kills[1].characterFullName, "Hero Long-" .. key)
+    Equal(server.characters["Hero-" .. key], nil); Equal(server.characters["Hero Long-" .. key].name, "Hero Long")
+    Equal(server.stats.byCharacter["Hero-" .. key], nil); Equal(server.stats.byCharacter["Hero Long-" .. key].deaths, 1); Equal(server.stats.byCharacter["Hero Long-" .. key].kills, 1)
+    for _, event in ipairs(server.vengeance.ledger) do True(event.char ~= "Hero-" .. key, "ledger") end
+    Target(world, Enemy("Foe", { realm = "Testname" })); Die(world, { { sourceName = "Foe Testname", amount = 900 } }); Equal(server.stats.byCharacter["Hero Long-" .. key].deaths, 2)
+    if not (Frame(world) and Frame(world):IsShown()) then world:Slash("/ghyper", "") end
+    Bookmark(world, "deaths"); True(Shows(world, "Hero Long  |cff9c907a" .. key), "death rows"); True(not Shows(world, "Hero Long-"), "no ruleset in the name")
+    Bookmark(world, "config")
+    True(Shows(world, "Current character: Hero Long") and Shows(world, "Hero Long, ") and Shows(world, "Hero Other, "), "settings")
+    NoErrors(world)
+    -- Mixed up by an earlier version: the kills are here, but the class is of a namesake who plays elsewhere.
+    local function Record(class, ruleset) return { class = class, level = 1, name = "Hero", fullName = "Hero-" .. ruleset, lastPlayed = 1 } end
+    local function Mixed()
+        return { schema = 2, lastServer = "PVP", manualServerOverride = true, servers = {
+            PVP = { talliesBackfilled = true, characters = { ["Hero-PVP"] = Record("SHAMAN", "PVP") }, stats = { totalKills = 3, totalDeaths = 0, byCharacter = { ["Hero-PVP"] = { kills = 3, deaths = 0 } } } },
+            PVE = { characters = { ["Hero-PVE"] = Record("SHAMAN", "PVE") } }, RP = { characters = { ["Hero-RP"] = Record("ROGUE", "RP") } } } }
+    end
+    world = Login(Mixed(), "Long", "ROGUE"); local saved = DB(world).servers
+    Equal(saved.PVP.stats.byCharacter["Hero Long-PVP"].kills, 3); Equal(saved.PVP.characters["Hero-PVP"], nil)
+    True(saved.PVE.characters["Hero-PVE"], "the namesake stays"); Equal(saved.RP.characters["Hero Long-RP"].name, "Hero Long", "an empty entry gets the full name")
+    -- The namesake, logged in on its own ruleset, does not take them.
+    local db = Mixed(); db.lastServer = "PVE"; world = Login(db, "Other", "SHAMAN"); saved = DB(world).servers
+    Equal(saved.PVP.stats.byCharacter["Hero-PVP"].kills, 3); True(saved.PVE.characters["Hero Other-PVE"], "renamed at home")
+    NoErrors(world)
+end)
+
+Test("death list: six per page, newest first, with age and zone", function()
+    local now, world = 1760000000
+    local ages = { 30, 900, 21600, 86400, 3 * 86400, 40 * 86400, 400 * 86400 }
+    world = New(function(w)
+        local deaths = {}
+        for i = 14, 1, -1 do -- saved oldest first
+            deaths[#deaths + 1] = { id = "d" .. i, timestamp = now - (ages[i] or 500 * 86400 + i), zone = "Zone " .. i, server = "PVP", characterFullName = "Hero-PVP",
+                players = {}, vhProcessed = true, recapEvents = { { sourceName = "Foe " .. i, killingBlow = true, amount = 1 } } }
+        end
+        w.env.GrudgeHyperDB = { schema = 2, lastServer = "PVP", servers = { PVP = { talliesBackfilled = true, deaths = deaths, stats = { totalKills = 0, totalDeaths = 14, byCharacter = {} } } } }
+    end)
+    world:Slash("/ghyper", ""); Bookmark(world, "deaths")
+    local function Page(page, first, last)
+        True(Shows(world, "Page|r " .. page .. " |cffc4b28eof|r 3"), "page " .. page)
+        for i = 1, 14 do Equal(Shows(world, "Zone " .. i .. "|r"), i >= first and i <= last, "zone " .. i .. " on page " .. page) end
+    end
+    Page(1, 1, 6)
+    for _, text in ipairs({ "30s ago", "15m ago", "6h ago", "1d ago", "3d ago", "1mo ago", "Hero  |cff9c907aPVP", "Killing blow: Foe 1" }) do True(Shows(world, text), "not shown: " .. text) end
+    -- Ages move on while the tab is open.
+    world:Advance(31); True(not Shows(world, "30s ago") and Shows(world, "1m ago"), "renewed")
+    local list, previous, next
+    for _, widget in ipairs(world.widgets) do
+        if widget.previous and widget.next then previous, next, list = widget.previous, widget.next, widget.parent end
+    end
+    True(not previous:Click(), "no page before the first"); next:Click(); Page(2, 7, 12); True(Shows(world, "1y ago"))
+    list:Run("OnMouseWheel", -1); Page(3, 13, 14); True(not next:Click(), "no page after the last")
+    list:Run("OnMouseWheel", 1); Page(2, 7, 12); Click(world, "Killing blow: Foe 9"); Page(2, 7, 12)
+    world:HoverAll(Frame(world)); NoErrors(world)
+end)
+
+Test("PvP history: pages, skulls, expired enemies, fights saved earlier", function()
+    local world = New()
+    world:Slash("/ghyper", ""); Bookmark(world, "encounters")
+    True(Shows(world, "Nobody around right now.") and Shows(world, "No PvP kills yet."), "empty lists"); NoErrors(world)
+    world.zone = "Duskwood / Raven Hill"
+    for i = 1, 8 do
+        local unit = Enemy("Foe" .. string.char(64 + i), { guild = "Night Watch", dead = true })
+        Target(world, unit); world:Fire("PARTY_KILL", "Player-1-Hero", unit.guid); world:Advance(20)
+    end
+    world:Advance(2)
+    True(Shows(world, "8 enemies seen in the last 10 min") and Shows(world, "Best zone: Duskwood (8)") and Shows(world, "Nobody killed twice yet"), "summary")
+    True(Shows(world, "FoeH-Razor") and Shows(world, "|cff40e659<Night Watch>") and not Shows(world, "FoeA-Razor"), "first page")
+    for _, widget in ipairs(world.widgets) do
+        if widget.Turn and widget:IsVisible() then widget.next:Click() end
+    end
+    True(Shows(world, "FoeA-Razor") and not Shows(world, "FoeH-Razor"), "second page")
+    Click(world, "FoeB-Razor"); Click(world, "Add to Grudge List"); True(world.env.GrudgeHyperNoteDialog.shown, "note dialog"); world:HoverAll(Frame(world))
+    -- Enemies are forgotten while the tab stays open; the kills stay.
+    world:Advance(700); True(Shows(world, "0 enemies seen") and Shows(world, "Today: 8"), "expired"); Equal(Count(DB(world).manualHistory), 0)
+    True(not world:Button("Add to Grudge List"):Click(), "nobody selected")
+    Server(world).combatSessions = { { name = "Combat (Duskwood)" } }
+    world:Fire("PLAYER_REGEN_DISABLED"); world:Advance(30); world:Fire("PLAYER_REGEN_ENABLED"); Equal(#Server(world).combatSessions, 1, "no new fights")
+    world:Slash("/ghyper", "clear confirm"); Equal(#Server(world).combatSessions, 0, "old fights are cleared"); NoErrors(world)
+end)
+
+Test("this death: opens the game's recap of the selected death only, damage log, grudge all attackers", function()
+    local recaps, opened = {}, {}
+    local function Setup(w)
+        w.env.C_DeathRecap = {
+            HasRecapEvents = function(id) return recaps[id or #recaps] ~= nil end,
+            GetRecapEvents = function(id) return recaps[id or #recaps] or {} end,
+            GetRecapLink = function(id) return "|cff71d5ff|Hdeath:" .. (id or #recaps) .. "|h[Death Recap]|h|r" end,
+        }
+        w.env.OpenDeathRecapUI = function(id) opened[#opened + 1] = id or "latest" end
+    end
+    local world = New(Setup)
+    for i, name in ipairs({ "Ann", "Bob", "Cid" }) do
+        Target(world, Enemy(name))
+        recaps[i] = { { sourceName = name .. " Razor", spellName = "Stab", amount = 100 * i, overkill = 7, timestamp = 9 },
+            { sourceName = "Wolf", spellName = "Bite", amount = 5, timestamp = 7 } }
+        world:Fire("PLAYER_DEAD"); world:Advance(30)
+        Equal(Server(world).deaths[i].recapId, i, "recap ID")
+    end
+    world:Slash("/ghyper", ""); Bookmark(world, "deaths")
+    for i, name in ipairs({ "Ann", "Bob", "Cid" }) do
+        Click(world, "Killing blow: " .. name .. " Razor"); Click(world, "Blizzard's Recap"); Equal(opened[#opened], i, "recap of " .. name)
+        True(Shows(world, "(Stab, " .. 100 * i .. ", 7 overkill)"), "this death")
+    end
+    Click(world, "Damage Log")
+    for _, text in ipairs({ "Cid Razor  |cffc4b28eStab", "Wolf  |cffc4b28eBite", "-2.0s", "|cffff6655300|r |cff9c907a(7 over)|r" }) do True(Shows(world, text), "not in the log: " .. text) end
+    True(not Shows(world, "Suspect Details"), "log instead of suspects"); Click(world, "Show Suspects"); True(Shows(world, "Suspect Details"))
+    Click(world, "Grudge All Attackers"); Equal(Count(Server(world).grudgeList), 1); True(Server(world).grudgeList["cid-razor"], "only the attacker")
+    True(not world:Button("Grudge All Attackers"):Click(), "nobody left"); world:HoverAll(Frame(world)); NoErrors(world)
+    -- Next session: the same IDs belong to other deaths, so nothing wrong is opened.
+    local saved = DB(world); recaps = { { { sourceName = "Dan Razor", spellName = "Stab", amount = 1, timestamp = 1 } } }; opened = {}
+    world = New(function(w) Setup(w); w.env.GrudgeHyperDB = saved end)
+    world:Slash("/ghyper", ""); Bookmark(world, "deaths"); Click(world, "Killing blow: Ann Razor")
+    True(not world:Button("Blizzard's Recap"):Click(), "recap is gone"); Equal(#opened, 0)
+    Click(world, "Damage Log"); True(Shows(world, "Ann Razor  |cffc4b28eStab"), "the log still works"); NoErrors(world)
+    -- A client without the link still finds a death by its hits.
+    recaps[2] = recaps[1]; recaps[1] = { { sourceName = "Ann Razor", spellName = "Stab", amount = 100 }, { sourceName = "Wolf", spellName = "Bite", amount = 5 } }
+    world.env.C_DeathRecap.GetRecapLink = nil; Click(world, "Killing blow: Ann Razor"); Click(world, "Blizzard's Recap"); Equal(opened[1], 1); NoErrors(world)
+end)
+
 Test("surnames: deaths saved before the fix are counted once", function()
     local function Candidate(name, surname)
         return { key = (name .. "-" .. surname):lower(), displayKey = name .. "-" .. surname, name = name, realm = surname,
@@ -747,7 +887,7 @@ Test("death recap: killer, damage dealers, guild and layer are recorded and show
     Equal(death.players[1].guild, "Night Watch"); Equal(death.players[1].layerId, 77); Equal(death.players[1].faction, "Horde")
     world:Slash("/ghyper", ""); Bookmark(world, "deaths")
     for _, text in ipairs({ "KILLER", "DAMAGED YOU", "SEEN NEARBY", "<Night Watch>", "1,200 damage (60%)", "500 damage (25%)", "seen 34s before",
-        "Landed the killing blow (Fireball, 1,200, 150 overkill)", "Layer ID: 78 (last seen on 77)", "Also damaged by: Wolf 300" }) do
+        "Landed the killing blow (Fireball, 1,200, 150 overkill)", "2,000 damage from 3 attackers  |  Layer ID: 78", "Last seen on layer 77", "Also damaged by: Wolf 300" }) do
         True(Shows(world, text), "not shown: " .. text)
     end
     Click(world, "Helper-Razor"); True(Shows(world, "Last hit 1.5s before you died  |  Killing blow: Slayer Razor"), "helper details")
@@ -759,7 +899,7 @@ Test("death recap: killer, damage dealers, guild and layer are recorded and show
     world:Advance(1)
     death = Server(world).deaths[2]
     Equal(death.recapEvents[1].killingBlow, nil); Equal(death.recapEvents[1].secondsBefore, 1); Equal(death.layerId, nil, "layer after a zone change")
-    Click(world, "(3 suspects, 1 named)"); True(Shows(world, "DAMAGED YOU"), "second death selected")
+    Click(world, "Killing blow not recorded"); True(Shows(world, "DAMAGED YOU"), "second death selected")
     for _, label in ipairs(world:VisibleText(Frame(world))) do True(not label:find("KILLER", 1, true), "nobody is the killer") end
     NoErrors(world)
 end)
@@ -939,8 +1079,7 @@ Test("secret values never raise an error and never lose a death", function()
     Die(world, { { sourceName = S(), amount = S(), timestamp = S(), overkill = S() }, S(), { timestamp = S(), overkill = S(), sourceName = "Stabby", spellName = S(), amount = S(), event = S() } })
     Equal(#Server(world).deaths, 1); Equal(Server(world).deaths[1].players[1].recapConfirmed, true)
     world.meter = { S(), { sessionID = S(), name = S(), durationSeconds = S() }, { sessionID = 7, name = "Boss", durationSeconds = 30 } }
-    world:Slash("/ghyper", ""); Bookmark(world, "encounters")
-    True(Shows(world, "Boss (30s)"), "readable meter session"); True(Shows(world, "Fight #?"), "secret meter session")
+    world:Slash("/ghyper", ""); Bookmark(world, "encounters"); True(Shows(world, "Stabby-Razor"), "PvP History opens")
     NoErrors(world)
 end)
 

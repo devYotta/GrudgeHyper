@@ -4,6 +4,7 @@ local _, ns = ...
 
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
+local HOVER = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight" -- the usual glow of minimap buttons
 
 --- deps: window, servers, settings, safeApi, bus
 function ns.CreateMinimapButton(deps)
@@ -40,21 +41,16 @@ function ns.CreateMinimapButton(deps)
         end
     end
 
-    local function AddTexture(layer, size, path, r, g, b, a, isGlow)
+    local function AddTexture(layer, size, path, r, g, b, a)
         local texture = button:CreateTexture(nil, layer)
         texture:SetSize(size, size)
         if path == RING then
-            texture:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+            texture:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
         else
             texture:SetPoint("CENTER", button, "CENTER", 0, 0)
         end
         texture:SetTexture(path)
         texture:SetVertexColor(r, g, b, a)
-        if isGlow then
-            texture:SetBlendMode("ADD")
-            texture:Hide()
-        end
-        return texture
     end
 
     --- Creates the button once the database is open.
@@ -63,25 +59,22 @@ function ns.CreateMinimapButton(deps)
             return
         end
         button = CreateFrame("Button", ns.FRAME_PREFIX .. "MinimapButton", Minimap)
-        button:SetSize(32, 32)
+        button:SetSize(31, 31)
         button:SetFrameStrata("MEDIUM")
         button:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)
         button:SetMovable(true)
         button:EnableMouse(true)
         button:RegisterForClicks("LeftButtonUp")
         button:RegisterForDrag("RightButton")
-        local glow = AddTexture("BACKGROUND", 33, ROUND, 0.92, 0.72, 0.32, 0.45, true)
         AddTexture("BACKGROUND", 22, ROUND, 0.10, 0.07, 0.04, 0.94)
         AddTexture("ARTWORK", 20, ns.Assets.ADDON_ICON, 1, 1, 1, 1)
-        AddTexture("OVERLAY", 52, RING, 1, 1, 1, 1)
-        local ringGlow = AddTexture("OVERLAY", 52, RING, 0.95, 0.78, 0.38, 0.72, true)
+        AddTexture("OVERLAY", 53, RING, 1, 1, 1, 1)
+        button:SetHighlightTexture(HOVER, "ADD")
 
         button:SetScript("OnClick", window.Toggle)
         button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", FollowCursor) end)
         button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
         button:SetScript("OnEnter", function(self)
-            glow:Show()
-            ringGlow:Show()
             if GameTooltip then
                 local stats = servers.Stats()
                 GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -93,8 +86,6 @@ function ns.CreateMinimapButton(deps)
             end
         end)
         button:SetScript("OnLeave", function()
-            glow:Hide()
-            ringGlow:Hide()
             if GameTooltip then GameTooltip:Hide() end
         end)
         minimap.ApplyVisibility()

@@ -8,7 +8,7 @@ SetFrameLevel SetFrameStrata SetJustifyH SetJustifyV SetMaxLetters SetMovable Se
 SetStatusBarColor SetStatusBarTexture SetTexCoord SetTextColor SetTextInsets SetValueStep SetVertexColor SetWordWrap
 StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetScale SetPoint
 SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping SetNormalTexture SetPushedTexture
-SetClipsChildren SetRotation SetSnapToPixelGrid SetTexelSnappingBias SetTextScale]]
+SetClipsChildren SetDisabledTexture SetHighlightTexture SetRotation SetSnapToPixelGrid SetTexelSnappingBias SetTextScale]]
 
 local W = {}
 W.__index = W
@@ -194,6 +194,7 @@ function Mock.NewWorld(start)
     env.UnitExists = function(token) return world.units[token] ~= nil end
     env.UnitIsPlayer = function(token) return Unit(token).player ~= false and world.units[token] ~= nil end
     env.UnitName = function(token) return Unit(token).name, Unit(token).realm end
+    env.UnitNameUnmodified = env.UnitName
     env.UnitGUID = function(token) return Unit(token).guid end
     env.UnitClass = function(token) return Unit(token).class, Unit(token).class end
     env.UnitLevel = function(token) return Unit(token).level end

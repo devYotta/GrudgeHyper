@@ -118,7 +118,7 @@ function ns.CreateConfigTab(deps)
         {
             label = "Clear History", width = 188, run = maintenance.ClearLogs,
             title = "Clear your history?", confirmLabel = "Clear It",
-            message = "This clears your PvP history, kill log, death recaps and fights on %s. Lifetime totals, your Grudge List and the Vengeance Hall stay.",
+            message = "This clears your PvP history, kill log and death recaps on %s. Lifetime totals, your Grudge List and the Vengeance Hall stay.",
         },
         {
             label = "Fresh Start (Keep Grudges)", width = 218, run = maintenance.FreshStart,
@@ -180,7 +180,7 @@ function ns.CreateConfigTab(deps)
         local ruleset, lifetime = servers.ActiveKey(), servers.Stats()
         rulesetStatus:SetText(string.format("Playing on |cffe8b85a%s|r (%s)", ruleset,
             rulesets.IsManual() and "your choice" or "detected"))
-        characterStatus:SetText("Current character: " .. servers.OwnCharacterName())
+        characterStatus:SetText("Current character: " .. servers.CharacterLabel(servers.OwnCharacterName()))
         rulesetField.SetLabel(ruleset)
         characterList:SetText(CharacterLines(ruleset))
         for key, box in pairs(checkboxes) do

@@ -42,10 +42,17 @@ function ns.Theme.ClockShort(timestamp)
     return date("%m-%d %H:%M", timestamp)
 end
 
---- "12s ago", "5m ago"
+local AGES = { { 31536000, "y" }, { 2592000, "mo" }, { 86400, "d" }, { 3600, "h" }, { 60, "m" } }
+
+--- "12s ago", "15m ago", "6h ago", "1d ago", "2mo ago", "1y ago"
 function ns.Theme.Ago(seconds)
     seconds = math.max(0, math.floor(seconds))
-    return seconds < 60 and seconds .. "s ago" or math.floor(seconds / 60) .. "m ago"
+    for _, age in ipairs(AGES) do
+        if seconds >= age[1] then
+            return math.floor(seconds / age[1]) .. age[2] .. " ago"
+        end
+    end
+    return seconds .. "s ago"
 end
 
 --- "ROGUE" -> "Rogue", in the client's language when it offers the name.
