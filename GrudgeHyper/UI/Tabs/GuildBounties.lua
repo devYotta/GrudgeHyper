@@ -1,9 +1,9 @@
 -- GrudgeHyper UI/Tabs/GuildBounties.lua
--- The "Bounties" page of the Guild Vendetta tab: the Most Wanted list, and the user's three nominations of the week as slots.
+-- "The Hunt" page of the Guild Vendetta tab: the players the guild hunts, and the user's three nominations of the week as slots.
 local _, ns = ...
 
-local Theme, GuildBoard, Icons = ns.Theme, ns.GuildBoard, ns.Icons
-local SLOT_HEIGHT, SLOT_STEP = 112, 122
+local Theme, GuildBoard, Icons, Shared = ns.Theme, ns.GuildBoard, ns.Icons, ns.VengeanceUI
+local SLOT_HEIGHT, SLOT_STEP = 108, 116
 local GOLD, GRAY = { 0.78, 0.58, 0.22, 0.95 }, { 0.40, 0.34, 0.26, 0.80 }
 
 --- deps: widgets, wanted, view
@@ -47,8 +47,9 @@ function ns.CreateGuildBounties(deps)
     local function BuildSlot(index)
         local slot = CreateFrame("Button", nil, page, "BackdropTemplate")
         slot:SetSize(312, SLOT_HEIGHT)
-        slot:SetPoint("TOPLEFT", page, "TOPLEFT", 516, -68 - (index - 1) * SLOT_STEP)
+        slot:SetPoint("TOPLEFT", page, "TOPLEFT", 516, -32 - (index - 1) * SLOT_STEP)
         widgets.ApplyBackdrop(slot, { edge = 12, inset = 3, bg = { 0.05, 0.04, 0.03, 0.92 }, border = GOLD })
+        slot.art = Shared.AddArt(slot, ns.Assets.VH_CARD, { 16 / 256, 240 / 256, 0, 1 })
         local hover = slot:CreateTexture(nil, "HIGHLIGHT")
         hover:SetAllPoints()
         hover:SetColorTexture(0.90, 0.70, 0.30, 0.08)
@@ -69,7 +70,7 @@ function ns.CreateGuildBounties(deps)
         slot.withdraw:SetScript("OnClick", wanted.Withdraw)
         widgets.AddTooltip(slot.withdraw, "ANCHOR_LEFT", function(_, tooltip)
             tooltip:SetText("Withdraw Nomination", 1.00, 0.78, 0.39)
-            tooltip:AddLine(string.format("Takes %s off the Most Wanted list. It still counts as one of your %d nominations this week.",
+            tooltip:AddLine(string.format("Takes %s off The Hunt. It still counts as one of your %d nominations this week.",
                 slot.entry.enemy, GuildBoard.NOMINATIONS_PER_WEEK), 0.9, 0.9, 0.9, true)
         end)
         return slot
@@ -78,14 +79,14 @@ function ns.CreateGuildBounties(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        widgets.CreateSectionHeader(page, 0, -40, 500, "Most Wanted")
-        list = widgets.CreateList(page, "GuildWantedScroll", 0, -68, 500, 356, 40, nil, WantedTooltip)
+        Shared.CreateHeading(widgets, page, 0, 0, 500, "THE HUNT")
+        list = Shared.CreateList(widgets, page, "GuildWantedScroll", 0, -32, 500, 340, 40, nil, WantedTooltip)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 450)
-        empty:SetText("Nobody is wanted right now. Click an empty slot to nominate somebody from your Grudge List, or target an enemy player and nominate them.")
-        widgets.CreateButton(page, 180, "Nominate Your Target", wanted.NominateTarget):SetPoint("TOPLEFT", page, "TOPLEFT", 0, -434)
-        widgets.CreateSectionHeader(page, 516, -40, 312, "Your Nominations This Week")
+        empty:SetText("Nobody is hunted right now. Click an empty slot to nominate somebody from your Grudge List, or target an enemy player and nominate them.")
+        widgets.CreateButton(page, 180, "Nominate Your Target", wanted.NominateTarget):SetPoint("TOPLEFT", page, "TOPLEFT", 0, -382)
+        Shared.CreateHeading(widgets, page, 516, 0, 312, "YOUR NOMINATIONS THIS WEEK")
         for i = 1, GuildBoard.NOMINATIONS_PER_WEEK do slots[i] = BuildSlot(i) end
-        widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 520, -440, 300)
+        widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 520, -388, 300)
             :SetText("One at a time. New slots at the weekly reset.")
         return page
     end
@@ -115,11 +116,12 @@ function ns.CreateGuildBounties(deps)
         Icons.Apply(slot.icon, slot.state == "locked" and Icons.MEDAL.locked or Icons.TargetEmblem("GUILD"))
         slot.icon:SetAlpha(isActive and 1 or 0.3)
         widgets.SetBorderColor(slot, (isActive or isEmpty) and GOLD or GRAY)
+        if slot.art then slot.art:SetAlpha((isActive or isEmpty) and 1 or 0.45) end
         slot.withdraw:SetShown(isActive)
         if entry then
             slot.name:SetText((isActive and Theme.ClassColor(entry.class) or "|cff8a8172") .. entry.enemy .. "|r")
             slot.detail:SetText((isActive and "|cffc4b28e" or "|cff8a8172") .. LevelAndClass(entry) .. "|r")
-            slot.status:SetText(isActive and "|cffa3e635Wanted|r, " .. TimeLeft(entry, now)
+            slot.status:SetText(isActive and "|cffa3e635Hunted|r, " .. TimeLeft(entry, now)
                 or slot.state == "killed" and "|cff8a8172Killed by " .. entry.killedBy .. "|r" or "|cff8a8172Withdrawn|r")
         else
             slot.name:SetText(isEmpty and "|cfff0d394Empty Slot|r" or "|cff8a8172Locked|r")

@@ -17,10 +17,10 @@ function ns.CreateAssistWindow(deps)
 
     local function FromOffer(offer)
         return {
-            key = "offer", title = "Call Your Guild for Help?", left = offer.left,
+            key = "offer", title = "Rally Your Guild?", left = offer.left,
             lines = { "Killed by " .. AssistText.Enemy(offer.killer, offer.others),
                 "Guildmates with GrudgeHyper will see who killed you and where." },
-            actions = { { label = "Call for Help", run = assist.CallForHelp }, { label = "Not Now", run = assist.DismissOffer } },
+            actions = { { label = "Rally Now", run = assist.CallForHelp }, { label = "Not Now", run = assist.DismissOffer } },
         }
     end
 
@@ -28,7 +28,7 @@ function ns.CreateAssistWindow(deps)
         local role, now = assist.Role(call), calendar.Now()
         local state = {
             key = role .. call.id, left = call.endsAt - now, actions = AssistText.Actions(assist, call),
-            title = role == "own" and "Your Call for Help" or role == "helping" and "Helping " .. call.caller or call.caller .. " Needs Help",
+            title = role == "own" and "Your Rally" or role == "helping" and "Helping " .. call.caller or call.caller .. " Needs Help",
             lines = { "Enemy: " .. AssistText.EnemyOf(call), call.sighting and AssistText.Sighting(call, now) or AssistText.Death(call, now),
                 AssistText.Status(assist, call) },
         }

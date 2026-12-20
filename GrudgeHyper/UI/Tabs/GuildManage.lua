@@ -3,7 +3,8 @@
 -- rewards and approves the results.
 local _, ns = ...
 
-local Theme, GuildBoard = ns.Theme, ns.GuildBoard
+local Theme, GuildBoard, Shared = ns.Theme, ns.GuildBoard, ns.VengeanceUI
+local TOP = -48 -- below the leaderboard's own buttons
 
 --- deps: widgets, dialogs, moderation, rewards, summaries, guildRepo, calendar, view
 function ns.CreateGuildManage(deps)
@@ -15,7 +16,7 @@ function ns.CreateGuildManage(deps)
     local selected, kill, reason = nil, nil, 1
 
     local function Build_Players()
-        widgets.CreateSectionHeader(page, 0, -40, 400, "Players")
+        Shared.CreateHeading(widgets, page, 0, TOP, 400, "PLAYERS")
         monthField = widgets.CreateDropdown(page, {
             width = 400, caption = "Month:",
             options = function()
@@ -29,8 +30,8 @@ function ns.CreateGuildManage(deps)
                 section.Refresh()
             end,
         })
-        monthField:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -68)
-        players = widgets.CreateList(page, "GuildPlayerScroll", 0, -98, 400, 236, 24, function(row)
+        monthField:SetPoint("TOPLEFT", page, "TOPLEFT", 0, TOP - 32)
+        players = Shared.CreateList(widgets, page, "GuildPlayerScroll", 0, TOP - 62, 400, 180, 24, function(row)
             view.guildPlayer, kill = row.item.key, nil
             section.Refresh()
         end)
@@ -55,14 +56,14 @@ function ns.CreateGuildManage(deps)
     local function BuildPlan()
         plan = CreateFrame("Frame", nil, page)
         plan:SetAllPoints()
-        widgets.CreateSectionHeader(plan, 0, -346, 400, "Next Month's Rewards")
+        Shared.CreateHeading(widgets, plan, 0, -302, 400, "NEXT MONTH'S REWARDS")
         plan.boxes = {}
         for place = 1, 3 do
             local x = (place - 1) * 88
-            widgets.CreateText(plan, "GameFontNormalSmall", "TOPLEFT", plan, "TOPLEFT", x, -380, 24):SetText(Theme.Ordinal(place))
+            widgets.CreateText(plan, "GameFontNormalSmall", "TOPLEFT", plan, "TOPLEFT", x, -340, 24):SetText(Theme.Ordinal(place))
             local box = CreateFrame("EditBox", ns.FRAME_PREFIX .. "RewardBox" .. place, plan, "InputBoxTemplate")
             box:SetSize(48, 22)
-            box:SetPoint("TOPLEFT", plan, "TOPLEFT", x + 30, -375)
+            box:SetPoint("TOPLEFT", plan, "TOPLEFT", x + 30, -335)
             box:SetAutoFocus(false)
             box:SetMaxLetters(5)
             box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -73,8 +74,8 @@ function ns.CreateGuildManage(deps)
             rewards.SetPlan(Gold(plan.boxes[1]), Gold(plan.boxes[2]), Gold(plan.boxes[3]))
             section.Refresh()
         end)
-        plan.save:SetPoint("TOPLEFT", page, "TOPLEFT", 270, -374)
-        plan.hint = widgets.CreateText(plan, "GameFontDisableSmall", "TOPLEFT", plan, "TOPLEFT", 0, -406, 400)
+        plan.save:SetPoint("TOPLEFT", page, "TOPLEFT", 270, -334)
+        plan.hint = widgets.CreateText(plan, "GameFontDisableSmall", "TOPLEFT", plan, "TOPLEFT", 0, -364, 400)
         plan.approve = widgets.CreateButton(plan, 220, "Approve Results", function()
             local pending = rewards.ToApprove()
             if not pending then return end
@@ -86,9 +87,9 @@ function ns.CreateGuildManage(deps)
                 end,
             })
         end)
-        plan.approve:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -434)
+        plan.approve:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -384)
         plan.recruiting = CreateFrame("CheckButton", nil, plan, "UICheckButtonTemplate")
-        plan.recruiting:SetPoint("TOPLEFT", page, "TOPLEFT", 232, -434)
+        plan.recruiting:SetPoint("TOPLEFT", page, "TOPLEFT", 232, -384)
         plan.recruiting:SetSize(24, 24)
         if plan.recruiting.Text then plan.recruiting.Text:SetText("") end
         plan.recruiting:SetScript("OnClick", function(self)
@@ -117,11 +118,11 @@ function ns.CreateGuildManage(deps)
     end
 
     local function BuildDetail()
-        widgets.CreateSectionHeader(page, 416, -40, 412, "Review")
-        detail = { pane = widgets.CreateInset(page, 416, -68, 412, 88) }
+        Shared.CreateHeading(widgets, page, 416, TOP, 412, "REVIEW")
+        detail = { pane = Shared.CreatePanel(widgets, page, 416, TOP - 32, 412, 88) }
         detail.name = widgets.CreateText(detail.pane, "GameFontNormal", "TOPLEFT", detail.pane, "TOPLEFT", 14, -12, 380)
         detail.info = widgets.CreateWrappedText(detail.pane, "GameFontHighlightSmall", 14, -32, 384, 48)
-        detail.kills = widgets.CreateList(page, "GuildKillScroll", 416, -164, 412, 204, 40, function(row)
+        detail.kills = Shared.CreateList(widgets, page, "GuildKillScroll", 416, TOP - 128, 412, 148, 40, function(row)
             kill = not row.item.isVoid and row.item or nil
             section.Refresh()
         end)
@@ -131,7 +132,7 @@ function ns.CreateGuildManage(deps)
             local chosen = kill
             dialogs.Confirm({
                 title = "Cancel This Kill?",
-                message = string.format("%s killed %s. Everybody loses the points for this kill, and a bounty opens again. This can't be undone.",
+                message = string.format("%s killed %s. Everybody loses the points for this kill, and the player is back on The Hunt. This can't be undone.",
                     chosen.by, chosen.entry.enemy),
                 confirmLabel = "Cancel Kill",
                 onConfirm = function()
@@ -141,7 +142,7 @@ function ns.CreateGuildManage(deps)
                 end,
             })
         end)
-        detail.cancel:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -374)
+        detail.cancel:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -330)
         detail.close = widgets.CreateButton(page, 130, "Close Reports", function()
             moderation.CloseReports(selected.key, month)
             section.Refresh()
@@ -158,16 +159,16 @@ function ns.CreateGuildManage(deps)
             current = function() return reason end,
             onSelect = function(value) reason = value end,
         })
-        detail.reason:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -404)
+        detail.reason:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -357)
         detail.banMonth = widgets.CreateButton(page, 180, "Ban for This Month", function() ConfirmBan(false) end)
-        detail.banMonth:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -434)
+        detail.banMonth:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -384)
         detail.banOpen = widgets.CreateButton(page, 130, "Ban Until Lifted", function() ConfirmBan(true) end)
         detail.banOpen:SetPoint("LEFT", detail.banMonth, "RIGHT", 10, 0)
         detail.lift = widgets.CreateButton(page, 180, "Lift Ban", function()
             moderation.LiftBan(selected)
             section.Refresh()
         end)
-        detail.lift:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -434)
+        detail.lift:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -384)
     end
 
     function section.Build(parent)
@@ -211,7 +212,7 @@ function ns.CreateGuildManage(deps)
         row:SetSelected(kill == item)
         row.text:SetText(string.format("%s |cffc4b28e%s|r", item.entry.enemy, "Level " .. (item.level > 0 and item.level or "?")))
         row.detail:SetText(string.format("%s, %s, %s", Theme.ZoneName(item.zone), Theme.Clock(item.time),
-            item.caller and "avenged " .. item.caller or "bounty by " .. item.entry.by))
+            item.caller and "avenged " .. item.caller or "nominated by " .. item.entry.by))
         row.points:SetText(item.isVoid and "|cffff6655Canceled|r" or ns.Util.CountOf(item.points, "point"))
     end
 

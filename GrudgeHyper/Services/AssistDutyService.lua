@@ -54,7 +54,7 @@ function ns.CreateAssistDutyService(deps)
         if count < LIMIT - 1 then wasWarned = false end
         if count == LIMIT - 1 and not wasWarned then
             wasWarned = true
-            log.Printf("You missed %d calls for help in the last 24 hours. One more costs you %d guild points, unless you help somebody.", count,
+            log.Printf("You missed %d rallies in the last 24 hours. One more costs you %d guild points, unless you help somebody.", count,
                 GuildBoard.POINTS.MISSED)
         elseif count >= LIMIT and not isSending then
             isSending = sync.Send("PENALTY", { math.min(count, 999) }, function() isSending = false end) == true
@@ -67,7 +67,7 @@ function ns.CreateAssistDutyService(deps)
         for id, entry in pairs(told or {}) do
             if entry.at <= event.time then told[id] = nil end -- the next penalty needs 5 new ones
         end
-        log.Printf("You lost %d guild points: you missed %d calls for help within 24 hours and didn't help once.", GuildBoard.POINTS.MISSED, event.missed)
+        log.Printf("You lost %d guild points: you missed %d rallies within 24 hours and didn't help once.", GuildBoard.POINTS.MISSED, event.missed)
     end)
 
     return duty

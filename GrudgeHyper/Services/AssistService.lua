@@ -139,11 +139,11 @@ function ns.CreateAssistService(deps)
         local role = assist.Role(call)
         call.endedAt, call.result = calendar.Now(), how
         if how == "killed" then
-            Say(string.format("%s killed %s. %s call for help is over.", name, call.enemy, role == "own" and "Your" or call.caller .. "'s"))
+            Say(string.format("%s killed %s. %s rally is over.", name, call.enemy, role == "own" and "Your" or call.caller .. "'s"))
         elseif role == "own" then
-            Say("You canceled your call for help.")
+            Say("You canceled your rally.")
         elseif role == "helping" then
-            Say(string.format("%s canceled the call for help.", call.caller))
+            Say(string.format("%s canceled the rally.", call.caller))
         end
         Changed(call)
     end
@@ -183,7 +183,7 @@ function ns.CreateAssistService(deps)
             or call.at - (repo.Store().calledAt[member.key] or 0) < AssistCall.PAUSE_SECONDS then
             return
         end
-        Say(string.format("%s needs help against %s in %s. Type /ghyper assist to see the call.", call.caller, call.enemy,
+        Say(string.format("%s needs help against %s in %s. Type /ghyper assist to see the rally.", call.caller, call.enemy,
             ns.Theme.ZoneName(call.zone)))
         AddCall(call)
     end)
@@ -269,13 +269,13 @@ function ns.CreateAssistService(deps)
     function assist.CallForHelp()
         local now = calendar.Now()
         if assist.Own() then
-            Say("Your call for help is already out.")
+            Say("Your rally is already out.")
             return
         elseif assist.WaitLeft() > 0 then
-            Say(string.format("You can call for help again in %s.", ns.AssistText.Duration(assist.WaitLeft())))
+            Say(string.format("You can rally your guild again in %s.", ns.AssistText.Duration(assist.WaitLeft())))
             return
         elseif not assist.Offer() then
-            Say("You can call for help during the 5 minutes after an enemy player killed you.")
+            Say("You can rally your guild during the 5 minutes after an enemy player killed you.")
             return
         end
         local killer = offer.killer
@@ -284,13 +284,13 @@ function ns.CreateAssistService(deps)
             zone = offer.zone or "", position = offer.position,
         }))
         if not call or not sync.Broadcast("CALL", AssistCall.Fields(call)) then
-            Say("Your call couldn't be sent. Guild features are paused right now.")
+            Say("Your rally couldn't be sent. Guild features are paused right now.")
             return
         end
         offer.isUsed = true
         local count = sync.Available()
-        Say(count > 0 and string.format("You called for help. %s with GrudgeHyper can see it.", ns.Util.CountOf(count, "guildmate"))
-            or "You called for help, but no guildmate with GrudgeHyper seems to be online.")
+        Say(count > 0 and string.format("You rallied your guild. %s with GrudgeHyper can see it.", ns.Util.CountOf(count, "guildmate"))
+            or "You rallied your guild, but no guildmate with GrudgeHyper seems to be online.")
         AddCall(call)
         if repo.IsDemo() then DemoHelp(call) end
     end
@@ -337,7 +337,7 @@ function ns.CreateAssistService(deps)
 
     local function RunGroupAction(action, name, failure)
         if repo.IsDemo() then
-            Say(string.format("In a real call, the game would now contact %s.", name))
+            Say(string.format("In a real rally, the game would now contact %s.", name))
         elseif not action(name) then
             Say(failure)
         end
@@ -355,7 +355,7 @@ function ns.CreateAssistService(deps)
     function assist.SetMarker(call)
         local position = assist.Place(call)
         if not position then
-            Say("There is no position for this call.")
+            Say("There is no position for this rally.")
         elseif worldMap.SetMarker(position) then
             Say("Marker placed on your map.")
         else
@@ -388,7 +388,7 @@ function ns.CreateAssistService(deps)
                 call.endedAt, call.result = call.endsAt, "expired"
                 local role = assist.Role(call)
                 if role ~= "open" then
-                    Say(string.format("%s call for help has ended after 20 minutes.", role == "own" and "Your" or call.caller .. "'s"))
+                    Say(string.format("%s rally has ended after 20 minutes.", role == "own" and "Your" or call.caller .. "'s"))
                 end
                 Changed(call)
             elseif now - call.endedAt > AssistCall.KEEP_SECONDS then

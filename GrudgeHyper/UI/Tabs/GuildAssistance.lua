@@ -1,8 +1,8 @@
 -- GrudgeHyper UI/Tabs/GuildAssistance.lua
--- The "Calls for Help" page of the Guild Vendetta tab: active calls on the left, the selected one on the right.
+-- The "Rally" page of the Guild Vendetta tab: active rallies on the left, the selected one on the right.
 local _, ns = ...
 
-local AssistText = ns.AssistText
+local AssistText, Shared = ns.AssistText, ns.VengeanceUI
 local BUTTONS = 3
 
 --- deps: widgets, assist, calendar, settings, view
@@ -16,16 +16,16 @@ function ns.CreateGuildAssistance(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        widgets.CreateSectionHeader(page, 0, -40, 400, "Active Calls")
-        list = widgets.CreateList(page, "GuildCallScroll", 0, -68, 400, 322, 40, function(row)
+        Shared.CreateHeading(widgets, page, 0, 0, 400, "ACTIVE RALLIES")
+        list = Shared.CreateList(widgets, page, "GuildCallScroll", 0, -32, 400, 306, 40, function(row)
             view.guildCall = row.item.id
             section.Refresh()
         end)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
         empty:SetText("Nobody needs help right now.")
 
-        widgets.CreateSectionHeader(page, 416, -40, 412, "Details")
-        local pane = widgets.CreateInset(page, 416, -68, 412, 322)
+        Shared.CreateHeading(widgets, page, 416, 0, 412, "DETAILS")
+        local pane = Shared.CreatePanel(widgets, page, 416, -32, 412, 306)
         detail = { pane = pane, lines = {} }
         detail.title = widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -16, 380)
         for i = 1, 5 do
@@ -41,14 +41,14 @@ function ns.CreateGuildAssistance(deps)
             detail.buttons[i] = button
         end
 
-        callButton = widgets.CreateButton(page, 150, "Call for Help", function()
+        callButton = widgets.CreateButton(page, 150, "Rally Your Guild", function()
             assist.CallForHelp()
             section.Refresh()
         end)
-        callButton:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -404)
+        callButton:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -350)
         callHint = widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", callButton, "RIGHT", 12, 0, 380)
         windowBox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-        windowBox:SetPoint("TOPLEFT", page, "TOPLEFT", -4, -434)
+        windowBox:SetPoint("TOPLEFT", page, "TOPLEFT", -4, -380)
         windowBox:SetSize(24, 24)
         if windowBox.Text then windowBox.Text:SetText("") end
         windowBox:SetScript("OnClick", function(self) settings.Set("assistWindow", self:GetChecked() == true) end)
@@ -81,12 +81,12 @@ function ns.CreateGuildAssistance(deps)
             texts = { "Enemy: " .. AssistText.EnemyOf(call), AssistText.Death(call, now), AssistText.Sighting(call, now),
                 AssistText.Status(assist, call), "Ends in " .. AssistText.Timer(call.endsAt - now) }
         else
-            texts[1] = "When an enemy player kills you, you can call your guild for help."
-            texts[3] = "Killing the caller's enemy earns helpers guild points, like a bounty does."
-            texts[5] = string.format("Missing %d calls within 24 hours without helping once costs %d points.", ns.GuildBoard.MISSED_CALLS,
+            texts[1] = "When an enemy player kills you, you can rally your guild."
+            texts[3] = "Killing the enemy earns helpers guild points, like a kill from The Hunt does."
+            texts[5] = string.format("Missing %d rallies within 24 hours without helping once costs %d points.", ns.GuildBoard.MISSED_CALLS,
                 ns.GuildBoard.POINTS.MISSED)
         end
-        detail.title:SetText(not call and "No call selected" or assist.Role(call) == "own" and "Your call" or call.caller)
+        detail.title:SetText(not call and "No rally selected" or assist.Role(call) == "own" and "Your rally" or call.caller)
         for i, line in ipairs(detail.lines) do line:SetText(texts[i] or "") end
         for i, button in ipairs(detail.buttons) do
             button:SetShown(actions[i] ~= nil)
@@ -106,8 +106,8 @@ function ns.CreateGuildAssistance(deps)
         ShowDetail(selected, now)
         local offer = assist.Offer()
         callButton:SetEnabled(offer ~= nil)
-        callHint:SetText(offer and string.format("%s killed you. %s left to call.", offer.killer.name, AssistText.Timer(offer.left))
-            or assist.WaitLeft() > 0 and string.format("|cff9c907aYou can call again in %s.|r", AssistText.Duration(assist.WaitLeft()))
+        callHint:SetText(offer and string.format("%s killed you. %s left to rally your guild.", offer.killer.name, AssistText.Timer(offer.left))
+            or assist.WaitLeft() > 0 and string.format("|cff9c907aYou can rally again in %s.|r", AssistText.Duration(assist.WaitLeft()))
             or "|cff9c907aFor 5 minutes after an enemy player killed you, once every 2 hours.|r")
         windowBox:SetChecked(settings.Get("assistWindow") == true)
     end

@@ -2,11 +2,11 @@
 -- The "Leaderboard" page of the Guild Vendetta tab: the scores of a month, and reporting a player.
 local _, ns = ...
 
-local Theme, GuildBoard = ns.Theme, ns.GuildBoard
+local Theme, GuildBoard, Shared = ns.Theme, ns.GuildBoard, ns.VengeanceUI
 -- Columns after the name: field of a score, title, left edge, width
 local COLUMNS = {
-    { "points", "Points", 270, 90 }, { "answered", "Calls Avenged", 375, 120 },
-    { "bounties", "Most Wanted Killed", 510, 140 }, { "penalties", "Penalties", 665, 110 },
+    { "points", "Points", 270, 90 }, { "answered", "Rallies Avenged", 375, 120 },
+    { "bounties", "Hunt Kills", 510, 140 }, { "penalties", "Penalties", 665, 110 },
 }
 
 --- deps: widgets, dialogs, wanted, moderation, calendar
@@ -24,11 +24,11 @@ function ns.CreateGuildLeaderboard(deps)
         local score = row.item
         tooltip:SetText(score.name, 1.00, 0.78, 0.39)
         tooltip:AddLine(ns.Util.CountOf(math.max(0, score.points), "guild point"), 0.9, 0.9, 0.9)
-        tooltip:AddLine("Calls for help avenged: " .. score.answered, 0.9, 0.9, 0.9)
-        tooltip:AddLine("Most Wanted killed: " .. score.bounties, 0.9, 0.9, 0.9)
+        tooltip:AddLine("Rallies avenged: " .. score.answered, 0.9, 0.9, 0.9)
+        tooltip:AddLine("Hunt kills: " .. score.bounties, 0.9, 0.9, 0.9)
         tooltip:AddLine("Helped with kills of others: " .. score.assists, 0.9, 0.9, 0.9)
         if score.penalties > 0 then
-            tooltip:AddLine(string.format("%s. Each one costs %d points, for missing %d calls for help within 24 hours without helping once.",
+            tooltip:AddLine(string.format("%s. Each one costs %d points, for missing %d rallies within 24 hours without helping once.",
                 ns.Util.CountOf(score.penalties, "penalty", "penalties"), GuildBoard.POINTS.MISSED, GuildBoard.MISSED_CALLS), 1, 0.45, 0.35, true)
         end
     end
@@ -48,7 +48,6 @@ function ns.CreateGuildLeaderboard(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        widgets.CreateSectionHeader(page, 0, -40, 828, "Leaderboard")
         months = widgets.CreateDropdown(page, {
             width = 312, caption = "Month:",
             options = function()
@@ -62,14 +61,14 @@ function ns.CreateGuildLeaderboard(deps)
                 section.Refresh()
             end,
         })
-        months:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -68)
-        widgets.CreateText(page, "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 16, -104, 200):SetText("Player")
+        months:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -7) -- beside the leaderboard's own buttons
+        widgets.CreateText(page, "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 16, -56, 200):SetText("Player")
         for _, column in ipairs(COLUMNS) do
-            local title = widgets.CreateText(page, "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 4 + column[3], -104, column[4])
+            local title = widgets.CreateText(page, "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 4 + column[3], -56, column[4])
             title:SetJustifyH("CENTER")
             title:SetText(column[2])
         end
-        list = widgets.CreateList(page, "GuildScoreScroll", 0, -120, 828, 306, 24, function(row)
+        list = Shared.CreateList(widgets, page, "GuildScoreScroll", 0, -72, 828, 300, 24, function(row)
             scoreKey = row.item.key ~= scoreKey and row.item.key or nil
             section.Refresh()
         end, ScoreTooltip)
@@ -88,8 +87,8 @@ function ns.CreateGuildLeaderboard(deps)
                 ConfirmReport(reason)
             end,
         })
-        report:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -434)
-        hint = widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 4, -440, 500)
+        report:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -382)
+        hint = widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 4, -388, 500)
         hint:SetText("Something looks wrong? Click a player to report them.")
         return page
     end

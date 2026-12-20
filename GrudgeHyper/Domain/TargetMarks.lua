@@ -18,7 +18,7 @@ TargetMarks.KINDS = {
     {
         id = "GUILD", rgb = { 0.36, 0.90, 0.52 }, pulse = true,
         matches = function(f) return f.guildBy ~= nil end,
-        heading = function() return "GUILD BOUNTY" end,
+        heading = function() return "THE HUNT" end,
         line = function(f) return "Nominated by " .. f.guildBy end,
         sample = { guildBy = "a guildmate", isGrudge = true },
     },

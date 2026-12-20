@@ -181,10 +181,10 @@ function ns.CreateConfigTab(deps)
         local pane = widgets.CreateInset(panel, 0, -334, 828, 128)
         BuildRetentionSlider(pane)
         AddCheckbox(pane, 316, -8, "vhNotifications", "Pop-ups (ranks, debts, achievements)", 236)
-        local guildBox = AddCheckbox(pane, 316, -36, "shareGuild", "Guild sharing (bounties, calls, rewards)", 236)
+        local guildBox = AddCheckbox(pane, 316, -36, "shareGuild", "Guild sharing (hunt, rallies, rewards)", 236)
         widgets.AddTooltip(guildBox, "ANCHOR_RIGHT", function(_, tooltip)
             tooltip:SetText("Guild Sharing", 1.00, 0.78, 0.39)
-            tooltip:AddLine("Shares your nominations, kills from the list, calls for help and guild points with guildmates who turned this on as well. "
+            tooltip:AddLine("Shares your nominations, kills from The Hunt, rallies and guild points with guildmates who turned this on as well. "
                 .. "The Guild Vendetta tab explains it in full while this is off.", 0.9, 0.9, 0.9, true)
         end)
         AddCheckbox(pane, 580, -8, "vhShowChallenges", "Daily and weekly challenges", 236)

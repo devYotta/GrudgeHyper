@@ -2,7 +2,8 @@
 -- The "Rewards" page of the Guild Vendetta tab: this and next month's amounts, the user's own reward and the history.
 local _, ns = ...
 
-local Theme = ns.Theme
+local Theme, Shared = ns.Theme, ns.VengeanceUI
+local TOP = -48 -- below the leaderboard's own buttons
 local ANSWERS = { paid = "|cffa3e635Says paid|r", unpaid = "|cffff9955Says not paid yet|r" }
 local INFO = "Your guild master sets and pays these rewards. GrudgeHyper only shows who won, and what the winners answered "
     .. "when asked if they were paid. It never handles gold."
@@ -16,26 +17,26 @@ function ns.CreateGuildRewards(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        widgets.CreateSectionHeader(page, 0, -40, 400, "Monthly Rewards")
-        local pane = widgets.CreateInset(page, 0, -68, 400, 180)
+        Shared.CreateHeading(widgets, page, 0, TOP, 400, "MONTHLY REWARDS")
+        local pane = Shared.CreatePanel(widgets, page, 0, TOP - 32, 400, 150)
         months = {}
         for i = 1, 2 do
             local y = -14 - (i - 1) * 44
             months[i] = { name = widgets.CreateText(pane, "GameFontNormal", "TOPLEFT", pane, "TOPLEFT", 16, y, 368) }
             months[i].text = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 16, y - 19, 368)
         end
-        widgets.CreateWrappedText(pane, "GameFontDisableSmall", 16, -102, 368):SetText(INFO)
+        widgets.CreateWrappedText(pane, "GameFontDisableSmall", 16, -98, 368):SetText(INFO)
 
-        widgets.CreateSectionHeader(page, 0, -262, 400, "Your Reward")
-        own = widgets.CreateInset(page, 0, -290, 400, 168)
+        Shared.CreateHeading(widgets, page, 0, TOP - 196, 400, "YOUR REWARD")
+        own = Shared.CreatePanel(widgets, page, 0, TOP - 228, 400, 128)
         own.text = widgets.CreateWrappedText(own, "GameFontHighlight", 16, -16, 368)
         own.yes = widgets.CreateButton(own, 150, "Yes, I Was Paid", function() section.Answer(true) end)
         own.yes:SetPoint("BOTTOMLEFT", own, "BOTTOMLEFT", 16, 16)
         own.no = widgets.CreateButton(own, 110, "Not Yet", function() section.Answer(false) end)
         own.no:SetPoint("LEFT", own.yes, "RIGHT", 10, 0)
 
-        widgets.CreateSectionHeader(page, 416, -40, 412, "History")
-        list = widgets.CreateList(page, "GuildRewardScroll", 416, -68, 412, 390, 40)
+        Shared.CreateHeading(widgets, page, 416, TOP, 412, "HISTORY")
+        list = Shared.CreateList(widgets, page, "GuildRewardScroll", 416, TOP - 32, 412, 324, 40)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 360)
         empty:SetText("No rewards yet. Winners appear here once your guild master approves a month.")
         return page

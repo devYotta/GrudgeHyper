@@ -31,7 +31,7 @@ function ns.CreateWantedService(deps)
         if reason == "limit" then
             return string.format("You've used your %d nominations this week. You get new ones at the weekly reset.", GuildBoard.NOMINATIONS_PER_WEEK)
         end
-        if reason == "unlisted" then return string.format("%s is no longer on the Most Wanted list.", subject) end
+        if reason == "unlisted" then return string.format("%s is no longer on The Hunt.", subject) end
         if reason == "closed" then
             local _, count, blocked = sync.Status()
             if blocked then return "Guild features are paused: " .. blocked .. "." end
@@ -138,7 +138,7 @@ function ns.CreateWantedService(deps)
         answeredCall = nil
         if not entry then return end
         local function Fail(text)
-            Say(string.format("You killed %s from the Most Wanted list. %s No guild points awarded.", entry.enemy, text))
+            Say(string.format("You killed %s from The Hunt. %s No guild points awarded.", entry.enemy, text))
         end
         local isSent, reason, detail = sync.Send("KILL", { entry.enemy, units.OwnLevel() or 0, tonumber(record.level) or 0, record.zone, callId },
             function(isStored, copies, event)
@@ -157,7 +157,7 @@ function ns.CreateWantedService(deps)
         if not kill then
             if isOwn then Say(string.format("Somebody else killed %s first. No guild points awarded.", event.enemy)) end
         elseif not isOwn then
-            Say(string.format("%s killed %s from the Most Wanted list.", event.author, event.enemy))
+            Say(string.format("%s killed %s from The Hunt.", event.author, event.enemy))
             if units.IsGroupedWith(event.author) then
                 clock.After(JOIN_DELAY, function() sync.Send("JOINED", { event.id, units.OwnLevel() or 0 }) end)
             end
@@ -166,7 +166,7 @@ function ns.CreateWantedService(deps)
         elseif kill.points == 0 then
             Say(string.format("%s is off the list. They were too far below your level for guild points.", event.enemy))
         else
-            Say(string.format("Bounty paid: %s for killing %s.", PointsText(kill.points), event.enemy))
+            Say(string.format("The Hunt pays %s for killing %s.", PointsText(kill.points), event.enemy))
         end
     end
 
@@ -183,9 +183,9 @@ function ns.CreateWantedService(deps)
                 if isOwn then SayReturned(event.enemy, ignored) end
             elseif isOwn then
                 ownNominations[event.id] = event.enemy
-                Say(string.format("%s is now on your guild's Most Wanted list.", event.enemy))
+                Say(string.format("%s is now on your guild's Hunt.", event.enemy))
             else
-                Say(string.format("%s put %s on the Most Wanted list.", event.author, event.enemy))
+                Say(string.format("%s put %s on The Hunt.", event.author, event.enemy))
             end
         elseif event.kind == "WITHDRAW" and isOwn then
             Say(string.format("You withdrew your nomination of %s.", event.enemy))

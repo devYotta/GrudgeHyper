@@ -70,13 +70,43 @@ local STAND_INS = {
     [Assets.TB_EMBLEM_AVENGED] = Assets.KB_EMBLEM_COMEBACK,
     [Assets.TB_EMBLEM_PARDONED] = Assets.VH_MEDAL_LOCKED,
     [Assets.TB_GRUDGE_MARK] = Assets.KB_EMBLEM_GRUDGE,
+    [Assets.GV_CREST] = "inv_shirt_guildtabard_01",
+    [Assets.GV_STAT_KILLS] = "Ability_Warrior_BattleShout",
+    [Assets.GV_STAT_WANTED] = "ability_hunter_snipershot",
+    [Assets.GV_STAT_CALLS] = "INV_Misc_Horn_01",
+    [Assets.GV_STAT_MEMBERS] = "INV_Shield_06",
+    [Assets.GV_HUNT_OPEN] = "Interface\\FriendsFrame\\StatusIcon-Online",
+    [Assets.GV_HUNT_CLOSED] = "Interface\\FriendsFrame\\StatusIcon-DnD",
 }
 for key, path in pairs(Assets) do
     if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
 end
 
+-- Guild Vendetta page buttons
+Icons.GUILD_PAGES = {
+    overview = "inv_shirt_guildtabard_01",
+    board = "ability_hunter_snipershot",
+    scores = "INV_Misc_Coin_01",
+    assist = "INV_Misc_Horn_01",
+    rewards = "INV_Misc_Bag_10",
+    guilds = "INV_Misc_Map_01",
+    manage = "INV_Misc_Note_01",
+}
+
+-- Guild Vendetta pages: own assets, with WoW icons until the files exist
+Icons.GUILD_CREST = Assets.GV_CREST
+Icons.GUILD_CARDS = {
+    kills = Assets.GV_STAT_KILLS, wanted = Assets.GV_STAT_WANTED, calls = Assets.GV_STAT_CALLS, members = Assets.GV_STAT_MEMBERS,
+}
+
+-- Guild Vendetta overview: in front of each line of "This Month"
+Icons.GUILD_FACTS = {
+    guild = { "INV_Misc_Bone_HumanSkull_01", "ability_hunter_snipershot", "INV_Misc_Map_01", "inv_shirt_guildtabard_01", "INV_Misc_Bag_10" },
+    own = { "Ability_Warrior_Revenge", "INV_Misc_Coin_01", "INV_Misc_Note_01", "INV_Misc_Horn_01", "spell_shadow_lifedrain" },
+}
+
 -- Circle in front of the hunting status
-Icons.STATUS = { open = "Interface\\FriendsFrame\\StatusIcon-Online", closed = "Interface\\FriendsFrame\\StatusIcon-DnD" }
+Icons.STATUS = { open = Assets.GV_HUNT_OPEN, closed = Assets.GV_HUNT_CLOSED }
 
 -- Outside the main window
 Icons.MAP_PINS = { death = "INV_Misc_Bone_HumanSkull_01", enemy = "ability_hunter_snipershot" }

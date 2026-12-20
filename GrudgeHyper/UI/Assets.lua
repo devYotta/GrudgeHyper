@@ -216,6 +216,96 @@ Assets.VH_NAV_IDLE = HALL .. "Surfaces\\NavIdle"
 -- Dimensions: 256 x 64
 Assets.VH_NAV_ACTIVE = HALL .. "Surfaces\\NavActive"
 
+-- Guild Vendetta --------------------------------------------------------------------------------------
+
+local GUILD = ns.MEDIA_PATH .. "GuildVendetta\\"
+
+-- Wide header background for a fantasy game window: a guild war room at night, a long table with a worn map, war
+-- daggers stuck in it and candles, guild banners with a skull hanging on dark stone walls, a few wanted posters
+-- pinned to a beam. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top
+-- left. The left quarter is calm and dark, the middle is low in contrast because text lies on it, and the
+-- details are on the right. Nothing important in the top and bottom 6 pixels. Fills the whole image. No people,
+-- no text.
+-- Dimensions: 1024 x 256
+Assets.GV_BANNER = GUILD .. "Surfaces\\Banner"
+
+-- Guild crest for a fantasy game, front view: a round black iron medallion with a torn war banner in its center,
+-- a skull painted on the banner, two crossed spears behind it and small bronze rivets on the rim. It stands for
+-- a guild that hunts its enemies together. Main colors dark crimson and bronze. Hand-painted dark fantasy game
+-- art in the style of World of Warcraft, light from the top left. Round overall shape with about 16 pixels free
+-- on every side. Centered on a transparent background. No text.
+-- Dimensions: 256 x 256
+Assets.GV_CREST = GUILD .. "Crest"
+
+-- Game icon: a tattered war banner on a short pole, with five tally marks in blood across the cloth. Main color
+-- crimson. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. One
+-- bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a transparent
+-- background. No text.
+-- Dimensions: 128 x 128
+Assets.GV_STAT_KILLS = GUILD .. "Icons\\GuildKills"
+
+-- Game icon: a torn wanted poster nailed to a plank, a skull drawn on it and an arrow stuck through its middle.
+-- Main color old yellow parchment with a red arrow. Hand-painted dark fantasy game art in the style of World of
+-- Warcraft, light from the top left. One bold object with a dark outline and no frame, easy to recognize at 56 x
+-- 56 pixels. Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.GV_STAT_WANTED = GUILD .. "Icons\\MostWanted"
+
+-- Game icon: a curved war horn bound with bronze rings and a leather strap, a faint orange glow coming out of
+-- its mouth. Main color warm bronze. Hand-painted dark fantasy game art in the style of World of Warcraft, light
+-- from the top left. One bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels.
+-- Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.GV_STAT_CALLS = GUILD .. "Icons\\CallsForHelp"
+
+-- Game icon: three battered round shields overlapping side by side, the middle one in front and slightly larger.
+-- Main color steel with a green glint. Hand-painted dark fantasy game art in the style of World of Warcraft,
+-- light from the top left. One bold group with a dark outline and no frame, easy to recognize at 56 x 56 pixels.
+-- Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.GV_STAT_MEMBERS = GUILD .. "Icons\\Members"
+
+-- Small round medal for the first place in a ranking: polished gold with a thin laurel wreath around the edge
+-- and a plain, slightly darker gold middle, because the game writes the number on it. Hand-painted dark fantasy
+-- game art in the style of World of Warcraft, light from the top left. Readable at 26 x 26 pixels. Round with
+-- about 4 pixels free on every side. Centered on a transparent background. No text, no numbers.
+-- Dimensions: 64 x 64
+Assets.GV_PLACE_1 = GUILD .. "Icons\\PlaceGold"
+
+-- Small round medal for the second place in a ranking: polished silver with a thin laurel wreath around the edge
+-- and a plain, slightly darker silver middle, because the game writes the number on it. Hand-painted dark
+-- fantasy game art in the style of World of Warcraft, light from the top left. Readable at 26 x 26 pixels. Round
+-- with about 4 pixels free on every side. Centered on a transparent background. No text, no numbers.
+-- Dimensions: 64 x 64
+Assets.GV_PLACE_2 = GUILD .. "Icons\\PlaceSilver"
+
+-- Small round medal for the third place in a ranking: polished bronze with a thin laurel wreath around the edge
+-- and a plain, slightly darker bronze middle, because the game writes the number on it. Hand-painted dark
+-- fantasy game art in the style of World of Warcraft, light from the top left. Readable at 26 x 26 pixels. Round
+-- with about 4 pixels free on every side. Centered on a transparent background. No text, no numbers.
+-- Dimensions: 64 x 64
+Assets.GV_PLACE_3 = GUILD .. "Icons\\PlaceBronze"
+
+-- Status light for a fantasy game, front view: a round, glowing emerald gem set in a small ring of black iron,
+-- bright and alive, with a soft green shine around it. It means "open". Hand-painted dark fantasy game art in the
+-- style of World of Warcraft, light from the top left. Readable at 20 x 20 pixels. Centered on a transparent
+-- background. No text.
+-- Dimensions: 64 x 64
+Assets.GV_HUNT_OPEN = GUILD .. "Icons\\HuntOpen"
+
+-- Status light for a fantasy game, front view: a round, dark ruby gem set in a small ring of black iron, dim and
+-- cracked, without a glow. It means "closed". Hand-painted dark fantasy game art in the style of World of
+-- Warcraft, light from the top left. Readable at 20 x 20 pixels. Centered on a transparent background. No text.
+-- Dimensions: 64 x 64
+Assets.GV_HUNT_CLOSED = GUILD .. "Icons\\HuntClosed"
+
+-- Small counter badge for a menu button in a fantasy game: a round blood-red wax seal with a slightly uneven rim
+-- and a flat, plain middle, because the game writes a number on it. Hand-painted dark fantasy game art in the
+-- style of World of Warcraft, light from the top left. Readable at 20 x 20 pixels. Round with about 4 pixels free
+-- on every side. Centered on a transparent background. No text, no numbers.
+-- Dimensions: 64 x 64
+Assets.GV_COUNT = GUILD .. "Icons\\Count"
+
 -- Kill banner: emblems -------------------------------------------------------------------------------
 
 local BANNER = ns.MEDIA_PATH .. "KillBanner\\"

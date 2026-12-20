@@ -44,6 +44,13 @@ function Shared.CreatePanel(widgets, parent, x, y, width, height)
     return panel
 end
 
+--- widgets.CreateList on the shared panel art.
+function Shared.CreateList(widgets, parent, name, x, y, width, height, ...)
+    local list = widgets.CreateList(parent, name, x, y, width, height, ...)
+    Shared.AddPanelArt(list.inset, width, height)
+    return list
+end
+
 --- Section title with an ornamental line below it; content starts 32 below y.
 function Shared.CreateHeading(widgets, parent, x, y, width, title)
     widgets.CreateText(parent, "GameFontNormal", "TOPLEFT", parent, "TOPLEFT", x + 2, y, width - 4)
@@ -78,6 +85,78 @@ function Shared.CreateBar(parent, width, height)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(0)
     return bar
+end
+
+-- Navigation bar -------------------------------------------------------------------------------------
+
+local NAV_STYLES = {
+    active = {
+        bg = { 0.30, 0.16, 0.045, 1 }, border = { 1.0, 0.72, 0.25, 1 },
+        text = { 1.0, 0.86, 0.55 }, icon = { 1, 1, 1, 1 },
+    },
+    idle = {
+        bg = { 0.08, 0.045, 0.025, 0.96 }, border = { 0.48, 0.32, 0.14, 0.9 },
+        text = { 0.78, 0.72, 0.62 }, icon = { 0.72, 0.66, 0.56, 0.9 },
+    },
+}
+local NAV_HOVER_BORDER = { 0.95, 0.70, 0.28, 1 }
+Shared.NAV_HEIGHT, Shared.NAV_BUTTON_HEIGHT, Shared.NAV_GAP = 48, 38, 8
+
+function Shared.StyleNavButton(widgets, button, isActive)
+    local style = isActive and NAV_STYLES.active or NAV_STYLES.idle
+    widgets.ApplyBackdrop(button, { edge = 10, bg = style.bg, border = style.border })
+    button.label:SetTextColor(unpack(style.text))
+    button.icon:SetVertexColor(unpack(style.icon))
+    if button.activeArt then button.activeArt:SetShown(isActive) end
+    if button.idleArt then button.idleArt:SetShown(not isActive) end
+end
+
+--- Button of a navigation bar. item: { label, icon, tip }; isActive(): whether its page is open. height: optional,
+--- for a smaller bar.
+function Shared.CreateNavButton(widgets, bar, width, item, onClick, isActive, height)
+    local button = CreateFrame("Button", nil, bar, "BackdropTemplate")
+    button:SetSize(width, height or Shared.NAV_BUTTON_HEIGHT)
+    button.idleArt = Shared.AddArt(button, ns.Assets.VH_NAV_IDLE)
+    button.activeArt = Shared.AddArt(button, ns.Assets.VH_NAV_ACTIVE)
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    local iconSize = math.min(24, (height or Shared.NAV_BUTTON_HEIGHT) - 10)
+    button.icon:SetSize(iconSize, iconSize)
+    button.icon:SetPoint("LEFT", button, "LEFT", 9, 0)
+    ns.Icons.Apply(button.icon, item.icon)
+    button.label = widgets.CreateText(button, "GameFontNormal", "LEFT", button.icon, "RIGHT", 7, 0, width - 46)
+    button.label:SetText(item.label)
+    button:SetScript("OnClick", onClick)
+    widgets.AddTooltip(button, "ANCHOR_TOP", function(self, tooltip)
+        widgets.SetBorderColor(self, NAV_HOVER_BORDER)
+        tooltip:SetText(item.label, 1, 0.82, 0.38)
+        tooltip:AddLine(item.tip, 0.85, 0.82, 0.75, true)
+    end, function(self)
+        widgets.SetBorderColor(self, (isActive() and NAV_STYLES.active or NAV_STYLES.idle).border)
+    end)
+    return button
+end
+
+--- Changes a button's width after it was made.
+function Shared.ResizeNavButton(button, width)
+    button:SetWidth(width)
+    button.label:SetWidth(width - 46)
+end
+
+--- A small wax seal with a number in a button's corner; nothing for 0. Without the image the number goes into the
+--- label instead.
+function Shared.SetNavCount(widgets, button, label, count)
+    if not button.count then
+        local seal = button:CreateTexture(nil, "ARTWORK", nil, 7)
+        seal:SetSize(22, 22)
+        seal:SetPoint("CENTER", button, "TOPRIGHT", -6, -4)
+        button.count = { seal = seal, hasArt = seal:SetTexture(ns.Assets.GV_COUNT) ~= false }
+        button.count.text = widgets.CreateText(button, "GameFontHighlightSmall", "CENTER", seal, "CENTER", 0, 0, 22)
+        button.count.text:SetJustifyH("CENTER")
+    end
+    local isShown = count > 0 and button.count.hasArt
+    button.count.seal:SetShown(isShown)
+    button.count.text:SetText(isShown and tostring(count) or "")
+    button.label:SetText(count > 0 and not button.count.hasArt and string.format("%s (%d)", label, count) or label)
 end
 
 -- Wording and tooltips -------------------------------------------------------------------------------

@@ -18,14 +18,14 @@ Items marked **(S)** are suggestions that have not been confirmed yet. Everythin
 - **Open world only.** Everything pauses in dungeons, raids, battlegrounds and arenas.
 - **Sharing is a choice.** Guild sharing is off until the player turns it on (S).
 
-## 1.2 Most Wanted
+## 1.2 The Hunt
 
 | Rule | Value |
 |---|---|
 | Nominations per player | 3 per week, 1 active at a time |
 | Who can be nominated | Players of the enemy faction |
 | Same enemy twice on the list | Never. The first nomination wins |
-| Target was killed | The bounty pays once. Nobody can nominate that enemy again until next month |
+| Target was killed | The Hunt pays once. Nobody can nominate that enemy again until next month |
 | Target was not killed | The nomination ends at the weekly reset. The enemy can be nominated again |
 | Killing your own target | No points, for the whole month, even if someone else nominates the enemy later |
 | Withdrawing a nomination | Allowed, but it still uses one of the three (S) |
@@ -33,9 +33,9 @@ Items marked **(S)** are suggestions that have not been confirmed yet. Everythin
 If two members nominate the same enemy at the same moment, the earlier one stays. The other member gets the nomination
 back, with a short message.
 
-## 1.3 Call for Assistance
+## 1.3 Rally
 
-1. A player dies to enemy players and can call for help during the next **5 minutes**.
+1. A player dies to enemy players and can rally the guild during the next **5 minutes**.
 2. Every guild member with the addon sees a chat notice. Members **on the same map** also get a window: Accept or Decline.
 3. The helper has **5 minutes to join the caller's group**. Otherwise the acceptance is canceled, and both are told.
    - The helper has an "Ask to Join" button, the caller an "Invite" button. Both use the game's normal group system.
@@ -60,14 +60,14 @@ A sighting is the position of the **member who saw the enemy**. The game does no
 
 | Action | Points (S) |
 |---|---|
-| Kill a Most Wanted target | 10 |
+| Kill a target of The Hunt | 10 |
 | In the killer's group during that kill | 5 |
-| Kill the caller's enemy after accepting an assistance call | 8 |
+| Kill the caller's enemy after accepting a rally | 8 |
 | In the killer's group during that kill | 4 |
-| Missing 5 calls for help within 24 hours without helping once | -5 (S) |
+| Missing 5 rallies within 24 hours without helping once | -5 (S) |
 
 - **Level gap:** 50% when the target is more than 5 levels lower. Nothing beyond 10 levels (S).
-- A kill that fits both types pays only the higher value (S). It counts as a Most Wanted kill and as an avenged call.
+- A kill that fits both types pays only the higher value (S). It counts as a Hunt kill and as an avenged rally.
 - The caller earns nothing from their own call (S).
 - **Reset:** the 1st of each month, by server time. Past months stay visible.
 - **Ties:** whoever reached the score first is placed higher (S).
@@ -76,20 +76,20 @@ A sighting is the position of the **member who saw the enemy**. The game does no
   warned. After a penalty, counting starts again. The player's own addon reports the penalty, because only it knows which
   calls were shown. So a changed addon could hide it, and time offline is never punished.
 - A score can be below zero. Every page shows it as 0.
-- The leaderboard shows points, calls avenged, Most Wanted killed and penalties.
+- The leaderboard shows points, rallies avenged, Hunt kills and penalties.
 
 ## 1.5 Hunting status
 
 A kill or nomination counts only if **3 other members with the addon store it right away**. Solo kills count and no witness
 is needed. A green or red circle shows the status, and hovering over it shows the reason. While the hunt is closed or paused,
-the Guild Bounty badge is hidden.
+The Hunt badge is hidden.
 
 | Status | When | Text |
 |---|---|---|
 | Hunt Open | 3 or more others available | "5 guildmates can record your kills." |
 | Hunt Closed | Fewer than 3 | "1 of 3 guildmates with GrudgeHyper online." And that kills and nominations don't count now |
 
-When a kill is not stored, the player sees why, and the bounty stays open:
+When a kill is not stored, the player sees why, and the target stays on The Hunt:
 "Not enough guildmates online to record this kill (1 of 3). No guild points awarded."
 
 Personal kills, Vengeance Points and achievements always count as they do today.
@@ -127,7 +127,7 @@ As built:
 
 | Action | Member | Officer | Guild master |
 |---|---|---|---|
-| Nominate, hunt, call for help, report | Yes | Yes | Yes |
+| Nominate, hunt, rally, report | Yes | Yes | Yes |
 | See reports, cancel a kill (S) | | Yes | Yes |
 | Approve results, set rewards, ban, lift a ban | | | Yes |
 
@@ -135,7 +135,7 @@ As built:
 - A report changes nothing by itself. It marks the player for review, next to their kills with target, zone, time and level.
 - A ban lasts this month or until lifted. Points are hidden, not deleted. Rewards pass to the next player (S).
 - The banned player is told the reason. Other members only see that the player is not ranked (S).
-- Canceling a kill removes its points and reopens the bounty (S).
+- Canceling a kill removes its points and puts the target back on The Hunt (S).
 
 As built:
 
@@ -150,14 +150,14 @@ As built:
 - **Inspect:** a GrudgeHyper button opens our own panel with rank progress, achievements and guild stats.
 - A setting turns profile sharing off (S).
 
-**Never shared with other players:** grudge list, notes, deaths, positions, Most Wanted targets, assistance calls.
+**Never shared with other players:** grudge list, notes, deaths, positions, targets of The Hunt, rallies.
 (Nominations, calls and sightings are shared inside the guild only.)
 
 ## 1.9 Encountered guilds and Find a Guild
 
 - When two players with the addon meet, they exchange profiles, including a guild summary that is saved **with the date**.
   "Meet" means hovering, targeting or being grouped. Addons cannot detect everyone who is standing nearby.
-- The list shows: active members, assistance success, reward record, members met, last updated.
+- The list shows: active members, rallies avenged, reward record, members met, last updated.
 - Players without a guild see it as "Find a Guild". They can also start a scan for other addon users.
 - "Contact" opens a normal whisper. It appears only if the guild master turned on Recruiting (S).
 - Entries turn gray after 30 days and are removed after 90. Up to 200 guilds are kept (S).
@@ -256,7 +256,7 @@ fewer than 3                     ->  event is dropped, the player is told why
 | `KILL` | Sender killed an enemy from the list or a call | The killer | Yes |
 | `JOINED` | Sender was in the killer's group | That group member, within 90 s | Yes |
 | `AID` | A helper killed the enemy of a call | The helper. Others check that they accepted | Yes |
-| `CALL` | Asks for assistance | The player who died | No |
+| `CALL` | Starts a rally | The player who died | No |
 | `HELP`, `LEAVE` | Helper starts or stops | The helper | No |
 | `FULL` | The caller's group has no room | The caller | No |
 | `SEEN` | Enemy seen, with position | Caller and helpers of that call | No |
@@ -331,7 +331,7 @@ enter the leaderboard.
 | Guild stat | How it is calculated |
 |---|---|
 | Active members | Members whose addon was heard in the last 30 days |
-| Assistance | Calls that ended with the enemy killed, of all finished calls of the last 30 days this member saw. Canceled ones do not count |
+| Rallies avenged | Rallies that ended with the enemy killed, of all finished rallies of the last 30 days this member saw. Canceled ones do not count |
 | Rewards | "Paid" answers of all approved rewards, with unanswered ones shown separately |
 
 ## 2.8 New files
@@ -349,7 +349,7 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Domain | `Profile.lua` (built) | What a profile contains, checks of received ones |
 | Domain | `WireFormat.lua` (built) | Event to text and back, strict checks of fields |
 | Platform | `GuildCalendar.lua` (built) | Month and week from server time |
-| Domain | `GuildBoard.lua` (built) | Which events are allowed, Most Wanted list and leaderboard from events |
+| Domain | `GuildBoard.lua` (built) | Which events are allowed, The Hunt and leaderboard from events |
 | Domain | `GuildDemo.lua` (built) | Example data for `/ghyper guild demo` |
 | Data | `GuildRepository.lua` (built) | Events, results, presence |
 | Domain | `GuildSummary.lua` (built) | What another guild sees, and checks of received ones |
@@ -366,8 +366,8 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | UI | `Tabs/GuildTab.lua` (built) | Tab with its pages (2.10) |
 | Services | `GuildOverviewService.lua` (built) | Numbers of the Overview page. Members add their Vengeance Points and achievements to `HI`, if they share their profile |
 | UI | `Tabs/GuildOverview.lua` (built) | "Overview" page of the tab |
-| UI | `Tabs/GuildBounties.lua`, `Tabs/GuildLeaderboard.lua` (built) | "Bounties" and "Leaderboard" pages of the tab |
-| UI | `Tabs/GuildAssistance.lua` (built) | "Calls for Help" page of the tab |
+| UI | `Tabs/GuildBounties.lua`, `Tabs/GuildLeaderboard.lua` (built) | "The Hunt" and "Leaderboard" pages of the tab |
+| UI | `Tabs/GuildAssistance.lua` (built) | "Rally" page of the tab |
 | UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua`, `Tabs/GuildList.lua` (built) | "Rewards", "Manage" and "Guilds" pages of the tab |
 | UI | `RewardWindow.lua` (built) | Asks winners whether they were paid |
 | UI | `AssistWindow.lua`, `AssistText.lua` (built) | Accept or decline, timers, buttons |
@@ -377,13 +377,13 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 
 ### Connections to existing code
 
-- `KILL_RECORDED` (bus): starts the check for a Most Wanted or assistance kill. The record already has the victim, GUID,
+- `KILL_RECORDED` (bus): starts the check for a Hunt or rally kill. The record already has the victim, GUID,
   level gap and zone. Kill detection itself does not change.
-- `DEATH_RECORDED` and `DEATH_IDENTIFIED`: offer the call for assistance, with the attackers.
+- `DEATH_RECORDED` and `DEATH_IDENTIFIED`: offer the rally, with the attackers.
 - `MOUSEOVER_SETTLED` and `TARGET_CHANGED`: profile requests and sightings.
 - `LOGGING_STATE_CHANGED` and `environment.PauseReason()`: pausing.
 - `Domain/TargetMarks.lua`: a new kind for guild targets. Its name must differ from the existing "Wanted" badge for personal
-  Blood Debts, so it is **"GUILD BOUNTY"** (built).
+  Blood Debts, so it is **"THE HUNT"** (built).
 - `App/GameEvents.lua`: new game events for messages, roster, group and inspect.
 
 New bus events: `GUILD_DATA_CHANGED`, `HUNT_STATUS_CHANGED`, `ASSIST_CHANGED`, `PROFILE_RECEIVED`.
@@ -421,13 +421,13 @@ the whole tab for players without a guild.
 
 | Page | Content |
 |---|---|
-| Overview | Hunting status, own place and points. Top 5 by Vengeance Points with achievements. Calls for help of the last hour, 24 hours, 7 and 30 days: how many, accepted, avenged. This month for the guild and for the player |
-| Bounties | Most Wanted with nominator and time left. The week's 3 nominations as slots: an empty one opens the Grudge List, the active one can be withdrawn, the others are locked meanwhile |
-| Leaderboard | Current and last month, with points, calls avenged, Most Wanted killed and penalties. Report a player |
-| Calls for Help | Active calls, helpers, sightings, timers |
-| Rewards | This month's gold, payment question, history |
+| Overview | Hunting status, own place and points. Top 5 by Vengeance Points with achievements. Rallies of the last hour, 24 hours, 7 and 30 days: how many, accepted, avenged. This month for the guild and for the player |
+| The Hunt | Hunted players with nominator and time left. The week's 3 nominations as slots: an empty one opens the Grudge List, the active one can be withdrawn, the others are locked meanwhile |
+| Leaderboard | Current and last month, with points, rallies avenged, Hunt kills and penalties. Report a player. Its own buttons at the top open Rewards and, for officers, Manage, and lead back |
+| Rally | Active rallies, helpers, sightings, timers |
+| Rewards (from Leaderboard) | This month's gold, payment question, history |
 | Guilds | Encountered guilds, sorting, contact |
-| Manage | Officers: reports, kills to review. Guild master: also rewards, results, bans, recruiting |
+| Manage (from Leaderboard) | Officers: reports, kills to review. Guild master: also rewards, results, bans, recruiting |
 
 Without a guild, the tab opens on "Find a Guild". With sharing off, it explains what is shared and has a button to turn it on.
 
@@ -440,8 +440,8 @@ Each step is finished, tested and usable before the next one starts.
 | Step | Content | Done when |
 |---|---|---|
 | **1. Messages and profiles** | Test command, send queue, tooltip, inspect panel | The checks in 2.3 are answered, and two players see each other's profile in the game |
-| **2. Guild tab** | Events, catching up, Most Wanted, points, leaderboard, hunting status | Four members see the same list and score, also after one was offline |
-| **3. Assistance** | Calls, window, group timer, markers, sightings | A call works from death to kill with three players |
+| **2. Guild tab** | Events, catching up, The Hunt, points, leaderboard, hunting status | Four members see the same list and score, also after one was offline |
+| **3. Rally** | Rallies, window, group timer, markers, sightings | A rally works from death to kill with three players |
 | **4. Rewards and moderation** | Plans, approval, payment answers, history, reports, bans | A short test month runs from start to "Paid" |
 | **5. Encountered guilds** | Summaries, list, recruiting, scan | Two guilds see each other's stats |
 
@@ -454,7 +454,7 @@ repeat and reorder messages.
 
 - Every addon reaches the same score from the same events in any order
 - Two nominations of one enemy at the same time: one stays, the other is given back
-- 2 of 3 answers: not counted, bounty stays open. 3 of 3: counted everywhere
+- 2 of 3 answers: not counted, target stays on The Hunt. 3 of 3: counted everywhere
 - Fake author, wrong rank, old time, broken or too long text: ignored, no error
 - A member returning after two weeks, or after the month changed
 - Reset at month and week borders, and nominations that cross them

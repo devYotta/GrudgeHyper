@@ -7,7 +7,7 @@ local BOOKMARKS = {
     { id = "vengeance", title = "Vengeance Hall",
       desc = "Your rank, Blood Debts, rivals and achievements." },
     { id = "guild", title = "Guild Vendetta",
-      desc = "Bounties, calls for help, rewards and the race among your guildmates." },
+      desc = "The Hunt, rallies, rewards and the race among your guildmates." },
     { id = "encounters", title = "PvP History",
       desc = "Enemies you've come across lately, and your kills." },
     { id = "deaths", title = "Death Recaps",

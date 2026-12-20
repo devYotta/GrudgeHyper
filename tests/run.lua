@@ -321,7 +321,7 @@ local NOT_MADE_YET = {}
 Test("assets: every listed file exists and has the documented size", function()
     local world = New()
     local source, count = ReadFile("GrudgeHyper/UI/Assets.lua"), 0
-    for width, height, key in source:gmatch("%-%- Dimensions: (%d+) x (%d+)\nAssets%.([%u_]+) =") do
+    for width, height, key in source:gmatch("%-%- Dimensions: (%d+) x (%d+)\nAssets%.([%u%d_]+) =") do
         count = count + 1
         local path = world.ns.Assets[key]:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/")
         local file = io.open(ROOT .. "/" .. path .. ".tga", "rb")
@@ -836,10 +836,10 @@ Test("target badge: the situation decides emblem, words and grudge mark", functi
     Target(world, nil); True(not Badge().shown, "no target"); Target(world, foe); True(Badge().shown)
     DB(world).config.showTargetBadge = false; Target(world, foe); Equal(Badge().mark.shown, false, "grudge half is off")
     DB(world).config.vhTargetStatus = false; Target(world, foe); True(not Badge().shown, "both off")
-    for number, heading in ipairs({ "GUILD BOUNTY", "ARCH-NEMESIS", "WANTED", "BLOOD RIVAL", "GRUDGE", "AVENGED", "PARDONED" }) do
+    for number, heading in ipairs({ "THE HUNT", "ARCH-NEMESIS", "WANTED", "BLOOD RIVAL", "GRUDGE", "AVENGED", "PARDONED" }) do
         world:Slash("/ghyper", "badge " .. number); Equal(Badge().heading:GetText(), heading); CheckWording(Badge().line:GetText(), "badge"); world:HoverAll(Badge())
     end
-    world:Slash("/ghyper", "badge"); Equal(Badge().heading:GetText(), "GUILD BOUNTY", "next one"); world:Advance(7); True(not Badge().shown, "preview ends"); NoErrors(world)
+    world:Slash("/ghyper", "badge"); Equal(Badge().heading:GetText(), "THE HUNT", "next one"); world:Advance(7); True(not Badge().shown, "preview ends"); NoErrors(world)
     -- The user's own frame size is followed; a missing or secret one is ignored.
     world = New(function(w) w.env.TargetFrame.GetEffectiveScale = function() return Mock.Secret() end end)
     Target(world, foe); world:Slash("/grudge", "x"); True(Badge().shown); NoErrors(world)
@@ -1269,6 +1269,11 @@ local function Network(names)
     end
     return net
 end
+--- The number on a page button's wax seal, or nil while it has none.
+local function Seal(world, label)
+    local button = world:Button(label)
+    return button and button.count and button.count.seal:IsShown() and button.count.text.shownText or nil
+end
 local function TooltipText(world) return table.concat(world.env.GameTooltip.lines, " / ") end
 local STRANGER = { name = "Thom", realm = "Plain", class = "ROGUE", level = 9, faction = "Alliance", guid = "Player-1-9" }
 
@@ -1513,14 +1518,14 @@ Test("guild: nominate, hunt, help and score, the same for every member", functio
     local net = GuildNet()
     local foe = Enemy("Gank"); Equal(net.worlds[1].sync.Available(), 4)
     net.Nominate(1, foe); net.Step(8)
-    Equal(net.CheckSame(), "Gank Razor by Hero Dawn"); True(ChatHas(net.worlds[1], "Gank Razor is now on your guild's Most Wanted list.")); True(ChatHas(net.worlds[4], "Hero Dawn put Gank Razor on the Most Wanted list."))
+    Equal(net.CheckSame(), "Gank Razor by Hero Dawn"); True(ChatHas(net.worlds[1], "Gank Razor is now on your guild's Hunt.")); True(ChatHas(net.worlds[4], "Hero Dawn put Gank Razor on The Hunt."))
     net.Nominate(2, foe); True(ChatHas(net.worlds[2], "Gank Razor is already on the list. Hero Dawn nominated them."))
-    Equal(net.worlds[2].env.GrudgeHyperTargetBadge.heading:GetText(), "GUILD BOUNTY"); Equal(net.worlds[2].env.GrudgeHyperTargetBadge.line:GetText(), "Nominated by Hero Dawn")
+    Equal(net.worlds[2].env.GrudgeHyperTargetBadge.heading:GetText(), "THE HUNT"); Equal(net.worlds[2].env.GrudgeHyperTargetBadge.line:GetText(), "Nominated by Hero Dawn")
     -- Jaina kills, Thrall is in her group.
     net.worlds[3].units.party1 = net.Unit(2)
     net.Kill(2, foe); net.Step(15)
     Equal(net.CheckSame(), "Jaina Frost 10 1 0, Thrall Stone 5 0 1")
-    True(ChatHas(net.worlds[2], "Bounty paid: 10 guild points for killing Gank Razor.")); True(ChatHas(net.worlds[3], "5 guild points for helping Jaina Frost kill Gank Razor."))
+    True(ChatHas(net.worlds[2], "The Hunt pays 10 guild points for killing Gank Razor.")); True(ChatHas(net.worlds[3], "5 guild points for helping Jaina Frost kill Gank Razor."))
     True(not net.worlds[2].env.GrudgeHyperTargetBadge.shown, "bounty is gone")
     net.Nominate(1, foe); True(ChatHas(net.worlds[1], "Your guild already killed Gank Razor this month."))
     -- The nominator's own kill pays nothing, a friend cannot be nominated, and the Grudge List works too.
@@ -1542,7 +1547,7 @@ Test("guild: fewer than 3 others online, nothing counts and the bounty stays", f
     -- Rexxar leaves without a word: the kill is sent, two members answer, and it expires.
     local alive = net.worlds[4].send; net.worlds[4].send = function() return 0 end
     net.Kill(2, foe); net.Step(40)
-    True(ChatHas(net.worlds[2], "You killed Gank Razor from the Most Wanted list. Not enough guildmates online to record this (2 of 3). No guild points awarded."))
+    True(ChatHas(net.worlds[2], "You killed Gank Razor from The Hunt. Not enough guildmates online to record this (2 of 3). No guild points awarded."))
     Equal(net.CheckSame(1, 3), "Gank Razor by Hero Dawn"); Equal(Server(net.worlds[2]).stats.totalKills, 1, "personal kill counts")
     -- Later the others know that he is gone.
     net.Step(300); local isOpen, count = net.worlds[2].sync.Status(); Equal(isOpen, false); Equal(count, 2)
@@ -1631,25 +1636,27 @@ Test("guild: sharing off sends nothing; other guilds, broken saved data", functi
             a = 1, b = {}, c = { kind = "KILL" }, d = { kind = "NOMINATE", author = "Ann", authorKey = "ann", time = 1000000000, number = 1, enemy = "Old Foe", class = "ROGUE", level = 60 },
             e = { kind = "NOMINATE", author = "Ann", authorKey = "ann", time = w.now - 5, number = 1, enemy = "New Foe", class = "ROGUE", level = 60 } } } } } }, lastServer = "PVP" }
     end)
-    world:Slash("/ghyper", "guild"); Click(world, "Bounties"); True(Shows(world, "New Foe")); Equal(Count(Server(world).guilds["Blood Oath"].events), 1); NoErrors(world)
+    world:Slash("/ghyper", "guild"); Click(world, "The Hunt"); True(Shows(world, "New Foe")); Equal(Count(Server(world).guilds["Blood Oath"].events), 1); NoErrors(world)
 end)
 
 Test("guild demo: works alone, saves and sends nothing", function()
     for _, at in ipairs({ 1766150000, 1767225700, 1772323300 }) do -- also minutes after a month began
         local world = New(function(w) w.now = at; w.units.player.realm = "Dawn" end)
         world:Slash("/ghyper", "guild demo"); world:Advance(1)
-        for _, text in ipairs({ "Hunt Open", "Most Vengeance Points", "Torvald Ironhand", "3,480", "Last Hour", "This is an example." }) do True(Shows(world, text), text) end
+        for _, text in ipairs({ "Hunt Open", "MOST VENGEANCE POINTS", "GUILD VENDETTA", "Torvald Ironhand", "3,480", "Last Hour", "This is an example." }) do True(Shows(world, text), text) end
+        local _, rules = Hovered(world, "|cfff0d394How Guild Points Work|r"); True(rules:find("+10 for killing a player from The Hunt", 1, true), rules)
+        local _, page = Hovered(world, "Leaderboard"); True(page:find("race for guild points", 1, true), page)
         for _, entry in ipairs(world.overview.Top(10)) do True(entry.unlocked <= #world.ns.VengeanceRules.ACHIEVEMENTS, entry.name) end
         world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "overview") end
-        Click(world, "Bounties"); True(not Shows(world, "Hunt Open"), "only on the overview")
-        for _, text in ipairs({ "Vexa Gravewhisper", "Nominated by Corin Blackwell", "This is an example.", "Empty Slot", "Your Nominations This Week" }) do True(Shows(world, text), text) end
+        Click(world, "The Hunt"); True(not Shows(world, "Hunt Open"), "only on the overview")
+        for _, text in ipairs({ "Vexa Gravewhisper", "Nominated by Corin Blackwell", "This is an example.", "Empty Slot", "YOUR NOMINATIONS THIS WEEK" }) do True(Shows(world, text), text) end
         local sent = #world.outbox
-        Click(world, "Leaderboard"); True(Shows(world, "Most Wanted Killed")); True(Shows(world, "Penalties")); Click(world, "Month:"); world:Advance(1)
+        Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills")); True(Shows(world, "Penalties")); Click(world, "Month:"); world:Advance(1)
         world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "leaderboard") end
-        Click(world, "Bounties"); local foe = Enemy("Practice"); Target(world, foe); Click(world, "Nominate Your Target"); world:Advance(1)
+        Click(world, "The Hunt"); local foe = Enemy("Practice"); Target(world, foe); Click(world, "Nominate Your Target"); world:Advance(1)
         True(Shows(world, "Nominated by you")); True(world.env.GrudgeHyperTargetBadge.shown, "badge")
         True(Shows(world, "Locked")); Hovered(world, "Withdraw Nomination"):Click(); world:Advance(1); True(not Shows(world, "Nominated by you")); True(Shows(world, "Withdrawn")); True(Shows(world, "Empty Slot"))
-        Target(world, Enemy("Vexa", { realm = "Gravewhisper" })); True(world.env.GrudgeHyperTargetBadge.heading:GetText() == "GUILD BOUNTY")
+        Target(world, Enemy("Vexa", { realm = "Gravewhisper" })); True(world.env.GrudgeHyperTargetBadge.heading:GetText() == "THE HUNT")
         world:HoverAll(Frame(world))
         for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "guild tab") end
         Click(world, "Close Example"); world:Advance(1); True(not Shows(world, "Vexa"))
@@ -1678,21 +1685,21 @@ local function AssistNet()
     function net.Rested() for i in ipairs(net.worlds) do net.Store(i).calledAt = {} end end
     function net.Score(i, name) for _, score in ipairs(net.Summary(i).ranking) do if score.name == name then return score end end end
     --- Hero was killed and calls; the others have received it.
-    function net.Call(unit) net.Rested(); net.KillPlayer(1, unit); Click(net.worlds[1], "Call for Help"); net.Step(3) end
+    function net.Call(unit) net.Rested(); net.KillPlayer(1, unit); Click(net.worlds[1], "Rally Now"); net.Step(3) end
     return net
 end
 
 Test("assistance: from death to kill, with points for helpers only", function()
     local net = AssistNet(); local hero, jaina, thrall, rexxar = net.worlds[1], net.worlds[2], net.worlds[3], net.worlds[4]
     local foe = Enemy("Gank"); net.KillPlayer(1, foe)
-    True(net.Says(1, "Call Your Guild for Help?")); True(net.Says(1, "Killed by |cffffc864Gank Razor|r, Level 60 Rogue")); True(net.Says(1, "4:5"))
-    Click(hero, "Call for Help"); net.Step(3)
-    True(ChatHas(hero, "You called for help. 4 guildmates with GrudgeHyper can see it.")); True(net.Says(1, "Waiting for guildmates to answer..."))
+    True(net.Says(1, "Rally Your Guild?")); True(net.Says(1, "Killed by |cffffc864Gank Razor|r, Level 60 Rogue")); True(net.Says(1, "4:5"))
+    Click(hero, "Rally Now"); net.Step(3)
+    True(ChatHas(hero, "You rallied your guild. 4 guildmates with GrudgeHyper can see it.")); True(net.Says(1, "Waiting for guildmates to answer..."))
     for i = 2, 5 do True(ChatHas(net.worlds[i], "Hero Dawn needs help against Gank Razor in Duskwood.")) end
     True(net.Says(2, "Hero Dawn Needs Help")); True(net.Says(2, "Died in Duskwood (41.0, 50.0)")); True(not net.Window(4), "another map: chat only")
     Click(net.worlds[5], "Not Now"); True(not net.Window(5)); net.Step(3); True(not net.Window(5), "stays closed")
     -- The one on another map accepts in the tab.
-    rexxar:Slash("/ghyper", "assist"); rexxar:Advance(1); True(Shows(rexxar, "Calls for Help (1)")); True(Shows(rexxar, "Nobody is helping yet."))
+    rexxar:Slash("/ghyper", "assist"); rexxar:Advance(1); Equal(Seal(rexxar, "Rally"), "1"); True(Shows(rexxar, "Nobody is helping yet."))
     Click(rexxar, "I'm Coming"); Click(jaina, "Set Marker"); Equal(jaina.markers[1].x, 0.41)
     Click(jaina, "I'm Coming"); net.Step(3)
     True(ChatHas(hero, "Jaina Frost is coming to help you.")); True(net.Says(2, "Join their group within")); True(net.Says(1, "Helping: "))
@@ -1711,11 +1718,11 @@ Test("assistance: from death to kill, with points for helpers only", function()
     Equal(net.CheckSame(), "Jaina Frost 8 1 0, Thrall Stone 4 0 1")
     True(ChatHas(jaina, "8 guild points for avenging Hero Dawn.")); True(ChatHas(thrall, "4 guild points for helping Jaina Frost kill Gank Razor."))
     for i = 1, 5 do Equal(#net.worlds[i].assist.Calls(), 0); True(not net.Window(i)) end
-    True(ChatHas(hero, "Jaina Frost killed Gank Razor. Your call for help is over.")); True(ChatHas(jaina, "You killed Gank Razor. Hero Dawn's call for help is over."))
+    True(ChatHas(hero, "Jaina Frost killed Gank Razor. Your rally is over.")); True(ChatHas(jaina, "You killed Gank Razor. Hero Dawn's rally is over."))
     Equal(net.Score(1, "Jaina Frost").answered, 1); Equal(net.Score(1, "Thrall Stone").answered, 1); Equal(net.Score(1, "Jaina Frost").bounties, 0)
     -- Not again for two hours, also after logging in again.
-    net.KillPlayer(1, Enemy("Other")); True(not net.Window(1)); hero.assist.CallForHelp(); True(ChatHas(hero, "You can call for help again in 1 hour "), hero.chat[#hero.chat])
-    hero:Slash("/ghyper", "assist"); True(Shows(hero, "You can call again in 1 hour "))
+    net.KillPlayer(1, Enemy("Other")); True(not net.Window(1)); hero.assist.CallForHelp(); True(ChatHas(hero, "You can rally your guild again in 1 hour "), hero.chat[#hero.chat])
+    hero:Slash("/ghyper", "assist"); True(Shows(hero, "You can rally again in 1 hour "))
     local again = New(function(w) w.now = hero.now; w.units.player = net.Unit(1); w.env.GrudgeHyperDB = DB(hero) end); True(again.assist.WaitLeft() > 6000, "saved"); NoErrors(again)
     net.Step(7200); Equal(hero.assist.WaitLeft(), 0); net.Call(Enemy("Later")); Equal(#jaina.assist.Calls(), 1)
     net.Finish()
@@ -1729,22 +1736,22 @@ Test("assistance: cancel, full group, time limit, Most Wanted first, window sett
     for i = 1, 5 do Equal(net.Score(i, "Jaina Frost").answered, 1, "the bounty avenged the call too"); Equal(net.Score(i, "Jaina Frost").bounties, 1) end
     -- Canceled by the caller.
     hero.fullGroup = false; net.Step(300); local other = Enemy("Other"); net.Call(other); Click(jaina, "I'm Coming"); net.Step(2)
-    Click(hero, "Cancel Call"); net.Step(2); True(ChatHas(jaina, "Hero Dawn canceled the call for help.")); net.Kill(2, other); net.Step(10); Equal(net.Points(1, "Jaina Frost"), 10, "call was over")
+    Click(hero, "Cancel Call"); net.Step(2); True(ChatHas(jaina, "Hero Dawn canceled the rally.")); net.Kill(2, other); net.Step(10); Equal(net.Points(1, "Jaina Frost"), 10, "call was over")
     -- Nobody answers for 20 minutes. Closing the window, and the setting.
     net.Step(600); net.Call(Enemy("Third")); True(net.Window(2)); DB(jaina).config.assistWindow = false; net.Step(2); True(not net.Window(2))
-    net.Step(1210); True(ChatHas(hero, "Your call for help has ended after 20 minutes.")); Equal(#jaina.assist.Calls(), 0)
+    net.Step(1210); True(ChatHas(hero, "Your rally has ended after 20 minutes.")); Equal(#jaina.assist.Calls(), 0)
     -- Too late to call, and nobody to blame.
-    net.KillPlayer(1, Enemy("Fourth")); net.Step(300); True(not hero.assist.Offer()); net.Rested(); hero.assist.CallForHelp(); True(ChatHas(hero, "You can call for help during the 5 minutes"))
+    net.KillPlayer(1, Enemy("Fourth")); net.Step(300); True(not hero.assist.Offer()); net.Rested(); hero.assist.CallForHelp(); True(ChatHas(hero, "You can rally your guild during the 5 minutes"))
     hero.units.target = nil; hero.recap = { { sourceName = "Wolf", amount = 5 } }; hero:Fire("PLAYER_DEAD"); net.Step(4); True(not hero.assist.Offer(), "killed by a beast")
     net.Finish()
 end)
 
 Test("guild: nomination slots open the Grudge List, lock and can be withdrawn", function()
     local net = GuildNet(); local hero = net.worlds[1]; local foe = Enemy("Gank")
-    Target(hero, foe); hero:Slash("/grudge", "x"); hero:Slash("/ghyper", "guild"); Click(hero, "Bounties"); local _, hint = Hovered(hero, "Empty Slot"); True(hint:find("Grudge List", 1, true))
+    Target(hero, foe); hero:Slash("/grudge", "x"); hero:Slash("/ghyper", "guild"); Click(hero, "The Hunt"); local _, hint = Hovered(hero, "Empty Slot"); True(hint:find("Grudge List", 1, true))
     Click(hero, "Empty Slot"); True(Shows(hero, "Your Grudges")); Click(hero, "Nominate in Guild"); net.Step(8)
     Bookmark(hero, "guild"); hero:Advance(1); True(Shows(hero, "Gank Razor")); True(Shows(hero, "Locked")); True(not Shows(hero, "Empty Slot"))
-    Click(hero, "Locked"); True(Shows(hero, "Your Nominations This Week"), "a locked slot does nothing")
+    Click(hero, "Locked"); True(Shows(hero, "YOUR NOMINATIONS THIS WEEK"), "a locked slot does nothing")
     local button, text = Hovered(hero, "Withdraw Nomination"); True(text:find("Takes Gank Razor off", 1, true)); button:Click(); net.Step(8)
     Equal(#net.Summary(2).list, 0); True(Shows(hero, "Withdrawn")); True(Shows(hero, "Empty Slot"))
     local second = Enemy("Sly"); net.Nominate(1, second); net.Step(8); net.Kill(2, second); net.Step(10); True(Shows(hero, "Killed by Jaina Frost")); True(Shows(hero, "Empty Slot"))
@@ -1767,8 +1774,8 @@ Test("guild overview: Vengeance Points, calls for help and the month", function(
         local calls = net.worlds[i].overview.Calls(); Equal(calls[2].count, 3, "member " .. i); Equal(calls[2].accepted, 2); Equal(calls[2].avenged, 1); Equal(calls[4].count, 3)
         Equal(calls[1].count, 1, "last hour"); Equal(calls[1].accepted, 0)
     end
-    jaina:Slash("/ghyper", "guild"); True(Shows(jaina, "2 (67%)")); True(Shows(jaina, "1 (33%)")); True(Shows(jaina, "1st place|r on the leaderboard, 8 guild points")); True(Shows(jaina, "You're in the lead")); True(Shows(jaina, "Duskwood, 1 kill"))
-    True(Shows(jaina, "1, with 0 Most Wanted and 1 call avenged")); True(Shows(jaina, "3 of 3 left this week"))
+    jaina:Slash("/ghyper", "guild"); True(Shows(jaina, "2 (67%)")); True(Shows(jaina, "1 (33%)")); True(Shows(jaina, "1st")); True(Shows(jaina, "PLACE THIS MONTH")); True(Shows(jaina, "8 guild points")); True(Shows(jaina, "You're in the lead")); True(Shows(jaina, "Duskwood, 1 kill"))
+    True(Shows(jaina, "1, with 0 from The Hunt and 1 rally avenged")); True(Shows(jaina, "3 of 3 left this week"))
     -- Nonsense from others and in the saved data.
     hero:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tHI\t0\t1\t1\tabc\t-5\tx", "GUILD", "Thrall Stone", "", 0, 0, "", 0); Equal(select(2, hero.overview.Top(5)), 2)
     local saved = Server(hero).guilds["Blood Oath"]; saved.standings = { a = 1, b = {}, c = { name = "Old One", points = 5, unlocked = 1, at = 5 }, d = { name = "Good One", points = 5, unlocked = 1, at = hero.now } }; saved.calls = { x = 3, y = {} }
@@ -1778,15 +1785,15 @@ end)
 
 Test("guild: missing 5 calls for help in a day costs points, helping once does not", function()
     local net = AssistNet(); net.worlds[4].place = { 10, 0.44, 0.5 }; local cairne = net.worlds[5]
-    local function Call(i, name) net.KillPlayer(i, Enemy(name)); Click(net.worlds[i], "Call for Help"); net.Step(3) end
+    local function Call(i, name) net.KillPlayer(i, Enemy(name)); Click(net.worlds[i], "Rally Now"); net.Step(3) end
     Call(1, "One"); for i = 2, 4 do Click(net.worlds[i], "I'm Coming") end; net.Step(1210)
     Call(2, "Two"); Click(net.worlds[1], "I'm Coming"); net.Step(3); Call(3, "Three"); Call(4, "Four"); net.Step(1290)
-    True(ChatHas(cairne, "You missed 4 calls for help in the last 24 hours.")); Equal(net.Points(1, "Cairne Hoof"), nil)
+    True(ChatHas(cairne, "You missed 4 rallies in the last 24 hours.")); Equal(net.Points(1, "Cairne Hoof"), nil)
     -- A call the caller takes back does not count.
     net.Call(Enemy("Back")); Click(net.worlds[1], "Cancel Call"); net.Step(130); Equal(net.Points(1, "Cairne Hoof"), nil)
     net.Call(Enemy("Five")); net.Step(1290)
     for i = 1, 5 do Equal(net.Points(i, "Cairne Hoof"), -5, "member " .. i); Equal(net.Score(i, "Cairne Hoof").penalties, 1); Equal(#net.Summary(i).ranking, 1, "nobody else") end
-    True(ChatHas(cairne, "You lost 5 guild points: you missed 5 calls for help within 24 hours")); net.Step(200); Equal(net.Points(1, "Cairne Hoof"), -5, "only once")
+    True(ChatHas(cairne, "You lost 5 guild points: you missed 5 rallies within 24 hours")); net.Step(200); Equal(net.Points(1, "Cairne Hoof"), -5, "only once")
     -- Saved below zero, shown as 0.
     cairne:Slash("/ghyper", "guild"); Click(cairne, "Leaderboard"); True(Shows(cairne, "Cairne Hoof"))
     for _, label in ipairs(cairne:VisibleText(Frame(cairne))) do True(not label:find("-5", 1, true), label) end
@@ -1864,8 +1871,8 @@ Test("assistance demo: both sides alone, nothing is sent", function()
     Equal(#world.asked, 0); Click(world, "Set Marker"); Equal(#world.markers, 1)
     world:Slash("/ghyper", "assist"); world:Advance(2); world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "calls page") end
     Click(world, "Stop Helping"); world:Advance(1)
-    world:Slash("/ghyper", "assist death"); True(Window():IsVisible()); Click(world, "Call for Help"); world:Advance(6); True(ChatHas(world, "Torvald Ironhand is coming to help you.")); Check()
-    Click(world, "Invite Torvald"); Equal(#world.invited, 0); world:Advance(60); True(ChatHas(world, "Torvald Ironhand killed Skarn Bloodeye. Your call for help is over.")); True(not Window().shown)
+    world:Slash("/ghyper", "assist death"); True(Window():IsVisible()); Click(world, "Rally Now"); world:Advance(6); True(ChatHas(world, "Torvald Ironhand is coming to help you.")); Check()
+    Click(world, "Invite Torvald"); Equal(#world.invited, 0); world:Advance(60); True(ChatHas(world, "Torvald Ironhand killed Skarn Bloodeye. Your rally is over.")); True(not Window().shown)
     world:Slash("/ghyper", "assist death"); Click(world, "Not Now"); True(not Window().shown)
     world:Slash("/ghyper", "assist demo"); world:Slash("/ghyper", "guild demo"); world:Advance(30); Equal(#world.assist.Calls(), 0, "demo is over"); True(not Window().shown)
     Equal(#world.outbox, sent); Equal(Server(world).guilds, nil)
@@ -1906,7 +1913,7 @@ Test("rewards: from the plan to the paid answer", function()
     Equal(hero.rewards.ActiveMembers(), 10, "not who left, not who was away")
     -- Only the guild master. The running month has no rewards.
     Equal(jaina.rewards.SetPlan(0, 0, 0), false); True(ChatHas(jaina, "Only the guild master can do that."))
-    hero:Slash("/ghyper", "guild"); Click(hero, "Manage"); True(Shows(hero, "Not set yet."))
+    hero:Slash("/ghyper", "guild"); Click(hero, "Leaderboard"); Click(hero, "Manage"); True(Shows(hero, "Not set yet."))
     for place, gold in ipairs({ "50", " 30 ", "10" }) do hero.env["GrudgeHyperRewardBox" .. place]:SetText(gold) end
     hero:Advance(1); Click(hero, "Set Rewards"); net.Step(8)
     local month = hero.calendar.MonthAfter(net.Month(1))
@@ -1941,7 +1948,7 @@ Test("rewards: from the plan to the paid answer", function()
     local cairne = net.worlds[5]; local store = Server(cairne).guilds["Blood Oath"]; for id in pairs(store.events) do store.events[id] = nil end; store.events = {}; cairne.repo.SetDemo(nil)
     Equal(#cairne.rewards.History(), 0); net.Step(900); Equal(#cairne.rewards.History(), 2); Equal(cairne.rewards.History()[1].answer, "paid")
     -- History page for everybody, without the Manage button.
-    thrall:Slash("/ghyper", "guild"); Click(thrall, "Rewards"); True(Shows(thrall, "Says paid")); True(Shows(thrall, "No answer yet")); True(Shows(thrall, "You finished 2nd in ")); True(not thrall:Button("Manage"))
+    thrall:Slash("/ghyper", "guild"); Click(thrall, "Leaderboard"); Click(thrall, "Rewards"); True(Shows(thrall, "Says paid")); True(Shows(thrall, "No answer yet")); True(Shows(thrall, "You finished 2nd in ")); True(not thrall:Button("Manage"))
     Click(thrall, "Yes, I Was Paid"); net.Step(8); Equal(hero.rewards.History()[2].answer, "paid")
     -- A year later it is gone.
     local old = 0; for _, event in pairs(Server(hero).guilds["Blood Oath"].events) do if event.kind == "RESULT" and hero.repo.IsKept(event) then old = old + 1 end end; Equal(old, 1)
@@ -1965,7 +1972,7 @@ Test("moderation: reports reach officers only, canceled kills, bans", function()
     -- A report about an officer goes only to the guild master.
     cairne.moderation.Report({ key = "jaina-frost", name = "Jaina Frost" }, month, 4); net.Step(5); Equal(#hero.moderation.Reports(month)["jaina-frost"], 1); True(not ChatHas(jaina, "reported Jaina")); Equal(jaina.moderation.Reports(month)["jaina-frost"], nil)
     -- The officer cancels the kill: points gone, bounty open, friends do not earn later.
-    jaina:Slash("/ghyper", "guild"); Click(jaina, "Manage"); Click(jaina, "Thrall Stone"); True(Shows(jaina, "Reported: Fake kills. By Rexxar Wild.")); Click(jaina, "Gank Razor"); Click(jaina, "Cancel Kill"); True(not jaina:Button("Ban Until Lifted"), "officers do not ban"); True(not jaina:Button("Set Rewards"))
+    jaina:Slash("/ghyper", "guild"); Click(jaina, "Leaderboard"); Click(jaina, "Manage"); Click(jaina, "Thrall Stone"); True(Shows(jaina, "Reported: Fake kills. By Rexxar Wild.")); Click(jaina, "Gank Razor"); Click(jaina, "Cancel Kill"); True(not jaina:Button("Ban Until Lifted"), "officers do not ban"); True(not jaina:Button("Set Rewards"))
     jaina.env.GrudgeHyperConfirmDialog.accept:Click(); net.Step(8); Equal(net.CheckSame(), "Gank Razor by Rexxar Wild"); True(ChatHas(thrall, "Jaina Frost canceled your kill of Gank Razor."))
     net.Kill(3, foe); net.Step(15); Equal(net.CheckSame(), "Thrall Stone 10 1 0, Cairne Hoof 5 0 1")
     -- Forged by lower ranks, in both directions.
@@ -1978,7 +1985,7 @@ Test("moderation: reports reach officers only, canceled kills, bans", function()
     end
     net.Step(40); Equal(net.CheckSame(), "Thrall Stone 10 1 0, Cairne Hoof 5 0 1"); Equal(hero.moderation.Reports(month)["rexxar-wild"], nil)
     -- The guild master bans for the month, then until lifted.
-    hero:Slash("/ghyper", "guild"); Click(hero, "Manage"); Click(hero, "Thrall Stone"); Click(hero, "Reason:"); Click(hero, "Points from a second character"); Click(hero, "Ban for "); hero.env.GrudgeHyperConfirmDialog.accept:Click(); net.Step(8)
+    hero:Slash("/ghyper", "guild"); Click(hero, "Leaderboard"); Click(hero, "Manage"); Click(hero, "Thrall Stone"); Click(hero, "Reason:"); Click(hero, "Points from a second character"); Click(hero, "Ban for "); hero.env.GrudgeHyperConfirmDialog.accept:Click(); net.Step(8)
     Equal(net.CheckSame(), "Cairne Hoof 5 0 1"); True(ChatHas(thrall, "Reason: Points from a second character.")); True(not ChatHas(cairne, "second character")); True(not ChatHas(cairne, "ranked"))
     thrall:Slash("/ghyper", "guild"); True(Shows(thrall, "Not ranked this month")); True(Shows(hero, "Banned for this month."))
     Click(hero, "Lift Ban"); net.Step(8); Equal(net.CheckSame(), "Thrall Stone 10 1 0, Cairne Hoof 5 0 1"); True(ChatHas(thrall, "put you back on the leaderboard"))
@@ -2023,9 +2030,24 @@ Test("rewards and moderation: broken saved data", function()
     local good = { by = "Cairne Hoof", month = month, playerKey = "thrall-stone", player = "Thrall Stone", reason = 1, at = 5 }
     local saved = { events = { x = { kind = "PLAN", author = "Hero Dawn", authorKey = "hero-dawn", time = math.floor(hero.now), number = 1, month = "nonsense" }, y = { kind = "BAN" } }, seen = 5, asked = "x", ownReports = { a = 1, b = { reason = 1 } },
         reports = { good = good, a = 1, b = {}, c = { reason = 77 }, d = { by = 5, month = month, playerKey = "x", player = "x", reason = 1, at = 1 }, e = { by = "x", month = "2020-01", playerKey = "x", player = "x", reason = 1, at = 1 } } }
-    Server(hero).guilds["Blood Oath"] = saved; hero.repo.SetDemo(nil); hero:Slash("/ghyper", "guild"); Click(hero, "Manage"); hero:Advance(70)
+    Server(hero).guilds["Blood Oath"] = saved; hero.repo.SetDemo(nil); hero:Slash("/ghyper", "guild"); Click(hero, "Leaderboard"); Click(hero, "Manage"); hero:Advance(70)
     Equal(hero.ns.Util.Count(saved.reports), 1); Equal(#hero.moderation.Reports(month)["thrall-stone"], 1); Equal(next(saved.ownReports), nil); Equal(next(saved.events), nil); Equal(type(saved.seen), "table"); Equal(type(saved.asked), "table"); True(store ~= saved)
     net.Finish()
+end)
+
+Test("guild pages: Rewards and Manage open from the leaderboard and lead back to it", function()
+    local world = New(); world:Slash("/ghyper", "guild master"); world:Advance(1)
+    True(Shows(world, "PLAYERS"), "the example opens on Manage"); True(world:Button("Rewards")); True(world:Button("Manage"))
+    Click(world, "Rewards"); True(Shows(world, "MONTHLY REWARDS")); True(not Shows(world, "PLAYERS"))
+    local _, tip = Hovered(world, "Leaderboard"); True(tip:find("race for guild points", 1, true), tip)
+    Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills")); True(not Shows(world, "MONTHLY REWARDS"))
+    for _, page in ipairs({ "Overview", "The Hunt", "Rally", "Guilds" }) do
+        Click(world, page); True(not world:Button("Rewards"), page); True(not world:Button("Manage"), page)
+    end
+    Click(world, "Leaderboard"); Click(world, "Manage"); True(Shows(world, "PLAYERS")); Click(world, "Overview"); Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills"))
+    world:Slash("/ghyper", "guild demo"); world:Advance(1); world:Slash("/ghyper", "guild demo"); world:Advance(1)
+    Click(world, "Leaderboard"); True(world:Button("Rewards")); True(not world:Button("Manage"), "only officers manage")
+    NoErrors(world)
 end)
 
 Test("rewards demo: winner's and guild master's side alone, nothing is sent", function()
@@ -2035,13 +2057,13 @@ Test("rewards demo: winner's and guild master's side alone, nothing is sent", fu
         local function Confirm() local dialog = world.env.GrudgeHyperConfirmDialog; for _, label in ipairs(world:VisibleText(dialog)) do CheckWording(label, "dialog") end; dialog.accept:Click(); world:Advance(1) end
         world:Slash("/ghyper", "guild demo"); world:Advance(1); local window = world.env.GrudgeHyperRewardFrame; True(window:IsVisible())
         for _, label in ipairs(world:VisibleText(window)) do CheckWording(label, "window") end
-        Click(world, "Rewards (1)"); Check(); Equal(#world.rewards.History(), 3); True(Shows(world, "You finished 2nd in")); True(not world:Button("Manage")); True(Shows(world, "1st 60g, 2nd 30g, 3rd 10g"))
+        Equal(Seal(world, "Leaderboard"), "1"); Click(world, "Leaderboard"); Equal(Seal(world, "Rewards"), "1"); Click(world, "Rewards"); Check(); Equal(#world.rewards.History(), 3); True(Shows(world, "You finished 2nd in")); True(not world:Button("Manage")); True(Shows(world, "1st 60g, 2nd 30g, 3rd 10g"))
         Click(world, "Yes, I Was Paid"); world:Advance(1); True(ChatHas(world, "Enjoy your reward!")); True(not window.shown); Equal(world.rewards.Question(), nil)
         Click(world, "Leaderboard"); Click(world, "Month:"); Click(world, world.ns.Theme.MonthName(world.calendar.MonthBefore(world.calendar.Month(at)))); Click(world, "Selene Ashwood"); Click(world, "Report:"); Click(world, "Something else"); Confirm(); True(ChatHas(world, "You reported Selene Ashwood."))
         -- The same guild, as its master.
-        world:Slash("/ghyper", "guild master"); world:Advance(1); True(Shows(world, "Manage (2)")); Check(); Click(world, "Torvald Ironhand"); Check(); True(Shows(world, "Reported: ")); True(Shows(world, "2 reports"))
+        world:Slash("/ghyper", "guild master"); world:Advance(1); Equal(Seal(world, "Manage"), "2"); Check(); Click(world, "Torvald Ironhand"); Check(); True(Shows(world, "Reported: ")); True(Shows(world, "2 reports"))
         Click(world, "Uzgar Splitskull"); Click(world, "Cancel Kill"); Confirm(); True(Shows(world, "Canceled")); Click(world, "Ban for "); Confirm(); True(Shows(world, "Banned")); Check()
-        Click(world, "Close Reports"); world:Advance(1); True(Shows(world, "Manage (1)"))
+        Click(world, "Close Reports"); world:Advance(1); Equal(Seal(world, "Manage"), "1")
         Click(world, "Approve "); Confirm(); Equal(world.rewards.History()[1].name, "Mira Dawnfield"); Equal(world.rewards.History()[2].name, "Corin Blackwell"); Equal(world.rewards.History()[3].name, "Selene Ashwood"); True(Shows(world, "Nothing to Approve"))
         world.env.GrudgeHyperRewardBox1:SetText("abc"); world.env.GrudgeHyperRewardBox2:SetText("25"); Click(world, "Set Rewards"); world:Advance(1); True(ChatHas(world, ": 2nd 25g, 3rd 10g."))
         Click(world, "Rewards"); Check(); Click(world, "Close Example"); world:Advance(1); True(not world.repo.IsDemo()); Equal(#world.outbox, sent); Equal(Server(world).guilds, nil)
@@ -2075,17 +2097,17 @@ Test("met guilds: shown by the game, told by its member, counted and dated", fun
     Equal(#net.Met(1), 1); Equal(net.Met(1)[1].met, 3); Equal(net.Met(1)[1].backedBy, 3)
     -- A player without a guild finds them in their tab. Recruiting allows one click to whisper.
     net.Hover(7, net.Unit(4)); net.Step(5); wanda:Slash("/ghyper", "guild"); True(Shows(wanda, "Find a Guild")); True(Shows(wanda, "Silver Hand")); True(Shows(wanda, "1 of 2 (50%)")); True(Shows(wanda, "Reported by 1 member.")); True(not wanda:Button("Whisper"))
-    True(not Shows(wanda, "Most Wanted")); True(not Shows(wanda, "Hunt")); wanda:HoverAll(Frame(wanda)); for _, label in ipairs(wanda:VisibleText(Frame(wanda))) do CheckWording(label, "finder") end
+    True(not Shows(wanda, "The Hunt")); True(not Shows(wanda, "Hunt")); wanda:HoverAll(Frame(wanda)); for _, label in ipairs(wanda:VisibleText(Frame(wanda))) do CheckWording(label, "finder") end
     Equal(#net.Met(4), 1, "Wanda has no guild to tell about")
     net.worlds[5].units.player.guild = "Silver Hand"; uther.roster = { "Uther Light", "Tirion Ford", "Mora Gray", "Thrall Stone" }
     for i = 5, 6 do net.worlds[i].roster = uther.roster end
     local fourth = net.worlds[3]; fourth.units.player.guild = "Silver Hand"; fourth.roster = uther.roster; DB(fourth).config.shareGuild = true; net.Step(150)
     net.worlds[5].summaries.SetRecruiting(true); True(ChatHas(net.worlds[5], "Only the guild master can do that."))
-    uther:Slash("/ghyper", "guild"); Click(uther, "Manage"); for _, widget in ipairs(uther.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() then widget:Click() end end; net.Step(8)
+    uther:Slash("/ghyper", "guild"); Click(uther, "Leaderboard"); Click(uther, "Manage"); for _, widget in ipairs(uther.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() then widget:Click() end end; net.Step(8)
     True(ChatHas(uther, "now shown as recruiting")); True(net.worlds[6].repo.Board().IsRecruiting())
     net.Step(700); net.Hover(7, net.Unit(6)); net.Step(5); True(Shows(wanda, "Recruiting")); Click(wanda, "Whisper Mora Gray"); Equal(wanda.whispers[1], "Mora Gray"); Equal(#wanda.whispers, 1)
     -- Sorting, gray after 30 days, gone after 90.
-    for _, order in ipairs({ "Active members", "Calls avenged", "Rewards paid", "Name", "Last met" }) do Click(wanda, "Sort by:"); Click(wanda, order); True(Shows(wanda, "Silver Hand")) end
+    for _, order in ipairs({ "Active members", "Rallies avenged", "Rewards paid", "Name", "Last met" }) do Click(wanda, "Sort by:"); Click(wanda, order); True(Shows(wanda, "Silver Hand")) end
     wanda.now = wanda.now + 31 * 86400; wanda:Slash("/ghyper", "guild"); wanda:Slash("/ghyper", "guild"); True(Shows(wanda, "more than 30 days old")); True(not wanda:Button("Whisper")); wanda.now = wanda.now + 60 * 86400; Equal(#net.Met(7), 0)
     for _, world in ipairs(net.worlds) do NoErrors(world); for _, message in ipairs(world.chat) do CheckWording(message, "chat") end end
 end)

@@ -3,26 +3,26 @@
 -- whole tab, to find one.
 local _, ns = ...
 
-local Theme = ns.Theme
+local Theme, Shared = ns.Theme, ns.VengeanceUI
 local ORDERS = {
     { value = "met", label = "Last met" }, { value = "active", label = "Active members" },
-    { value = "calls", label = "Calls avenged" }, { value = "rewards", label = "Rewards paid" }, { value = "name", label = "Name" },
+    { value = "calls", label = "Rallies avenged" }, { value = "rewards", label = "Rewards paid" }, { value = "name", label = "Name" },
 }
 local BACKED = 3
-local TOP, FINDER_TOP = -40, -100 -- below the page buttons, or below the introduction of "Find a Guild"
+local HEIGHT, FINDER_HEIGHT = 410, 370 -- below the page buttons, or below the introduction of "Find a Guild"
+local LIST_TOP, BUTTON_ROOM = -64, 34
 
 --- deps: widgets, summaries, calendar, view
 function ns.CreateGuildList(deps)
     local widgets, summaries, calendar, view = deps.widgets, deps.summaries, deps.calendar, deps.view
     local section = {}
     local page, list, empty, detail, scan, order
-    local leftHeader, rightHeader
     local orderBy, selected = "met", nil
 
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        leftHeader = widgets.CreateSectionHeader(page, 0, TOP, 400, "Guilds You Met")
+        Shared.CreateHeading(widgets, page, 0, 0, 400, "GUILDS YOU MET")
         order = widgets.CreateDropdown(page, {
             width = 400, caption = "Sort by:", label = ORDERS[1].label, options = ORDERS,
             current = function() return orderBy end,
@@ -31,7 +31,8 @@ function ns.CreateGuildList(deps)
                 section.Refresh()
             end,
         })
-        list = widgets.CreateList(page, "GuildMetScroll", 0, TOP - 58, 400, 326, 40, function(row)
+        order:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -32)
+        list = Shared.CreateList(widgets, page, "GuildMetScroll", 0, LIST_TOP, 400, HEIGHT + LIST_TOP - BUTTON_ROOM, 40, function(row)
             view.guildMet = row.item.name
             section.Refresh()
         end)
@@ -41,10 +42,10 @@ function ns.CreateGuildList(deps)
             summaries.Scan()
             section.Refresh()
         end)
-        scan:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -434)
+        scan:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 2)
 
-        rightHeader = widgets.CreateSectionHeader(page, 416, TOP, 412, "Details")
-        local pane = widgets.CreateInset(page, 416, TOP - 28, 412, 390)
+        Shared.CreateHeading(widgets, page, 416, 0, 412, "DETAILS")
+        local pane = Shared.CreatePanel(widgets, page, 416, -32, 412, HEIGHT - 32)
         detail = { pane = pane, lines = {} }
         detail.name = widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -16, 380)
         for i = 1, 4 do
@@ -63,18 +64,9 @@ function ns.CreateGuildList(deps)
 
     --- Makes room for the introduction above the list, for players without a guild.
     function section.SetFinder(isFinder)
-        local top = isFinder and FINDER_TOP or TOP
-        local function Place(frame, x, y)
-            frame:ClearAllPoints()
-            frame:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
-        end
-        Place(leftHeader, 0, top)
-        Place(order, 0, top - 28)
-        Place(list.inset, 0, top - 58)
-        list.inset:SetHeight(366 + top)
-        Place(rightHeader, 416, top)
-        Place(detail.pane, 416, top - 28)
-        detail.pane:SetHeight(430 + top)
+        local height = isFinder and FINDER_HEIGHT or HEIGHT
+        list.inset:SetHeight(height + LIST_TOP - BUTTON_ROOM)
+        detail.pane:SetHeight(height - 32)
     end
 
     local function FillRow(now)
@@ -106,7 +98,7 @@ function ns.CreateGuildList(deps)
         detail.name:SetText(entry and entry.name or "No guild selected")
         local lines = entry and {
             { "Active members", string.format("%d in the last 30 days", summary.active) },
-            { "Calls for help avenged", Share(summary.avenged, summary.finished, "No calls in the last 30 days") },
+            { "Rallies avenged", Share(summary.avenged, summary.finished, "No rallies in the last 30 days") },
             { "Rewards paid, say the winners", Share(summary.paid, summary.rewards, "No rewards in the last 12 months")
                 .. (summary.unanswered > 0 and string.format("|cff9c907a, %d without an answer|r", summary.unanswered) or "") },
             { "Last met", string.format("%s, %s of this guild so far", Theme.Ago(now - entry.at), ns.Util.CountOf(entry.met, "member")) },

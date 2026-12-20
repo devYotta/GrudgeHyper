@@ -1,21 +1,39 @@
 -- GrudgeHyper UI/Tabs/GuildTab.lua
--- "Guild Vendetta" and its pages: overview, bounties, leaderboard, calls for help, rewards, guilds the user met, and for
--- officers a page to manage it all. Without a guild only the guilds are shown, to find one. While sharing is off, it
+-- "Guild Vendetta" and its pages: overview, The Hunt, leaderboard, rallies and guilds the user met. Rewards, and for
+-- officers a page to manage it all, are reached from the leaderboard. Without a guild only the guilds are shown, to find one. While sharing is off, it
 -- explains what the tab is for.
 local _, ns = ...
 
-local PAGES = { "overview", "board", "scores", "assist", "rewards", "guilds", "manage" }
+local Shared = ns.VengeanceUI
+
+local PAGES = {
+    { id = "overview", label = "Overview", tip = "Your guild's hunt at a glance." },
+    { id = "board", label = "The Hunt", tip = "Enemy players your guild hunts, and your nominations." },
+    { id = "scores", label = "Leaderboard", tip = "This month's race for guild points, with rewards and, for officers, managing it." },
+    { id = "assist", label = "Rally", tip = "Guildmates who were killed and want the killer dead." },
+    { id = "guilds", label = "Guilds", tip = "Guilds of players you met." },
+}
+-- The leaderboard's own small bar, at the top of these three pages.
+local LEADERBOARD_PAGES = {
+    { id = "scores", label = "Leaderboard", tip = "This month's race for guild points." },
+    { id = "rewards", label = "Rewards", tip = "Gold your guild master promised to the best three." },
+    { id = "manage", label = "Manage", tip = "Reports, bans and rewards, for officers and the guild master." },
+}
+local IN_LEADERBOARD = { scores = true, rewards = true, manage = true }
+local BAR_WIDTH, CONTENT_TOP, CONTENT_HEIGHT = 828, -(Shared.NAV_HEIGHT + 8), 410
+local SUB_HEIGHT, SUB_BUTTON_HEIGHT, SUB_BUTTON_WIDTH = 40, 30, 140
+local FINDER_HEIGHT = 84
 
 local INTRO = "Hunt the same enemies as your guildmates.\n\n"
-    .. "|cffffc864Most Wanted|r   Nominate enemy players, up to 3 each week. Whoever kills one earns guild points.\n\n"
-    .. "|cffffc864Calls for Help|r   When an enemy kills you, call your guild. Helpers earn points for avenging you.\n\n"
+    .. "|cffffc864The Hunt|r   Nominate enemy players, up to 3 each week. Whoever kills one earns guild points.\n\n"
+    .. "|cffffc864Rally|r   When an enemy kills you, rally your guild. Helpers earn points for avenging you.\n\n"
     .. "|cffffc864Leaderboard|r   A new race every month. Guild points are separate from your Vengeance Points.\n\n"
     .. "|cffffc864Rewards|r   Your guild master can promise gold to the first three places, and pays it themselves."
-local RULE = string.format("Missing %d calls for help within 24 hours without helping once costs %d guild points.", ns.GuildBoard.MISSED_CALLS,
+local RULE = string.format("Missing %d rallies within 24 hours without helping once costs %d guild points.", ns.GuildBoard.MISSED_CALLS,
     ns.GuildBoard.POINTS.MISSED)
 local PRIVACY = "While this is on, guildmates with GrudgeHyper see your nominations, your kills from the list with their zone and time, "
-    .. "your guild points and penalties, and your Vengeance Points and number of achievements if you show your profile. When you call for help or help somebody, they also see where you died and where you saw the enemy. "
-    .. "Players of other guilds you meet see your guild's name, its active members, and its record of calls and rewards. "
+    .. "your guild points and penalties, and your Vengeance Points and number of achievements if you show your profile. When you rally your guild or help somebody, they also see where you died and where you saw the enemy. "
+    .. "Players of other guilds you meet see your guild's name, its active members, and its record of rallies and rewards. "
     .. "If you report a player, your officers and guild master see your name. Your grudges, notes and other deaths stay private."
 
 --- deps: widgets, dialogs, view, wanted, assist, moderation, rewards, summaries, overview, guildRepo, guildSync, calendar, settings
@@ -24,27 +42,36 @@ function ns.CreateGuildTab(deps)
     local assist, view = deps.assist, deps.view
     local moderation, rewards = deps.moderation, deps.rewards
     local sync, calendar, settings = deps.guildSync, deps.calendar, deps.settings
+    local tab = { id = "guild" }
+    local nav = {} -- what the pages may ask of the tab; completed below
     local guildList, manage, leaderboard = ns.CreateGuildList(deps), ns.CreateGuildManage(deps), ns.CreateGuildLeaderboard(deps)
     local sections = {
-        overview = ns.CreateGuildOverview(deps), board = ns.CreateGuildBounties(deps), scores = leaderboard, assist = ns.CreateGuildAssistance(deps),
+        overview = ns.CreateGuildOverview(deps, nav), board = ns.CreateGuildBounties(deps), scores = leaderboard, assist = ns.CreateGuildAssistance(deps),
         rewards = ns.CreateGuildRewards(deps), guilds = guildList, manage = manage,
     }
-    local tab = { id = "guild" }
-    local panel, board, intro, finder
-    local pageButtons = {}
+    local panel, board, bar, subBar, content, listHost, intro, finder
+    local pageButtons, subButtons = {}, {}
     local shownGuild -- guild or demo the pages were drawn for
 
     local function BuildPages()
-        local x = 0
-        for _, pageId in ipairs(PAGES) do
-            local width = pageId == "assist" and 130 or 110 -- "Calls for Help" is the longest label
-            local button = widgets.CreateSelectButton(board, width, 26, function()
-                view.guildPage = pageId
-                tab.Refresh()
-            end)
-            button:SetPoint("TOPLEFT", board, "TOPLEFT", x, 0)
-            x = x + width + 6
-            pageButtons[pageId] = button
+        bar = Shared.CreatePanel(widgets, board, 0, 0, BAR_WIDTH, Shared.NAV_HEIGHT)
+        local width = (BAR_WIDTH - 16 - (#PAGES - 1) * Shared.NAV_GAP) / #PAGES
+        for i, page in ipairs(PAGES) do
+            local item = { label = page.label, tip = page.tip, icon = ns.Icons.GUILD_PAGES[page.id] }
+            pageButtons[page.id] = Shared.CreateNavButton(widgets, bar, width, item, function() nav.ShowPage(page.id) end,
+                function() return view.guildPage == page.id or page.id == "scores" and IN_LEADERBOARD[view.guildPage] == true end)
+            pageButtons[page.id]:SetPoint("LEFT", bar, "LEFT", 8 + (i - 1) * (width + Shared.NAV_GAP), 0)
+        end
+        content = CreateFrame("Frame", nil, board)
+        content:SetPoint("TOPLEFT", board, "TOPLEFT", 0, CONTENT_TOP)
+        content:SetSize(BAR_WIDTH, CONTENT_HEIGHT)
+        subBar = Shared.CreatePanel(widgets, content, 0, 0, 16 + 3 * SUB_BUTTON_WIDTH + 2 * Shared.NAV_GAP, SUB_HEIGHT)
+        subBar:SetFrameLevel(content:GetFrameLevel() + 10)
+        for i, page in ipairs(LEADERBOARD_PAGES) do
+            local item = { label = page.label, tip = page.tip, icon = ns.Icons.GUILD_PAGES[page.id] }
+            subButtons[page.id] = Shared.CreateNavButton(widgets, subBar, SUB_BUTTON_WIDTH, item, function() nav.ShowPage(page.id) end,
+                function() return view.guildPage == page.id end, SUB_BUTTON_HEIGHT)
+            subButtons[page.id]:SetPoint("LEFT", subBar, "LEFT", 8 + (i - 1) * (SUB_BUTTON_WIDTH + Shared.NAV_GAP), 0)
         end
         board.leave = widgets.CreateButton(board, 120, "Close Example", function() wanted.ToggleDemo() end, 18)
         board.leave:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
@@ -53,8 +80,8 @@ function ns.CreateGuildTab(deps)
     local function BuildIntro()
         intro = CreateFrame("Frame", nil, panel)
         intro:SetAllPoints()
-        widgets.CreateSectionHeader(intro, 0, 0, 828, "Hunt With Your Guild")
-        local pane = widgets.CreateInset(intro, 0, -28, 828, 400)
+        Shared.CreateHeading(widgets, intro, 0, 0, 828, "HUNT WITH YOUR GUILD")
+        local pane = Shared.CreatePanel(widgets, intro, 0, -32, 828, 400)
         widgets.CreateWrappedText(pane, "GameFontHighlight", 24, -24, 780):SetText(INTRO)
         widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 24, -184, 780):SetText("|cffff9955" .. RULE .. "|r")
         widgets.CreateWrappedText(pane, "GameFontDisable", 24, -214, 780):SetText(PRIVACY)
@@ -69,7 +96,7 @@ function ns.CreateGuildTab(deps)
     local function BuildFinder()
         finder = CreateFrame("Frame", nil, panel)
         finder:SetAllPoints()
-        local pane = widgets.CreateInset(finder, 0, 0, 828, 84)
+        local pane = Shared.CreatePanel(widgets, finder, 0, 0, 828, FINDER_HEIGHT)
         widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -14, 560):SetText("Find a Guild")
         widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 16, -38, 590)
             :SetText("You're not in a guild. These are the guilds of players you met. Recruiting ones can be whispered with one click.")
@@ -81,7 +108,8 @@ function ns.CreateGuildTab(deps)
         board = CreateFrame("Frame", nil, panel)
         board:SetAllPoints()
         BuildPages()
-        for pageId, section in pairs(sections) do section.Build(pageId == "guilds" and panel or board) end
+        listHost = CreateFrame("Frame", nil, panel)
+        for pageId, section in pairs(sections) do section.Build(pageId == "guilds" and listHost or content) end
         BuildFinder()
         BuildIntro()
         return panel
@@ -105,23 +133,26 @@ function ns.CreateGuildTab(deps)
         board.ticker:SetShown(view.guildPage == "assist")
     end
 
-    local function Counted(label, count) return count > 0 and string.format("%s (%d)", label, count) or label end
-
     local function ShowPage(summary)
         local mayReview = moderation.MayReview()
         if view.guildPage == "manage" and not mayReview then view.guildPage = "overview" end
         local reports = mayReview and ns.Util.Count(moderation.Reports(summary.month))
             + ns.Util.Count(moderation.Reports(calendar.MonthBefore(summary.month))) or 0
-        local labels = {
-            overview = "Overview", board = "Bounties", scores = "Leaderboard", assist = Counted("Calls for Help", #assist.Calls()),
-            rewards = Counted("Rewards", rewards.Question() and 1 or 0), guilds = "Guilds",
-            manage = Counted("Manage", reports + (rewards.ToApprove() and 1 or 0)),
-        }
-        for pageId, button in pairs(pageButtons) do
-            button:SetSelected(pageId == view.guildPage)
-            button.text:SetText(labels[pageId])
+        local counts = { assist = #assist.Calls(), rewards = rewards.Question() and 1 or 0, manage = reports + (rewards.ToApprove() and 1 or 0) }
+        counts.scores = counts.rewards + counts.manage -- shown on the main button, so they are not missed
+        for _, page in ipairs(PAGES) do
+            local button = pageButtons[page.id]
+            Shared.StyleNavButton(widgets, button, page.id == view.guildPage or page.id == "scores" and IN_LEADERBOARD[view.guildPage] == true)
+            Shared.SetNavCount(widgets, button, page.label, counts[page.id] or 0)
         end
-        pageButtons.manage:SetShown(mayReview)
+        subBar:SetShown(IN_LEADERBOARD[view.guildPage] == true)
+        subBar:SetWidth(16 + (mayReview and 3 or 2) * SUB_BUTTON_WIDTH + (mayReview and 2 or 1) * Shared.NAV_GAP)
+        for _, page in ipairs(LEADERBOARD_PAGES) do
+            local button = subButtons[page.id]
+            Shared.StyleNavButton(widgets, button, page.id == view.guildPage)
+            Shared.SetNavCount(widgets, button, page.label, page.id ~= "scores" and counts[page.id] or 0)
+        end
+        subButtons.manage:SetShown(mayReview)
         for pageId, section in pairs(sections) do
             section.SetShown(pageId == view.guildPage)
             if pageId == view.guildPage then section.Refresh() end
@@ -145,6 +176,11 @@ function ns.CreateGuildTab(deps)
         return "Points reset on the 1st of each month, nominations at the weekly reset."
     end
 
+    function nav.ShowPage(pageId)
+        view.guildPage = pageId
+        tab.Refresh()
+    end
+
     function tab.Refresh()
         local summary = wanted.Summary()
         local isOn = repo.IsDemo() or settings.Get("shareGuild") == true
@@ -152,6 +188,10 @@ function ns.CreateGuildTab(deps)
         board:SetShown(isShown)
         intro:SetShown(summary ~= nil and not isOn)
         finder:SetShown(summary == nil)
+        -- The guilds sit below the page buttons, or below the introduction of "Find a Guild".
+        listHost:ClearAllPoints()
+        listHost:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, summary == nil and -(FINDER_HEIGHT + 12) or CONTENT_TOP)
+        listHost:SetSize(BAR_WIDTH, summary == nil and CONTENT_HEIGHT - CONTENT_TOP - FINDER_HEIGHT - 12 or CONTENT_HEIGHT)
         if not isShown then
             guildList.SetFinder(true)
             guildList.SetShown(summary == nil)
