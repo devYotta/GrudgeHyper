@@ -143,8 +143,8 @@ end
 -- Optional fields that 1.8.0 did not record.
 local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
-    giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true,
-    ownSounds = true, deathSound = true }
+    giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true,
+    ownSounds = true, deathSound = true, killBannerVoice = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
@@ -183,7 +183,7 @@ end)
 Test("same sounds as 1.8.0, and the kill banner", function()
     Equal(table.concat(new.sounds, ","):gsub("stop%d+,?", ""), (table.concat(expected180.sounds, ","):gsub("stop%d+,?", "")))
     local banner = new.env.GrudgeHyperKillBanner
-    Equal(banner.titleText:GetText(), "|cffffaa33GRUDGE SETTLED AGAIN|r")
+    Equal(banner.titleText:GetText(), "GRUDGE SETTLED AGAIN")
     True(banner.victimText:GetText():find("Stabby-Razor|r  |cffe2ccaa(2 kills)|r", 1, true), banner.victimText:GetText())
     True(banner.subText:GetText():find("\"ganked me at the bridge\"", 1, true), banner.subText:GetText())
 end)
@@ -261,6 +261,29 @@ Test("icons: every icon comes from UI/Icons.lua; names, file IDs and the addon i
     NoErrors(world)
 end)
 
+local function OggSeconds(data)
+    local function Number(at) local a, b, c = data:byte(at, at + 2); return a + b * 256 + c * 65536 end
+    local header, page, last = data:find("\1vorbis", 1, true), 0, nil
+    while true do page = data:find("OggS", page + 1, true); if not page then break end last = page end
+    return Number(last + 6) / Number(header + 12)
+end
+
+Test("assets: sound and voice comments fit the 450 character prompt limit", function()
+    local file = assert(io.open(ROOT .. "/GrudgeHyper/UI/Assets.lua", "rb"))
+    local source = file:read("*a"):gsub("\r", ""); file:close()
+    local comment, count = {}, 0
+    for line in source:gmatch("([^\n]*)\n") do
+        local key = line:match("^Assets%.([%u_]+) =")
+        if key and (key:find("^SOUND_") or key:find("^VOICE_")) then
+            count = count + 1
+            local length = #table.concat(comment, "\n")
+            True(length > 0 and length <= 450, key .. " comment has " .. length .. " characters")
+        end
+        if line:find("^%-%-") then comment[#comment + 1] = line else comment = {} end
+    end
+    Equal(count, 9, "sounds and voices")
+end)
+
 Test("assets: every listed file exists and has the documented size", function()
     local world = New()
     local source, count = ReadFile("GrudgeHyper/UI/Assets.lua"), 0
@@ -275,17 +298,20 @@ Test("assets: every listed file exists and has the documented size", function()
             Equal(header:byte(15) + header:byte(16) * 256, tonumber(height), key .. " height")
             True(header:byte(3) == 2 or header:byte(3) == 10, key .. " is a true-color TGA"); Equal(header:byte(17), 32, key .. " bits")
         else
-            True(key:find("^VH_"), "missing file for " .. key) -- Vengeance Hall art is still being made
+            error("missing file for " .. key)
         end
+    end
+    for seconds, key in source:gmatch("%-%- Length: up to ([%d%.]+) seconds\nAssets%.([%u_]+) =") do
+        count = count + 1
+        local file = assert(io.open(ROOT .. "/" .. world.ns.Assets[key]:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/"), "rb"))
+        local data = file:read("*a"); file:close()
+        True(OggSeconds(data) <= tonumber(seconds), key .. " is too long")
     end
     for seconds, key in source:gmatch("%-%- Length: ([%d%.]+) seconds\nAssets%.([%u_]+) =") do
         count = count + 1
         local file = assert(io.open(ROOT .. "/" .. world.ns.Assets[key]:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/"), "rb"), "missing file for " .. key)
         local data = file:read("*a"); file:close()
-        local function Number(at) local a, b, c = data:byte(at, at + 2); return a + b * 256 + c * 65536 end
-        local header, page, last = data:find("\1vorbis", 1, true), 0, nil
-        while true do page = data:find("OggS", page + 1, true); if not page then break end last = page end
-        Equal(string.format("%.1f", Number(last + 6) / Number(header + 12)), seconds, key .. " length")
+        Equal(string.format("%.1f", OggSeconds(data)), seconds, key .. " length")
     end
     Equal(Count(world.ns.Assets), count, "assets with a documented size or length")
     Equal(ReadFile("GrudgeHyper/GrudgeHyper.toc"):match("## IconTexture: ([^\n]+)"), world.ns.Assets.ADDON_ICON, "icon in the AddOns list")
@@ -441,10 +467,10 @@ Test("config: every option is saved and takes effect", function()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
     local boxes = 0
     for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" then boxes = boxes + 1; widget:Click() end end
-    Equal(boxes, 12, "checkboxes")
+    Equal(boxes, 13, "checkboxes")
     local changed, defaults = 0, world.ns.DEFAULTS
     for key, value in pairs(DB(world).config) do if value ~= defaults[key] then changed = changed + 1 end end
-    Equal(changed, 12, "changed settings")
+    Equal(changed, 13, "changed settings")
     True(not world.env.GrudgeHyperTargetBadge.shown, "badge hidden")
     True(not world.env.GrudgeHyperMinimapButton.shown, "minimap button hidden")
     world.env.GrudgeHyperRetentionSlider:SetValue(305)
@@ -570,13 +596,70 @@ Test("own sounds: target, kill and death by a grudged player", function()
     Target(world, foe); Heard("Marked.ogg", "grudge targeted"); world:Advance(10); Heard("", "plays to its end")
     Die(world, { { sourceName = "Stranger Razor", amount = 900 } }); Heard("", "killed by a stranger while the grudge was near"); world:Advance(20)
     Die(world, { { sourceName = "Foe Razor", amount = 900 } }); Heard("stop1,BloodDebt.ogg", "killed by the grudge"); world:Advance(20)
-    HonorKill(world, "Stranger-Razor"); world:Advance(20); Heard("", "stranger killed")
-    HonorKill(world, "Foe-Razor"); world:Advance(20); Heard("stop2,DebtPaid.ogg", "grudge killed")
+    HonorKill(world, "Passerby-Razor"); world:Advance(20); Heard("", "stranger killed")
+    HonorKill(world, "Foe-Razor"); world:Advance(20); Heard("stop2,DebtPaid.ogg,Revenge.ogg", "grudge killed")
+    DB(world).config.killBannerVoice = false; HonorKill(world, "Foe-Razor"); world:Advance(40); Heard("stop3,DebtPaid.ogg", "without voice"); DB(world).config.killBannerVoice = true
+    -- Every kind has its own word, and the sound under it is not cut off.
+    local words = {}
+    for _, kind in ipairs(world.ns.KillMoments.KINDS) do
+        local path = world.ns.Assets["VOICE_" .. kind.id]; True(path and not words[path], "own word for " .. kind.id); words[path] = true
+    end
+    world:Slash("/ghyper", "banner"); world:Slash("/ghyper", "banner"); Heard("stop5,DebtPaid.ogg,stop4,Payback.ogg,stop6,DebtPaid.ogg,stop7,Revenge.ogg", "preview"); world:Advance(40)
     for _, key in ipairs({ "playTargetSound", "killBannerSound", "deathSound" }) do DB(world).config[key] = false end
     Target(world, stranger); world:Advance(60); Target(world, foe)
     Die(world, { { sourceName = "Foe Razor", amount = 900 } }); HonorKill(world, "Foe-Razor"); world:Advance(20); Heard("", "switched off")
     NoErrors(world)
     world = New(function(w) w.env.PlaySoundFile = nil end); world:Slash("/ghyper", "banner"); NoErrors(world)
+end)
+
+Test("kill banner: each kind of kill has its own look, rare ones first", function()
+    local world = New(); local moments, emblems = world.ns.KillMoments, {}
+    local function Kind(facts) return moments.Describe(facts).id end
+    Equal(Kind({}), "GRUDGE"); Equal(Kind({ revenge = true, settled = 1 }), "REVENGE"); Equal(Kind({ revenge = true, streak = 3 }), "STREAK")
+    Equal(Kind({ revenge = true, streak = 5, comeback = true }), "COMEBACK"); Equal(Kind({ levelGap = 5 }), "GIANT"); Equal(Kind({ levelGap = 4 }), "GRUDGE")
+    Equal(Kind({ revenge = true, deaths = 5, levelGap = 10 }), "NEMESIS"); Equal(Kind({ revenge = true, deaths = 5, kills = 5, comeback = true }), "COMEBACK"); Equal(Kind({ deaths = 9 }), "GRUDGE")
+    for _, kind in ipairs(moments.KINDS) do
+        local path = world.ns.Icons.KILL_EMBLEMS[kind.id]
+        True(path and not emblems[path], "own emblem for " .. kind.id); emblems[path] = true
+        local moment = moments.Describe(kind.sample); Equal(moment.id, kind.id, "sample"); CheckWording(moment.heading .. " " .. moment.line, kind.id)
+    end
+    -- The preview shows all of them, most common first.
+    for i = #moments.KINDS, 1, -1 do
+        world:Slash("/ghyper", "banner"); local banner = world.env.GrudgeHyperKillBanner
+        Equal(banner.titleText:GetText(), moments.Describe(moments.KINDS[i].sample).heading); True(banner:IsVisible(), "shown")
+        world:Advance(1)
+    end
+    world:Advance(12); True(not world.env.GrudgeHyperKillBanner:IsVisible(), "hidden again"); NoErrors(world)
+end)
+
+Test("kill banner: grudges and revenge only, points count up, the next one waits", function()
+    local world = New()
+    local function Banner() return world.env.GrudgeHyperKillBanner end
+    HonorKill(world, "Stranger-Razor"); world:Advance(5); Equal(Banner(), nil, "an ordinary kill shows nothing")
+    local foe, other = Enemy("Foe"), Enemy("Other", { level = 66 })
+    Target(world, foe); Die(world, { { sourceName = "Foe Razor", amount = 900 } }); world:Advance(20)
+    HonorKill(world, "Foe-Razor")
+    Equal(Banner().titleText:GetText(), "BLOOD DEBT SETTLED", "revenge on a player without a grudge"); True(Banner().victimText:GetText():find("Foe-Razor", 1, true), "victim")
+    Equal(Banner().pointsText:GetText(), "+0 VP"); world:Advance(4); Equal(Banner().pointsText:GetText(), "+45 VP")
+    Target(world, other); world:Slash("/grudge", "a |cffff0000red|r note"); HonorKill(world, "Other-Razor")
+    Equal(Banner().titleText:GetText(), "BLOOD DEBT SETTLED", "still the first"); world:Advance(4)
+    Equal(Banner().titleText:GetText(), "GIANT SLAIN"); Equal(Banner().subText:GetText(), "|cffead4a5They were 6 levels above you. Didn't help them.|r")
+    world:Advance(20); True(not Banner():IsVisible(), "over")
+    -- A comeback, then a streak.
+    for _ = 1, 5 do Target(world, foe); Die(world, { { sourceName = "Foe Razor", amount = 900 } }); world:Advance(20) end
+    for _ = 1, 4 do HonorKill(world, "Foe-Razor"); world:Advance(40) end
+    HonorKill(world, "Foe-Razor"); Equal(Banner().titleText:GetText(), "THE SCORE IS EVEN"); Equal(Server(world).vengeance.profile.stats.comebacks, 1)
+    DB(world).config.killBannerEnabled = false; world:Advance(40); HonorKill(world, "Other-Razor"); True(not Banner():IsVisible(), "switched off")
+    NoErrors(world)
+    -- Each one by its number, in the order the help text gives; then on from there.
+    for number, title in ipairs({ "GRUDGE SETTLED", "BLOOD DEBT SETTLED", "REVENGE STREAK", "GIANT SLAIN", "NEMESIS SLAIN", "THE SCORE IS EVEN" }) do
+        world:Slash("/ghyper", "banner " .. number); True(Banner():IsVisible() and Banner().titleText:GetText():find(title, 1, true), "banner " .. number)
+    end
+    world:Slash("/ghyper", "banner 2"); world:Slash("/ghyper", "banner"); True(Banner().titleText:GetText():find("STREAK"), "the next one")
+    world:Slash("/ghyper", "banner 7"); NoErrors(world)
+    -- A failing banner never stops the kill from being counted.
+    world = New(); Target(world, foe); world:Slash("/grudge", "x"); world.ns.Icons.KILL_EMBLEMS.GRUDGE = {}
+    HonorKill(world, "Foe-Razor"); Equal(Server(world).stats.totalKills, 1); True(world.env.GrudgeHyperToast:IsVisible(), "text instead")
 end)
 
 Test("own sounds: old defaults are replaced once, choices are kept", function()

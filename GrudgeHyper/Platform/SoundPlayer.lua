@@ -1,6 +1,6 @@
 -- GrudgeHyper Platform/SoundPlayer.lua
 -- Plays one short preset at a time. Built-in WoW sounds are stopped after a fixed maximum duration; the
--- addon's own files are short enough to play to their end.
+-- addon's own files are short enough to play to their end. A voice line plays on top of a preset.
 local _, ns = ...
 
 -- asset: name of the path in UI/Assets.lua. kitKey, fallbackId: built-in WoW sound.
@@ -17,7 +17,7 @@ ns.SOUND_PRESETS = {
 --- deps: safeApi, clock, settings
 function ns.CreateSoundPlayer(deps)
     local api, clock, settings = deps.safeApi, deps.clock, deps.settings
-    local activeHandle, stopTimer
+    local activeHandle, stopTimer, voiceHandle
     local sounds = {}
 
     --- The given preset, or the user's configured one.
@@ -39,6 +39,19 @@ function ns.CreateSoundPlayer(deps)
         if activeHandle ~= nil then
             api.Call(StopSound, activeHandle)
             activeHandle = nil
+        end
+    end
+
+    --- Speaks one of the VOICE_ lines in UI/Assets.lua without stopping the current sound. Silent while the line
+    --- has no file.
+    function sounds.Speak(asset)
+        if voiceHandle ~= nil then
+            api.Call(StopSound, voiceHandle)
+            voiceHandle = nil
+        end
+        if asset and type(PlaySoundFile) == "function" then
+            local ok, willPlay, handle = api.Call(PlaySoundFile, asset, "SFX")
+            voiceHandle = ok and willPlay and handle or nil
         end
     end
 

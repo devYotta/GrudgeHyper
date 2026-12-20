@@ -139,14 +139,18 @@ function ns.CreateVengeanceService(deps)
         end
     end
 
-    -- Evening the score counts once per comeback; the rival must get ahead again for the next one.
+    -- Evening the score counts once per comeback; the rival must get ahead again for the next one. Returns true
+    -- when this kill did it, else nil.
     local function CheckComeback(state, rival)
-        if rival.kills >= rival.deaths then
-            if rival.worstDeficit >= Rules.COMEBACK_DEFICIT then
-                state.profile.stats.comebacks = state.profile.stats.comebacks + 1
-            end
-            rival.worstDeficit = 0
+        if rival.kills < rival.deaths then
+            return nil
         end
+        local isComeback = rival.worstDeficit >= Rules.COMEBACK_DEFICIT or nil
+        if isComeback then
+            state.profile.stats.comebacks = state.profile.stats.comebacks + 1
+        end
+        rival.worstDeficit = 0
+        return isComeback
     end
 
     --- Scores one stored kill exactly once. `kill.vhEventId` links the record to its ledger event.
@@ -177,7 +181,7 @@ function ns.CreateVengeanceService(deps)
         local isFirstClash = rival.kills + rival.deaths == 0
         rival.worstDeficit = math.max(rival.worstDeficit, rival.deaths - rival.kills)
         rival.kills = rival.kills + 1
-        CheckComeback(state, rival)
+        local isComeback = CheckComeback(state, rival)
         Util.PushCapped(rival.killTimes, now, LIMITS.KILL_TIMES)
         Touch(state, rival, kill, kill.class, kill.level, now)
         local stats = state.profile.stats
@@ -195,6 +199,7 @@ function ns.CreateVengeanceService(deps)
             zone = kill.zone, vp = applied, kills = rival.kills, deaths = rival.deaths,
             pvpZone = kill.pvpZone, warMode = kill.warMode,
             revenge = #debts > 0, settled = #debts, first = isFirstClash,
+            streak = #debts > 0 and state.profile.revengeStreak or nil, comeback = isComeback,
             src = source, char = kill.characterFullName,
         })
         if #debts > 0 then

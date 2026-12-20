@@ -7,7 +7,8 @@ local HELP = {
     "/grudge \"note\" puts your target on the Grudge List",
     "/ghyper opens or closes the window, /ghyper vh goes straight to the Vengeance Hall",
     "/ghyper stats and /ghyper vp show your record and your rank",
-    "/ghyper banner previews the kill banner",
+    "/ghyper banner previews the kill banner, a different one each time. Pick one with a number:",
+    "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Giant, 5 Nemesis, 6 Comeback",
     "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
     "/ghyper debug, probe, log and trace help with troubleshooting",
 }
@@ -56,6 +57,10 @@ function ns.CreateSlashCommands(deps)
             if not maintenance.ImportLegacy() then Import() end
         end,
     }
+
+    for number = 1, #ns.KillMoments.KINDS do
+        COMMANDS["banner " .. number] = function() killBanner.Preview(number) end
+    end
 
     local function HandlePanelCommand(message)
         local command = string.lower(identity.Trim(message)):gsub("%s+", " ")

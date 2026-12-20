@@ -15,7 +15,7 @@ function ns.CreateToast(deps)
     local function CreateToastFrame()
         local f = CreateFrame("Frame", ns.FRAME_PREFIX .. "Toast", UIParent, "BackdropTemplate")
         f:SetSize(340, 52)
-        f:SetPoint("TOP", UIParent, "TOP", 0, -196) -- below the kill banner (-90 .. -184)
+        f:SetPoint("TOP", UIParent, "TOP", 0, -196) -- below the kill banner
         f:SetFrameStrata("HIGH")
         f:EnableMouse(false)
         f:Hide()

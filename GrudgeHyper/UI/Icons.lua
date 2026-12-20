@@ -55,6 +55,12 @@ local STAND_INS = {
     [Assets.VH_MEDAL_UNLOCKED] = "INV_Jewelry_Talisman_07",
     [Assets.VH_MEDAL_LOCKED] = "INV_Misc_Key_03",
     [Assets.VH_CHRONICLE] = "INV_Misc_Book_11",
+    [Assets.KB_EMBLEM_GRUDGE] = "INV_Misc_Bone_HumanSkull_01",
+    [Assets.KB_EMBLEM_REVENGE] = "Ability_Warrior_Revenge",
+    [Assets.KB_EMBLEM_STREAK] = "Ability_Warrior_BattleShout",
+    [Assets.KB_EMBLEM_COMEBACK] = "INV_Sword_27",
+    [Assets.KB_EMBLEM_GIANT] = "ability_hunter_snipershot",
+    [Assets.KB_EMBLEM_NEMESIS] = "ability_rogue_deadlybrew",
 }
 for key, path in pairs(Assets) do
     if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
@@ -62,7 +68,16 @@ end
 
 -- Outside the main window
 Icons.TARGET_BADGE = "Ability_Warrior_BattleShout"
-Icons.KILL_BANNER = "INV_Misc_Bone_HumanSkull_01"
+
+-- Kill banner emblems, one per kind in Domain/KillMoments.lua: own assets only
+Icons.KILL_EMBLEMS = {
+    GRUDGE = Assets.KB_EMBLEM_GRUDGE,
+    REVENGE = Assets.KB_EMBLEM_REVENGE,
+    STREAK = Assets.KB_EMBLEM_STREAK,
+    COMEBACK = Assets.KB_EMBLEM_COMEBACK,
+    GIANT = Assets.KB_EMBLEM_GIANT,
+    NEMESIS = Assets.KB_EMBLEM_NEMESIS,
+}
 
 local function Resolve(icon)
     if type(icon) == "number" or icon:find("\\", 1, true) then

@@ -37,4 +37,5 @@ ns.DEFAULTS = {
     -- Kill banner
     killBannerEnabled = true,
     killBannerSound = true,
+    killBannerVoice = true,   -- a spoken word together with the sound
 }

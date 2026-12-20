@@ -34,6 +34,7 @@ Domain\RecapSummary.lua
 Domain\DeathAttribution.lua
 Domain\VengeanceRules.lua
 Domain\ChronicleText.lua
+Domain\KillMoments.lua
 
 # 4. Data: SavedVariables, schema, repositories
 Data\Defaults.lua
@@ -73,6 +74,7 @@ UI\ViewState.lua
 UI\RefreshScheduler.lua
 UI\TargetBadges.lua
 UI\Toast.lua
+UI\KillBannerView.lua
 UI\KillBanner.lua
 UI\MinimapButton.lua
 UI\Tabs\EncountersTab.lua

@@ -1,182 +1,380 @@
 -- GrudgeHyper UI/Assets.lua
--- Paths of all artwork and sounds made for this addon. The files are in UI/Assets, one subfolder per kind (Icons,
--- Sounds, ...). WoW's own icons are listed in UI/Icons.lua.
--- Above each path: what the asset is, where it is used, and its size in pixels or length in seconds.
--- WoW only finds files that existed when it started, so restart the game after adding one.
--- Images must be .tga or .blp with sides that are powers of two (64, 128, 256, ...); leave the file
--- extension out of the path. Sounds must be .ogg or .mp3, with the extension in the path.
+-- Paths of all artwork and sounds made for this addon. The files are in UI/Assets. WoW's own icons are listed in
+-- UI/Icons.lua, the code that shows the art says where and how large.
+--
+-- The comment above each path is a complete description of that file, ready to be copied as it is into an image,
+-- sound or voice generator. Every description stands on its own and ends with the size or length.
+-- Sound and voice comments stay within 450 characters.
+--
+-- Images: 32-bit uncompressed .tga with transparency, sides are powers of two (64, 128, 256, ...), no file
+-- extension in the path. Sounds: .ogg with the extension in the path. WoW only finds files that existed when it
+-- started. Until a file exists, the addon shows a plain stand-in or stays silent.
 local _, ns = ...
 
 local Assets = {}
 ns.Assets = Assets
 
--- Addon icon. Shown on the minimap button, in the main window's title bar and as the stand-in for rank
--- emblems. The AddOns list uses it too, through "IconTexture" in GrudgeHyper.toc.
+-- Logo of a fantasy game addon about revenge: the letters G and H side by side, the G in jagged, blood-red metal
+-- with splashes of blood, the H in burnished bronze. A small skull with ghost-blue fire sits between them, black
+-- iron spikes point outward all around. Hand-painted dark fantasy game art in the style of World of Warcraft,
+-- light from the top left. Strong shapes and high contrast, readable at 20 x 20 pixels. Centered on a
+-- transparent background. No text besides the two letters.
 -- Dimensions: 64 x 64
 Assets.ADDON_ICON = ns.MEDIA_PATH .. "Icons\\GrudgeHyperIcon"
 
--- Shape of the main window's side tabs: right corners rounded, flat on the left. White, colored in game
--- as the tab's background, selection and hover light. Uses the top left 96 x 88 pixels of the file.
+-- Plain shape of a side tab button: a solid white rectangle with rounded right corners and straight, square
+-- left corners. It fills exactly the top left 96 x 88 pixels of the image and touches all four sides of that
+-- area. The rest is transparent. Flat white with at most a very light leather grain, because the game adds the
+-- color. No outline, no text.
 -- Dimensions: 128 x 128
 Assets.TAB_FILL = ns.MEDIA_PATH .. "Tabs\\TabFill"
 
--- Outline of the side tabs, open on the left so they join the window. Gray, colored in game. Uses the
--- top left 96 x 88 pixels of the file.
+-- Metal outline of a side tab button, open on the left: a thin line along the top, the right and the bottom,
+-- with rounded right corners and small forged corner fittings. It fills exactly the top left 96 x 88 pixels of
+-- the image and touches the top, right and bottom of that area; the lines run out at its left side. Light gray
+-- metal, because the game adds the color. Inside and around it transparent. No text.
 -- Dimensions: 128 x 128
 Assets.TAB_BORDER = ns.MEDIA_PATH .. "Tabs\\TabBorder"
 
--- The Vengeance Hall set. Shared style, taken from the addon icon: hand-painted dark fantasy, black iron,
--- burnished bronze, blood red, with ghost blue as a rare accent; light from the top left. Save as 32-bit
--- uncompressed .tga with transparency. Until a file exists, the addon shows a plain stand-in, so the files
--- can be added one at a time.
-local HALL = ns.MEDIA_PATH .. "VengeanceHall\\"
-
 -- Vengeance Hall: rank emblems -----------------------------------------------------------------------
 
--- The large emblem in the Overview banner, shown at 128 x 128. One per rank, each richer than the last, all
--- with the same silhouette size, centered, transparent around it, about 16 pixels free on every side.
+local HALL = ns.MEDIA_PATH .. "VengeanceHall\\"
 
--- Outcast (0 VP). A cracked, rusted iron disc with a faint ash-gray skull scratched into it. Dull and cold,
--- no glow.
+-- Rank emblem for a fantasy game, front view: a cracked, rusted iron disc with a faint ash-gray skull scratched
+-- into it. The poorest of seven ranks, dull and cold, without any glow. Hand-painted dark fantasy game art in
+-- the style of World of Warcraft, light from the top left. Round overall shape with about 16 pixels free on
+-- every side. Centered on a transparent background. No text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_OUTCAST = HALL .. "Ranks\\Outcast"
 
--- Bloodied (50 VP). The same iron disc, chipped, with a fresh crimson handprint smeared across the skull.
+-- Rank emblem for a fantasy game, front view: a cracked, rusted iron disc with an ash-gray skull, and a fresh
+-- crimson handprint smeared across the skull. The second of seven ranks, still poor and worn. Hand-painted dark
+-- fantasy game art in the style of World of Warcraft, light from the top left. Round overall shape with about
+-- 16 pixels free on every side. Centered on a transparent background. No text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_BLOODIED = HALL .. "Ranks\\Bloodied"
 
--- Avenger (150 VP). A forged black iron shield with short spikes, a carved skull and a blood-red gem in its
--- forehead.
+-- Rank emblem for a fantasy game, front view: a forged black iron shield with short spikes, a carved skull in
+-- its center and a blood-red gem in the skull's forehead. The third of seven ranks, solid but plain.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. Round overall
+-- shape with about 16 pixels free on every side. Centered on a transparent background. No text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_AVENGER = HALL .. "Ranks\\Avenger"
 
--- Ravager (350 VP). A bronze-plated spiked shield, two crossed axes behind the skull, ember glow in its eyes.
+-- Rank emblem for a fantasy game, front view: a bronze-plated, spiked round shield with a skull, two crossed
+-- axes behind it and an ember glow in the eyes of the skull. The fourth of seven ranks, wild and dangerous.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. Round overall
+-- shape with about 16 pixels free on every side. Centered on a transparent background. No text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_RAVAGER = HALL .. "Ranks\\Ravager"
 
--- Warlord (700 VP). A polished silver and black iron crest, horned skull, crossed swords, torn red banner
--- ends hanging below.
+-- Rank emblem for a fantasy game, front view: a crest of polished silver and black iron with a horned skull,
+-- crossed swords behind it and torn red banner ends hanging below. The fifth of seven ranks, commanding.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. Round overall
+-- shape with about 16 pixels free on every side. Centered on a transparent background. No text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_WARLORD = HALL .. "Ranks\\Warlord"
 
--- Executioner (1200 VP). A gilded crest with a hooded skull, one large executioner's axe behind it, red
--- runes burning in the gold.
+-- Rank emblem for a fantasy game, front view: a gilded crest with a hooded skull, one large executioner's axe
+-- behind it and red runes burning in the gold. The sixth of seven ranks, rich and menacing. Hand-painted dark
+-- fantasy game art in the style of World of Warcraft, light from the top left. Round overall shape with about
+-- 16 pixels free on every side. Centered on a transparent background. No text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_EXECUTIONER = HALL .. "Ranks\\Executioner"
 
--- Living Legend (2000 VP). A radiant gold crest, crowned skull with ghost-blue fire in its eyes, spikes
--- like sun rays, red gems. The most ornate of the set.
+-- Rank emblem for a fantasy game, front view: a radiant gold crest with a crowned skull, ghost-blue fire in its
+-- eyes, spikes like sun rays and red gems. The highest of seven ranks and the most ornate. Hand-painted dark
+-- fantasy game art in the style of World of Warcraft, light from the top left. Round overall shape with about
+-- 16 pixels free on every side. Centered on a transparent background. No text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_LIVING_LEGEND = HALL .. "Ranks\\LivingLegend"
 
 -- Vengeance Hall: icons ------------------------------------------------------------------------------
 
--- Painted objects without a frame, centered, transparent around them, with a dark outline so they read well
--- on the dark cards.
-
--- Vengeance Points card, shown at 56 x 56. A heavy blood-gold coin with a skull struck into it, thin red
--- glow along the rim. Main color: gold.
+-- Game icon: a heavy blood-gold coin with a skull struck into it and a thin red glow along the rim. Main color
+-- gold. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. One bold
+-- object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a transparent
+-- background. No text.
 -- Dimensions: 128 x 128
 Assets.VH_STAT_POINTS = HALL .. "Icons\\VengeancePoints"
 
--- Confirmed Victories card, shown at 56 x 56. Two crossed, notched swords over a small laurel of iron
--- leaves. Main color: steel with a green glint.
+-- Game icon: two crossed, notched swords over a small laurel of iron leaves. Main color steel with a green
+-- glint. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. One
+-- bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a transparent
+-- background. No text.
 -- Dimensions: 128 x 128
 Assets.VH_STAT_VICTORIES = HALL .. "Icons\\Victories"
 
--- Active Blood Debts card, shown at 56 x 56. A torn parchment contract pinned by a bloody dagger, red wax
--- seal, one drop falling. Main color: blood red.
+-- Game icon: a torn parchment contract pinned by a bloody dagger, with a red wax seal and one falling drop of
+-- blood. Main color blood red. Hand-painted dark fantasy game art in the style of World of Warcraft, light from
+-- the top left. One bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered
+-- on a transparent background. No text.
 -- Dimensions: 128 x 128
 Assets.VH_STAT_DEBTS = HALL .. "Icons\\BloodDebts"
 
--- Recorded Nemeses card, shown at 56 x 56. A horned enemy helmet with ghost-blue burning eyes, cracked down
--- one side. Main color: pale blue.
+-- Game icon: a horned enemy helmet with ghost-blue burning eyes, cracked down one side. Main color pale blue.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. One bold
+-- object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a transparent
+-- background. No text.
 -- Dimensions: 128 x 128
 Assets.VH_STAT_NEMESES = HALL .. "Icons\\Nemeses"
 
--- Unfinished challenge, shown at 18 x 18. An empty, dark iron ring with a thin bronze rim. Very simple.
+-- Empty checkbox for a fantasy game, front view: a dark iron ring with a thin bronze rim and an empty,
+-- transparent middle. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top
+-- left. Very simple, readable at 18 x 18 pixels. Centered on a transparent background. No text.
 -- Dimensions: 64 x 64
 Assets.VH_CHALLENGE_OPEN = HALL .. "Icons\\ChallengeOpen"
 
--- Finished challenge, shown at 18 x 18. The same ring, filled with a red wax seal and a bright gold check
--- mark. Very simple.
+-- Checked checkbox for a fantasy game, front view: a dark iron ring with a thin bronze rim, filled with a red
+-- wax seal that carries a bright gold check mark. Hand-painted dark fantasy game art in the style of World of
+-- Warcraft, light from the top left. Very simple, readable at 18 x 18 pixels. Centered on a transparent
+-- background. No text.
 -- Dimensions: 64 x 64
 Assets.VH_CHALLENGE_DONE = HALL .. "Icons\\ChallengeDone"
 
--- Earned achievement, shown at 64 x 64 on the Overview and 44 x 44 in the Achievements list. A round gold
--- medal with a skull, on a short blood-red ribbon, warm shine.
+-- Game icon: an earned medal, a round gold medal with a skull, hanging on a short blood-red ribbon, with a warm
+-- shine. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. One
+-- bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a transparent
+-- background. No text.
 -- Dimensions: 128 x 128
 Assets.VH_MEDAL_UNLOCKED = HALL .. "Icons\\MedalUnlocked"
 
--- Achievement not earned yet, same sizes and silhouette. The medal in dull, dark iron, wrapped in a chain,
--- gray ribbon, no shine.
+-- Game icon: a medal that is not earned yet, a round medal with a skull in dull, dark iron, wrapped in a chain,
+-- hanging on a short gray ribbon, without any shine. Hand-painted dark fantasy game art in the style of World
+-- of Warcraft, light from the top left. One bold object with a dark outline and no frame, easy to recognize at
+-- 56 x 56 pixels. Centered on a transparent background. No text.
 -- Dimensions: 128 x 128
 Assets.VH_MEDAL_LOCKED = HALL .. "Icons\\MedalLocked"
 
--- Latest Chronicle entry, shown at 64 x 64. An open, worn leather book with a black raven quill, the ink is
--- blood red.
+-- Game icon: an open, worn leather book with a black raven quill resting on it, the writing in blood-red ink,
+-- no readable letters. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top
+-- left. One bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a
+-- transparent background. No text.
 -- Dimensions: 128 x 128
 Assets.VH_CHRONICLE = HALL .. "Icons\\Chronicle"
 
 -- Vengeance Hall: surfaces ---------------------------------------------------------------------------
 
--- Overview banner, shown at 800 x 190. A ruined war hall at night: torn red banners, bronze braziers and
--- embers, weapons on black iron walls. Keep the left quarter calm and dark behind the emblem and the middle
--- low in contrast behind text; put the details on the right. No text. The top and bottom 6 pixels are cut.
+-- Wide header background for a fantasy game window: a ruined war hall at night with torn red banners, bronze
+-- braziers, drifting embers and weapons on black iron walls. Hand-painted dark fantasy game art in the style of
+-- World of Warcraft, light from the top left. The left quarter is calm and dark, the middle is low in contrast
+-- because text lies on it, and the details are on the right. Nothing important in the top and bottom 6 pixels.
+-- Fills the whole image. No people, no text.
 -- Dimensions: 1024 x 256
 Assets.VH_BANNER = HALL .. "Surfaces\\Banner"
 
--- Soft light behind the rank emblem, shown at 230 x 230 and slowly pulsing. White rays and haze on black or
--- transparent, fading out before the edges. Colored in game with the rank's color.
+-- Round magical light: soft rays and haze spreading evenly from the center and fading out completely before the
+-- edges. Pure white and light gray only, with soft transparency, because the game adds the color. Transparent
+-- background, no objects, no text.
 -- Dimensions: 256 x 256
 Assets.VH_RANK_GLOW = HALL .. "Surfaces\\RankGlow"
 
--- Frame around the rank progress bar, shown at 609 x 46. Black iron with bronze edges, a small spike at each
--- end. The bar shows through a transparent opening of 866 x 22 pixels in the center.
+-- Long, narrow frame for a progress bar in a fantasy game: black iron with thin bronze edges, small clamps
+-- along it and a short spike at each end. Hand-painted dark fantasy game art in the style of World of Warcraft,
+-- light from the top left. The frame runs almost the full width of the image. Its long opening, 866 x 22 pixels
+-- in the exact center, is empty and transparent. Transparent around it. No text.
 -- Dimensions: 1024 x 64
 Assets.VH_BAR_FRAME = HALL .. "Surfaces\\BarFrame"
 
--- Filling of the progress bars. Light gray, flowing liquid with a brighter line along the top, no
--- transparency. Colored in game.
+-- Texture for the filling of a progress bar: thick, flowing liquid with gentle horizontal streaks and a
+-- brighter line along the top edge. Light gray only, because the game adds the color. Covers the whole image
+-- from edge to edge, without a border, a margin or transparency. No text.
 -- Dimensions: 512 x 32
 Assets.VH_BAR_FILL = HALL .. "Surfaces\\BarFill"
 
--- Background of the four number cards, shown at 188 x 108. Dark brown leather, darker at the edges, small
--- bronze corner fittings. Only the middle 224 pixels of the width are shown.
+-- Background of a small information card in a fantasy game: dark brown leather, darker toward the edges, with
+-- small bronze fittings in the corners. Hand-painted dark fantasy game art in the style of World of Warcraft,
+-- light from the top left. Calm and low in contrast, because text lies on it. Fills the whole image; the corner
+-- fittings sit 16 pixels in from the left and right sides. No text.
 -- Dimensions: 256 x 128
 Assets.VH_CARD = HALL .. "Surfaces\\Card"
 
--- Background of every panel and list, repeated in both directions, so it must be seamless. Very dark brown
--- leather with fine grain and few scratches. Low contrast, text is shown on it.
+-- Seamless, repeating texture of very dark brown leather with fine grain and a few faint scratches.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft. Evenly lit, without bright or dark
+-- spots, so that no edge shows when it repeats in both directions. Very low contrast, because text lies on it.
+-- Fills the whole image. No text.
 -- Dimensions: 256 x 256
 Assets.VH_PANEL = HALL .. "Surfaces\\Panel"
 
--- Line below section titles, shown 16 pixels high and as wide as the section. A thin bronze line with a small
--- iron skull at the left end, fading to transparent at the right. The skull sits between pixels 16 and 48 of the
--- width; that part keeps its shape, the rest is stretched.
+-- Thin ornamental line for below a heading: a fine bronze line that starts at a small iron skull on the left
+-- and fades to nothing on the right. Hand-painted dark fantasy game art in the style of World of Warcraft,
+-- light from the top left. The skull is about 30 pixels wide, between pixels 16 and 48 from the left. The line
+-- runs through the vertical middle. Transparent background. No text.
 -- Dimensions: 512 x 32
 Assets.VH_DIVIDER = HALL .. "Surfaces\\Divider"
 
--- Background of a section button, shown at 150 x 32. Dark, worn iron plate with faint scratches.
+-- Wide menu button for a fantasy game, not selected: a plate of dark, worn iron with faint scratches and a
+-- narrow beveled edge. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top
+-- left. Calm and dark, because text lies on it. Fills the whole image. No text, no symbols.
 -- Dimensions: 256 x 64
 Assets.VH_NAV_IDLE = HALL .. "Surfaces\\NavIdle"
 
--- Background of the selected section button, same size. The same plate, heated: deep red center, ember glow
--- along the bottom edge.
+-- Wide menu button for a fantasy game, selected: a plate of dark, worn iron with a narrow beveled edge, heated
+-- to a deep red in the center, with an ember glow along the bottom edge. Hand-painted dark fantasy game art in
+-- the style of World of Warcraft, light from the top left. Dark enough for light text on it. Fills the whole
+-- image. No text, no symbols.
 -- Dimensions: 256 x 64
 Assets.VH_NAV_ACTIVE = HALL .. "Surfaces\\NavActive"
 
+-- Kill banner: emblems -------------------------------------------------------------------------------
+
+local BANNER = ns.MEDIA_PATH .. "KillBanner\\"
+
+-- Round medallion for a kill notification in a fantasy game, front view: a weathered skull on black iron with a
+-- gold nail driven through its forehead. It stands for a settled grudge. Main color gold. Hand-painted dark
+-- fantasy game art in the style of World of Warcraft, light from the top left. Heavy black iron rim with bronze
+-- rivets, 234 pixels across. One clear shape in the middle, recognized at a glance. Centered on a transparent
+-- background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_GRUDGE = BANNER .. "Emblems\\Grudge"
+
+-- Round medallion for a kill notification in a fantasy game, front view: a torn parchment contract pierced by a
+-- dagger, with a broken red wax seal. It stands for revenge. Main color blood red. Hand-painted dark fantasy
+-- game art in the style of World of Warcraft, light from the top left. Heavy black iron rim with bronze rivets,
+-- 234 pixels across. One clear shape in the middle, recognized at a glance. Centered on a transparent
+-- background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_REVENGE = BANNER .. "Emblems\\Revenge"
+
+-- Round medallion for a kill notification in a fantasy game, front view: three daggers fanned out like a crown
+-- above a burning skull, the rim glowing hot. It stands for a streak of revenge kills. Main color fire
+-- orange-red. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left.
+-- Heavy black iron rim with bronze rivets, 234 pixels across. One clear shape in the middle, recognized at a
+-- glance. Centered on a transparent background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_STREAK = BANNER .. "Emblems\\Streak"
+
+-- Round medallion for a kill notification in a fantasy game, front view: balanced iron scales with a small
+-- skull in each bowl and an upright sword as the center post. It stands for an even score. Main color steel
+-- with a green glint. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top
+-- left. Heavy black iron rim with bronze rivets, 234 pixels across. One clear shape in the middle, recognized
+-- at a glance. Centered on a transparent background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_COMEBACK = BANNER .. "Emblems\\Comeback"
+
+-- Round medallion for a kill notification in a fantasy game, front view: a huge horned helmet split in two by
+-- an axe, embers glowing in the crack. It stands for killing a much stronger enemy. Main color burning bronze.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. Heavy black
+-- iron rim with bronze rivets, 234 pixels across. One clear shape in the middle, recognized at a glance.
+-- Centered on a transparent background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_GIANT = BANNER .. "Emblems\\Giant"
+
+-- Round medallion for a kill notification in a fantasy game, front view: a crowned, cracked skull with
+-- ghost-blue fire streaming from its eyes and two crossed swords behind it. It stands for the fall of an
+-- arch-enemy, and is the most ornate of its set. Main color ghost blue. Hand-painted dark fantasy game art in
+-- the style of World of Warcraft, light from the top left. Heavy black iron rim with bronze rivets, 234 pixels
+-- across. One clear shape in the middle, recognized at a glance. Centered on a transparent background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_NEMESIS = BANNER .. "Emblems\\Nemesis"
+
+-- Kill banner: plate and effects ---------------------------------------------------------------------
+
+-- Round ornament that sits behind a medallion in a fantasy game: a wreath of iron spikes and laurel leaves with
+-- a small wing on each side. Hand-painted dark fantasy game art in the style of World of Warcraft, light from
+-- the top left. All details are in the outer ring and reach close to the edges of the image. The middle, about
+-- 130 pixels across, is empty; the medallion covers the inner edge of the wreath. Centered on a transparent
+-- background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_CREST = BANNER .. "Crest"
+
+-- Wide, empty name plate for a kill notification in a fantasy game: a black iron frame around worn, very dark
+-- leather, with bronze fittings on the right end. Hand-painted dark fantasy game art in the style of World of
+-- Warcraft, light from the top left. The leather is calm and low in contrast, because text lies on it. At the
+-- left end, a square iron mount with an empty round socket holds a medallion; the middle of the socket is 117
+-- pixels from the left and at half height. Fills the full width, with 24 pixels free at the top and bottom.
+-- Transparent around it. No text.
+-- Dimensions: 1024 x 256
+Assets.KB_PLATE = BANNER .. "Plate"
+
+-- Glow layer for a wide iron name plate: thin glowing cracks and small runes that follow only the outer frame,
+-- a long rectangle over the full width with 24 pixels free at the top and bottom. The whole middle is empty.
+-- Must match the finished plate image exactly, so it is made from that image. Pure white and light gray only,
+-- with soft transparency, because the game adds the color. Transparent background, no objects, no text.
+-- Dimensions: 1024 x 256
+Assets.KB_PLATE_GLOW = BANNER .. "PlateGlow"
+
+-- Round burst of light: many fine rays and a soft haze spreading evenly from the center in all directions,
+-- fading out completely before the edges. Pure white and light gray only, with soft transparency, because the
+-- game adds the color. Transparent background, no objects, no text.
+-- Dimensions: 256 x 256
+Assets.KB_BURST = BANNER .. "Burst"
+
+-- Shock wave seen from the front: one thin, perfect circle with a sharp outer edge and a soft inner edge, close
+-- to the edges of the image. The middle is completely empty. Pure white and light gray only, with soft
+-- transparency, because the game adds the color. Transparent background, no objects, no text.
+-- Dimensions: 256 x 256
+Assets.KB_RING = BANNER .. "Ring"
+
+-- Vertical streak of light, like a reflection moving over metal: brightest along the middle, fading out
+-- completely to the left and right edges and slightly toward the top and bottom. Pure white and light gray
+-- only, with soft transparency, because the game adds the color. Transparent background, no objects, no text.
+-- Dimensions: 128 x 128
+Assets.KB_SHINE = BANNER .. "Shine"
+
+-- Tiny glowing ember: a small, bright round dot in the center with a soft glow that fades out completely before
+-- the edges. Pure white and light gray only, with soft transparency, because the game adds the color.
+-- Transparent background, no objects, no text.
+-- Dimensions: 32 x 32
+Assets.KB_EMBER = BANNER .. "Ember"
+
 -- Sounds ---------------------------------------------------------------------------------------------
 
--- Blade strike and war drum. Played with the kill banner when a player on the Grudge List is killed,
--- and on rank-up.
+-- Short victory sound for a fantasy game: a heavy blade strike at the very start, followed by one deep war drum
+-- hit that fades out in a large stone hall. Dark, satisfying and final. No voice, no melody.
 -- Length: 2.0 seconds
 Assets.SOUND_DEBT_PAID = ns.MEDIA_PATH .. "Sounds\\DebtPaid.ogg"
 
--- Drawn dagger and two drum hits. Played when a player on the Grudge List is targeted.
+-- Short warning sound for a fantasy game: a dagger drawn quickly from its sheath, followed by two low, tense
+-- drum hits. It says that an enemy is near. No voice, no melody.
 -- Length: 2.0 seconds
 Assets.SOUND_MARKED = ns.MEDIA_PATH .. "Sounds\\Marked.ogg"
 
--- Soul torn out and absorbed. Played when a player on the Grudge List took part in killing the user.
+-- Dark death sound for a fantasy game: a soul is torn out of a body and absorbed. A ghostly, breathy wail is
+-- pulled inward, gets deeper and is swallowed by a low, hollow thud. Eerie but not shrill. No words, no melody.
 -- Length: 3.0 seconds
 Assets.SOUND_BLOOD_DEBT = ns.MEDIA_PATH .. "Sounds\\BloodDebt.ogg"
+
+-- Voice lines ----------------------------------------------------------------------------------------
+
+-- A deep male voice says one word: "Payback." An old, battle-worn warlord, very deep bass, rough and gravelly,
+-- clear English. Calm, cold satisfaction, almost said to himself. Short and dry, the pitch falling at the end.
+-- Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2 seconds
+-- of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_GRUDGE = ns.MEDIA_PATH .. "Sounds\\Voice\\Payback.ogg"
+
+-- A deep male voice says one word: "Revenge!" An old, battle-worn warlord, very deep bass, rough and gravelly,
+-- clear English. Dark, bitter anger finally let out through clenched teeth. Growled R, hard push on "venge",
+-- cut off sharply. Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts
+-- after 0.2 seconds of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_REVENGE = ns.MEDIA_PATH .. "Sounds\\Voice\\Revenge.ogg"
+
+-- A deep male voice says one word: "Relentless!" An old, battle-worn warlord, very deep bass, rough and
+-- gravelly, clear English. Hungry, excited by the hunt. Starts low, rises to "lent", ends on a long, hissed S.
+-- Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2 seconds
+-- of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_STREAK = ns.MEDIA_PATH .. "Sounds\\Voice\\Relentless.ogg"
+
+-- A deep male voice says one word: "Redemption." An old, battle-worn warlord, very deep bass, rough and
+-- gravelly, clear English. Proud, solemn and warm, relieved after a long fight. Slow and noble, ending calm and
+-- deep. Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2
+-- seconds of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_COMEBACK = ns.MEDIA_PATH .. "Sounds\\Voice\\Redemption.ogg"
+
+-- A deep male voice says one word: "Giantslayer!" An old, battle-worn warlord, very deep bass, rough and
+-- gravelly, clear English. Triumphant, like naming a champion before an army. Loud, a long "giant", then
+-- "slayer" struck like a hammer. Close to the microphone, short dark stone-hall echo. Voice only, no music, no
+-- drums. Starts after 0.2 seconds of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_GIANT = ns.MEDIA_PATH .. "Sounds\\Voice\\Giantslayer.ogg"
+
+-- A deep male voice says one word: "Vengeance!" An old, battle-worn warlord, very deep bass, rough and
+-- gravelly, clear English. Pure wrath, a powerful, controlled roar with a drawn-out end. A quiet ghostly
+-- whisper repeats the word. Close to the microphone, short dark stone-hall echo. Voice only, no music, no
+-- drums. Starts after 0.2 seconds of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_NEMESIS = ns.MEDIA_PATH .. "Sounds\\Voice\\Vengeance.ogg"

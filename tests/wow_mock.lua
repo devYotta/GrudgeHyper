@@ -7,7 +7,8 @@ RegisterForDrag SetAllPoints SetAutoFocus SetBlendMode SetClampedToScreen SetFoc
 SetFrameLevel SetFrameStrata SetJustifyH SetJustifyV SetMaxLetters SetMovable SetObeyStepOnDrag SetScrollChild
 SetStatusBarColor SetStatusBarTexture SetTexCoord SetTextColor SetTextInsets SetValueStep SetVertexColor SetWordWrap
 StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetScale SetPoint
-SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping SetNormalTexture SetPushedTexture]]
+SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping SetNormalTexture SetPushedTexture
+SetClipsChildren SetRotation SetSnapToPixelGrid SetTexelSnappingBias SetTextScale]]
 
 local W = {}
 W.__index = W

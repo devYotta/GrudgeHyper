@@ -120,6 +120,12 @@ function ns.CreateRivalQueries(deps)
         return rival and FromRival(state, rival) or nil
     end
 
+    --- Current Vengeance Points, or nil while the database is closed.
+    function rivals.Points()
+        local state = repo.State()
+        return state and state.profile.points or nil
+    end
+
     function rivals.CountActiveDebts()
         local state = repo.State()
         return state and repo.CountActiveDebts(state) or 0
