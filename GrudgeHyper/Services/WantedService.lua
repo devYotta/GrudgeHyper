@@ -199,13 +199,17 @@ function ns.CreateWantedService(deps)
         end
     end)
 
-    --- Starts or ends the demo. Nothing in it is saved or sent.
-    function wanted.ToggleDemo()
-        if repo.IsDemo() then
+    --- Starts or ends the demo. Nothing in it is saved or sent. isMaster: the user plays the guild master.
+    function wanted.ToggleDemo(isMaster)
+        isMaster = isMaster == true
+        if repo.IsDemo() and (not isMaster or repo.IsDemoMaster()) then
             repo.SetDemo(nil)
         else
             local now = calendar.Now()
-            repo.SetDemo(ns.GuildDemo.Events(units.OwnFullName(), identity.Canonical, now, calendar.MonthStart(now)))
+            local months = { current = calendar.Month(now) }
+            months.last = calendar.MonthBefore(months.current)
+            local events, reports = ns.GuildDemo.Create(units.OwnFullName(), identity.Canonical, now, calendar.MonthStart(now), months, isMaster)
+            repo.SetDemo(events, reports, isMaster)
         end
         ownNominations = {}
         bus.Publish(ns.Events.GUILD_DATA_CHANGED)

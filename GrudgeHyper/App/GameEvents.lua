@@ -36,7 +36,7 @@ function ns.CreateGameEvents(deps)
 end
 
 --- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
----       layers, environment, sounds, minimap, messages, profiles, guildSync, profilePanel, database, clock, bus, log
+---       layers, environment, sounds, minimap, messages, profiles, guildSync, moderation, rewards, profilePanel, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
@@ -78,8 +78,13 @@ function ns.CreateEventRouter(deps)
         messages.Start()
         profiles.ShowNotice()
         -- A random moment, so a guild that logs in together does not send everything at once.
-        clock.After(5 + math.random() * 15, deps.guildSync.Tick)
-        clock.Every(60, deps.guildSync.Tick)
+        local function TickGuild()
+            deps.guildSync.Tick()
+            deps.moderation.Tick()
+            deps.rewards.Tick()
+        end
+        clock.After(5 + math.random() * 15, TickGuild)
+        clock.Every(60, TickGuild)
         profilePanel.AttachToInspect() -- only if the inspect window was loaded before this addon
     end)
 

@@ -12,6 +12,7 @@ local HELP = {
     "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
     "/ghyper badge 1 Guild Bounty, 2 Nemesis, 3 Wanted, 4 Rival, 5 Grudge, 6 Avenged, 7 Pardoned",
     "/ghyper guild opens the Guild tab, /ghyper guild demo fills it with an example",
+    "/ghyper guild master is the same example from the guild master's side",
     "/ghyper assist shows calls for help. To try it alone: /ghyper assist demo and /ghyper assist death",
     "/ghyper nominate puts your target on your guild's Most Wanted list",
     "/ghyper profile shows the GrudgeHyper profile of your target, or your own",
@@ -57,6 +58,11 @@ function ns.CreateSlashCommands(deps)
         ["assist death"] = deps.assist.RunDemoDeath,
         ["guild demo"] = function()
             deps.wanted.ToggleDemo()
+            window.ShowTab("guild")
+        end,
+        ["guild master"] = function()
+            deps.wanted.ToggleDemo(true)
+            deps.view.guildPage = "manage"
             window.ShowTab("guild")
         end,
         nominate = deps.wanted.NominateTarget,

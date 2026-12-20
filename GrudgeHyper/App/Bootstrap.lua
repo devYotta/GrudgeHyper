@@ -24,6 +24,7 @@ Register("environment", ns.CreatePvPEnvironment, { "safeApi" })
 Register("deathRecap", ns.CreateDeathRecap, { "safeApi", "identity", "units" })
 Register("meter", ns.CreateDamageMeter, { "safeApi", "identity", "units" })
 Register("calendar", ns.CreateGuildCalendar, { "safeApi", "clock" })
+Register("guildRoster", ns.CreateGuildRoster, { "safeApi", "identity", "units", "clock" })
 Register("worldMap", ns.CreateWorldMap, { "safeApi" })
 Register("groupActions", ns.CreateGroupActions, { "safeApi" })
 Register("gameEvents", ns.CreateGameEvents, { "log" })
@@ -73,6 +74,10 @@ Register("wanted", ns.CreateWantedService,
 Register("assist", ns.CreateAssistService,
     { "guildSync", "guildRepo", "wanted", "calendar", "identity", "units", "worldMap", "groupActions", "environment",
       "clock", "bus", "log" })
+Register("moderation", ns.CreateModerationService,
+    { "guildSync", "guildRepo", "guildRoster", "calendar", "identity", "units", "clock", "bus", "log" })
+Register("rewards", ns.CreateRewardService,
+    { "guildSync", "guildRepo", "guildRoster", "moderation", "calendar", "identity", "units", "bus", "log" })
 Register("maintenance", ns.CreateMaintenanceService,
     { "database", "servers", "players", "journal", "rulesets", "environment", "vengeance", "bus", "log" })
 Register("diagnostics", ns.CreateDiagnosticsService,
@@ -94,6 +99,7 @@ Register("profilePanel", ns.CreateProfilePanel,
     { "widgets", "profiles", "units", "safeApi", "clock", "log", "bus" })
 Register("assistWindow", ns.CreateAssistWindow, { "widgets", "assist", "calendar", "settings", "bus" })
 Register("assistMapPins", ns.CreateAssistMapPins, { "widgets", "assist", "safeApi", "calendar", "bus", "log" })
+Register("rewardWindow", ns.CreateRewardWindow, { "widgets", "rewards", "clock", "bus" })
 Register("encountersTab", ns.CreateEncountersTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "rivals", "journal", "servers",
       "identity", "environment", "settings", "clock" })
@@ -103,7 +109,7 @@ Register("deathsTab", ns.CreateDeathsTab,
 Register("grudgeTab", ns.CreateGrudgeTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "wanted", "servers", "identity" })
 Register("guildTab", ns.CreateGuildTab,
-    { "widgets", "view", "wanted", "assist", "guildRepo", "guildSync", "calendar", "settings" })
+    { "widgets", "dialogs", "view", "wanted", "assist", "moderation", "rewards", "guildRepo", "guildSync", "calendar", "settings" })
 Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity" })
 Register("configTab", ns.CreateConfigTab,
@@ -120,7 +126,7 @@ Register("slash", ns.CreateSlashCommands,
       "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
-      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync",
+      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "moderation", "rewards",
       "profilePanel", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

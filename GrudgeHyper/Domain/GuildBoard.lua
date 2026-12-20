@@ -10,6 +10,11 @@ local GuildBoard = {
     REQUIRED_COPIES = 3,       -- other members who must store an event before it counts
     JOIN_SECONDS = 90,         -- how long after a kill group members can report that they took part
     POINTS = { KILL = 10, JOINED = 5, AID = 8, AID_JOINED = 4 },
+    MAX_GOLD = 99999,
+    -- Reasons for reports and bans. Messages send the number, so new ones are added at the end.
+    REASONS = { "Fake kills", "Kills arranged with the enemy", "Points from a second character", "Something else" },
+    -- How many past months an event is kept, if not 1.
+    KEEP_MONTHS = { PLAN = 12, RESULT = 12, PAID = 12, BAN = 1200, UNBAN = 1200 },
 }
 ns.GuildBoard = GuildBoard
 
@@ -18,15 +23,36 @@ local function Name(text) return text and #text >= 2 and #text <= 80 and text or
 local function Level(text) return WireFormat.ReadNumber(text, 99) end
 local function Text(text) return ns.Util.Truncate(text or "", 40) end
 local function Class(text) return text and text:find("^%u+$") and #text <= 20 and text or "UNKNOWN" end
+local function OptionalName(text) return text == "" and "" or Name(text) end
+local function Gold(text) return WireFormat.ReadNumber(text, GuildBoard.MAX_GOLD) end
+local function Flag(text) return WireFormat.ReadNumber(text, 1) end
+local function Number(max)
+    return function(text)
+        local number = WireFormat.ReadNumber(text, max)
+        return number and number >= 1 and number or nil
+    end
+end
+-- "2026-12"
+local function Month(text)
+    local number = tonumber(text and text:match("^%d%d%d%d%-(%d%d)$"))
+    return number and number >= 1 and number <= 12 and text or nil
+end
 local SCHEMA = {
     NOMINATE = { { "enemy", Name }, { "class", Class }, { "level", Level } },
     WITHDRAW = { { "enemy", Name } },
     KILL = { { "enemy", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text } },
     AID = { { "enemy", Name }, { "caller", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text }, { "callId", Name } },
     JOINED = { { "killId", Name }, { "ownLevel", Level } },
+    VOID = { { "killId", Name } },
+    BAN = { { "playerKey", Name }, { "player", Name }, { "month", Month }, { "isOpen", Flag }, { "reason", Number(#GuildBoard.REASONS) } },
+    UNBAN = { { "playerKey", Name }, { "player", Name } },
+    PLAN = { { "month", Month }, { "first", Gold }, { "second", Gold }, { "third", Gold } },
+    RESULT = { { "month", Month }, { "name1", OptionalName }, { "gold1", Gold }, { "name2", OptionalName }, { "gold2", Gold },
+        { "name3", OptionalName }, { "gold3", Gold } },
+    PAID = { { "month", Month }, { "place", Number(3) }, { "isPaid", Flag } },
 }
 
-GuildBoard.ReadName, GuildBoard.ReadClass = Name, Class
+GuildBoard.ReadName, GuildBoard.ReadClass, GuildBoard.ReadMonth = Name, Class, Month
 
 --- A checked event from plain text fields, or nil. author: "First Surname". authorKey: canonical name.
 function GuildBoard.NewEvent(kind, author, authorKey, time, number, fields)
@@ -86,7 +112,7 @@ local function Sub(map, ...)
     return map
 end
 
---- calendar: { Week(time), Month(time), WeekEnd(time) }
+--- calendar: { Week(time), Month(time), WeekEnd(time), MonthAfter(month) }
 function GuildBoard.Replay(events, calendar)
     local listed = {}    -- enemy key -> nomination
     local used = {}      -- author key -> week -> nominations
@@ -96,6 +122,9 @@ function GuildBoard.Replay(events, calendar)
     local kills = {}     -- event ID -> kill
     local answered = {}  -- call ID -> true: its enemy was killed and paid
     local points = {}    -- event ID -> points it earned
+    local bans = {}      -- player key -> list of bans
+    local plans = {}     -- month -> { first, second, third }
+    local results = {}   -- month -> { month, places = { { name, gold, answer } } }
     local board = { ignored = {} } -- event ID -> { reason, detail }
 
     local function Active(key, time)
@@ -110,7 +139,7 @@ function GuildBoard.Replay(events, calendar)
         return nil
     end
 
-    local function AddScore(event, earned, field)
+    local function AddScore(event, earned, field, kill)
         local score = Sub(scores, calendar.Month(event.time), event.authorKey)
         score.key, score.name = event.authorKey, event.author
         score.points = (score.points or 0) + earned
@@ -118,6 +147,25 @@ function GuildBoard.Replay(events, calendar)
         score.kills, score.assists = score.kills or 0, score.assists or 0
         score[field] = score[field] + 1
         if earned > 0 then score.reachedAt = event.time end
+        score.awards = score.awards or {}
+        score.awards[event.id] = { earned = earned, time = event.time, field = field }
+        table.insert(kill.awarded, { score = score, id = event.id })
+    end
+
+    -- Takes every point of a kill back, as if it had not happened.
+    local function RemoveScores(kill)
+        for _, award in ipairs(kill.awarded) do
+            local score = award.score
+            local entry = score.awards[award.id]
+            score.awards[award.id], points[award.id] = nil, 0
+            score.points, score[entry.field] = score.points - entry.earned, score[entry.field] - 1
+            score.reachedAt = nil
+            for _, other in pairs(score.awards) do
+                if other.earned > 0 then score.reachedAt = math.max(score.reachedAt or 0, other.time) end
+            end
+            if not next(score.awards) then scores[kill.month][score.key] = nil end
+        end
+        kill.awarded = {}
     end
 
     -- rule(event) returns a reason and a detail when the event is not allowed, otherwise a function that applies it.
@@ -162,10 +210,11 @@ function GuildBoard.Replay(events, calendar)
             local earned = isOwn and 0 or GuildBoard.PointsFor(GuildBoard.POINTS.KILL, event.ownLevel, event.level)
             local kill = {
                 id = event.id, entry = entry, month = month, by = event.author, byKey = event.authorKey, time = event.time,
-                level = event.level, points = earned, joinPoints = GuildBoard.POINTS.JOINED, isOwnTarget = isOwn, joined = {},
+                level = event.level, points = earned, joinPoints = GuildBoard.POINTS.JOINED, isOwnTarget = isOwn, isBounty = true,
+                zone = event.zone, joined = {}, awarded = {},
             }
             kills[event.id], Sub(killed, month)[key], listed[key] = kill, kill, nil
-            AddScore(event, earned, "kills")
+            AddScore(event, earned, "kills", kill)
         end
     end
 
@@ -180,23 +229,90 @@ function GuildBoard.Replay(events, calendar)
             answered[event.callId] = true
             kills[event.id] = {
                 id = event.id, entry = entry, month = month, by = event.author, byKey = event.authorKey, time = event.time,
-                level = event.level, points = earned, joinPoints = GuildBoard.POINTS.AID_JOINED, callerKey = callerKey, joined = {},
+                level = event.level, points = earned, joinPoints = GuildBoard.POINTS.AID_JOINED, callerKey = callerKey,
+                caller = event.caller, zone = event.zone, joined = {}, awarded = {},
             }
-            AddScore(event, earned, "kills")
+            AddScore(event, earned, "kills", kills[event.id])
         end
     end
 
     function RULES.JOINED(event)
         local kill = kills[event.killId]
-        if not kill or event.authorKey == kill.byKey or event.authorKey == kill.callerKey or kill.joined[event.authorKey]
+        if not kill or kill.isVoid or event.authorKey == kill.byKey or event.authorKey == kill.callerKey or kill.joined[event.authorKey]
             or event.time > kill.time + GuildBoard.JOIN_SECONDS then
             return "unlisted"
         end
         return function()
             kill.joined[event.authorKey] = true
             local isOwn = IsNominator(event.authorKey, kill.entry, kill.month)
-            AddScore(event, isOwn and 0 or GuildBoard.PointsFor(kill.joinPoints, event.ownLevel, kill.level), "assists")
+            AddScore(event, isOwn and 0 or GuildBoard.PointsFor(kill.joinPoints, event.ownLevel, kill.level), "assists", kill)
         end
+    end
+
+    -- An officer or the guild master cancels a kill. A bounty is open again if its week is not over and its
+    -- nominator has no other one.
+    function RULES.VOID(event)
+        local kill = kills[event.killId]
+        if not kill or kill.isVoid then return "unlisted" end
+        if results[kill.month] then return "approved" end
+        return function()
+            kill.isVoid = true
+            RemoveScores(kill)
+            if kill.isBounty then
+                local key, entry = kill.entry.key, kill.entry
+                killed[kill.month][key] = nil
+                if entry.endsAt > event.time and not Active(key, event.time) and not ActiveOf(entry.byKey, event.time) then
+                    listed[key] = entry
+                end
+            end
+        end
+    end
+
+    -- The ban that applies to a player in a month, or nil.
+    local function BanOf(playerKey, month)
+        for _, ban in ipairs(bans[playerKey] or {}) do
+            if ban.month == month or (ban.isOpen and ban.month < month) then return ban end
+        end
+        return nil
+    end
+
+    function RULES.BAN(event)
+        local ban = BanOf(event.playerKey, event.month)
+        if ban and (ban.isOpen or event.isOpen == 0) then return "banned" end
+        return function()
+            table.insert(Sub(bans, event.playerKey), { month = event.month, isOpen = event.isOpen == 1, reason = event.reason })
+        end
+    end
+
+    function RULES.UNBAN(event)
+        if not bans[event.playerKey] then return "unlisted" end
+        return function() bans[event.playerKey] = nil end
+    end
+
+    -- Amounts are set before their month begins, so nobody can change the rewards of a running month.
+    function RULES.PLAN(event)
+        if event.month ~= calendar.MonthAfter(calendar.Month(event.time)) then return "month" end
+        return function() plans[event.month] = { event.first, event.second, event.third } end
+    end
+
+    function RULES.RESULT(event)
+        local plan = plans[event.month]
+        if event.month >= calendar.Month(event.time) then return "month" end
+        if results[event.month] then return "approved" end
+        if not plan then return "noplan" end
+        local result = { month = event.month, places = {} }
+        for place = 1, 3 do
+            local name, gold = event["name" .. place], event["gold" .. place]
+            if gold ~= (name ~= "" and plan[place] or 0) then return "noplan" end
+            if name ~= "" then result.places[place] = { name = name, gold = gold } end
+        end
+        return function() results[event.month] = result end
+    end
+
+    function RULES.PAID(event)
+        local winner = results[event.month] and results[event.month].places[event.place]
+        if not winner or winner.name:lower() ~= event.author:lower() or winner.answer == "paid" then return "unlisted" end
+        return function() winner.answer = event.isPaid == 1 and "paid" or "unpaid" end
     end
 
     local sorted = {}
@@ -241,10 +357,38 @@ function GuildBoard.Replay(events, calendar)
     function board.Kill(id) return kills[id] end
     function board.PointsOf(id) return points[id] or 0 end
 
-    --- Scores of a month: most points first; with equal points, whoever reached them earlier.
-    function board.Ranking(month)
+    function board.BanOf(playerKey, month) return BanOf(playerKey, month) end
+    function board.Plan(month) return plans[month] end
+    function board.Result(month) return results[month] end
+
+    --- Approved results, newest first.
+    function board.Results()
+        local list = {}
+        for _, result in pairs(results) do list[#list + 1] = result end
+        table.sort(list, function(a, b) return a.month > b.month end)
+        return list
+    end
+
+    --- Kills of a player in a month, canceled ones included, newest first.
+    function board.KillsOf(playerKey, month)
+        local list = {}
+        for _, kill in pairs(kills) do
+            if kill.byKey == playerKey and kill.month == month then list[#list + 1] = kill end
+        end
+        table.sort(list, function(a, b)
+            if a.time ~= b.time then return a.time > b.time end
+            return a.id < b.id
+        end)
+        return list
+    end
+
+    --- Scores of a month: most points first; with equal points, whoever reached them earlier. Banned players are
+    --- left out unless withBanned is true.
+    function board.Ranking(month, withBanned)
         local ranking = {}
-        for _, score in pairs(scores[month] or {}) do ranking[#ranking + 1] = score end
+        for key, score in pairs(scores[month] or {}) do
+            if withBanned or not BanOf(key, month) then ranking[#ranking + 1] = score end
+        end
         table.sort(ranking, function(a, b)
             if a.points ~= b.points then return a.points > b.points end
             if a.reachedAt ~= b.reachedAt then return (a.reachedAt or math.huge) < (b.reachedAt or math.huge) end

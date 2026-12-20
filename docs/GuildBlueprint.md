@@ -1,6 +1,6 @@
 # GrudgeHyper: Guild Features Blueprint
 
-Status: steps 1 to 3 are built and pass the automated tests, but have not been tried in the game. Steps 4 and 5 are design. Date: 2026-12-20.
+Status: steps 1 to 4 are built and pass the automated tests, but have not been tried in the game. Step 5 is design. Date: 2026-12-20.
 
 **Part 1** is the recap: what players see and the rules. **Part 2** is the blueprint: how it is built.
 
@@ -106,6 +106,15 @@ Personal kills, Vengeance Points and achievements always count as they do today.
 
 Only the winner can change their status. The text always reads as the player's answer, not as something the addon checked.
 
+As built:
+
+- Amounts are set for **one month, before it begins**. The guild master confirms them again each month and gets a reminder
+  in the last 7 days. This is how rewards stop when the guild drops below 10 active members.
+- The 10 active members are counted by the guild master's addon.
+- The guild master and players who left the guild are skipped, and the next player wins.
+- Once a month is approved, its kills can no longer be canceled.
+- Plans, approvals, answers and bans need 3 other members online, like kills.
+
 ## 1.7 Reports and bans
 
 | Action | Member | Officer | Guild master |
@@ -119,6 +128,13 @@ Only the winner can change their status. The text always reads as the player's a
 - A ban lasts this month or until lifted. Points are hidden, not deleted. Rewards pass to the next player (S).
 - The banned player is told the reason. Other members only see that the player is not ranked (S).
 - Canceling a kill removes its points and reopens the bounty (S).
+
+As built:
+
+- **Officer** means the guild rank directly below the guild master. Lower ranks are members, even if they can read officer chat.
+- A ban counts for the month being reviewed, or from that month on until it is lifted.
+- A report about an officer is not sent to that officer.
+- Closing reports hides them only for the person who closed them.
 
 ## 1.8 Player profiles
 
@@ -146,7 +162,7 @@ Only the winner can change their status. The text always reads as the player's a
 
 ## 1.11 Open question
 
-**Can the guild master win a reward?** Planned until decided: they appear on the leaderboard, but their reward passes to
+**Can the guild master win a reward?** Built this way until decided: they appear on the leaderboard, but their reward passes to
 the next player, because they also approve the results.
 
 ---
@@ -228,14 +244,15 @@ fewer than 3                     ->  event is dropped, the player is told why
 | `FULL` | The caller's group has no room | The caller | No |
 | `SEEN` | Enemy seen, with position | Caller and helpers of that call | No |
 | `DONE` | Call finished, and how | The caller, or the helper who killed the enemy | No |
-| `VOID_KILL` | Cancels a kill | Officer or guild master | No |
-| `REWARD_PLAN` | Amounts from next month on | Guild master | No |
-| `RESULT` | Approved top 3 of a month | Guild master | No |
-| `PAID` | "Paid" or "not yet" | The winner | No |
-| `BAN`, `UNBAN` | Leaderboard ban | Guild master | No |
+| `VOID` | Cancels a kill | Officer or guild master | Yes |
+| `PLAN` | Amounts for next month | Guild master | Yes |
+| `RESULT` | Approved top 3 of a month | Guild master | Yes |
+| `PAID` | "Paid" or "not yet" | The winner | Yes |
+| `BAN`, `UNBAN` | Leaderboard ban | Guild master | Yes |
+| `REPORT`, `GOT` | Report a player, and its receipt | Any member, by whisper to reviewers | No |
 
-Reports are whispered to online officers and the guild master, not sent to the guild. If none is online, the reporter's
-addon keeps the report and sends it later.
+Reports are whispered to online officers and the guild master, not sent to the guild. The reporter's addon keeps the
+report and brings it to each of them when they are online.
 
 ### Checks on every event
 
@@ -262,7 +279,8 @@ then by ID, so every addon reaches the same score.
 As built: members compare a checksum every 2 minutes, then the checksums of single days, and send only the days that differ
 (about 1 message per second). The "busy" message is not built: a silent member stops counting after about 5 minutes.
 
-Events are kept for the current and the previous month. Approved results and payment answers are kept for 12 months.
+Events are kept for the current and the previous month. Reward plans, approved results and payment answers are kept for
+12 months, and bans until they are lifted.
 
 **Presence:** each addon sends a short sign of life every 2 minutes, and a "busy" message when it enters an instance.
 A member counts as available when heard within 5 minutes, not busy, and online in the roster.
@@ -303,7 +321,7 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Layer | File | Responsibility |
 |---|---|---|
 | Platform | `AddonMessages.lua` (built) | Send queue, speed limits, pausing, receiving |
-| Platform | `GuildRoster.lua` | Members, ranks, online state, guild master |
+| Platform | `GuildRoster.lua` (built) | Members and ranks from the guild list |
 | Platform | `WorldMap.lua` (built) | Own position, map markers |
 | Platform | `GroupActions.lua` (built) | Invite and ask to join, after a click |
 | Domain | `AssistCall.lua` (built) | What a call contains, and its time limits |
@@ -317,12 +335,14 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Services | `GuildSyncService.lua` (built) | Storing, answers, catching up, hunting status |
 | Services | `WantedService.lua` (built) | Nominations and kills |
 | Services | `AssistService.lua` (built) | Calls, helpers, timers, sightings |
-| Services | `RewardService.lua` | Plans, results, payment answers |
-| Services | `ModerationService.lua` | Reports, voided kills, bans |
+| Services | `RewardService.lua` (built) | Plans, results, payment answers |
+| Services | `ModerationService.lua` (built) | Reports, voided kills, bans |
 | Services | `ProfileService.lua` (built) | Requests, answers, profiles of this session, later guild summaries |
 | Services | `NetworkTestService.lua` (built) | `/ghyper net` |
 | UI | `Tabs/GuildTab.lua` (built) | Tab with its pages (2.10) |
 | UI | `Tabs/GuildAssistance.lua` (built) | "Calls for Help" page of the tab |
+| UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua` (built) | "Rewards" and "Manage" pages of the tab |
+| UI | `RewardWindow.lua` (built) | Asks winners whether they were paid |
 | UI | `AssistWindow.lua`, `AssistText.lua` (built) | Accept or decline, timers, buttons |
 | UI | `AssistMapPins.lua` (built) | Places of a call on the world map |
 | UI | `ProfilePanel.lua` (built) | Panel opened from the inspect window |
@@ -351,9 +371,10 @@ Additions to `GrudgeHyperDB`. Existing data is not changed, so no migration is n
 ```
 servers[ruleset].guilds[guildName] = {
     events  = { [eventId] = { type, author, time, fields..., state } },  -- current and previous month
-    results = { [month] = { places, amounts, answers } },                -- 12 months
-    plan    = { enabled, first, second, third, fromMonth },
+                                                                         -- plans, results, answers: 12 months
     seen    = { [member] = lastHeard },                                  -- active in 30 days
+    asked   = { [month] = time },                                        -- last question about payment
+    reports, ownReports = { [id] = { month, player, reason, ... } },     -- received by reviewers, sent by the user
 }
 servers[ruleset].encounteredGuilds[guildName] = { stats, reporters, updated }  -- up to 200
 config: shareGuild, shareProfile, guildPromptShown
@@ -365,7 +386,8 @@ delivered.
 ## 2.10 Guild tab pages
 
 Built so far: Overview, Most Wanted and Leaderboard share the page "Bounties & Leaderboard". Assistance is the page
-"Calls for Help". The other pages follow with their steps.
+"Calls for Help". Rewards and payment history are the page "Rewards". Officers and the guild master also see "Manage".
+Guilds follows with step 5.
 
 | Page | Content |
 |---|---|

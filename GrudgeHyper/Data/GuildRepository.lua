@@ -16,15 +16,36 @@ function ns.CreateGuildRepository(deps)
     local demo
     local repo = {}
 
-    -- Removes old and malformed events, and makes sure both tables exist.
+    --- Scores are kept for two months, rewards for a year, and bans until they are lifted.
+    function repo.IsKept(event)
+        return calendar.IsKept(event.time, GuildBoard.KEEP_MONTHS[event.kind] or 1)
+    end
+
+    -- Saved reports of this and the previous month. check(report) is true for well-formed ones.
+    local function ReadReports(saved, check)
+        local reports, current = {}, calendar.Month(calendar.Now())
+        for id, report in pairs(type(saved) == "table" and saved or {}) do
+            if type(report) == "table" and GuildBoard.REASONS[report.reason] and type(report.player) == "string"
+                and type(report.playerKey) == "string" and (report.month == current or report.month == calendar.MonthBefore(current))
+                and check(report) then
+                reports[id] = report
+            end
+        end
+        return reports
+    end
+
+    -- Removes old and malformed entries, and makes sure every table exists.
     local function Open(store)
         local events = {}
         for _, saved in pairs(type(store.events) == "table" and store.events or {}) do
             local event = GuildBoard.Copy(saved)
-            if event and calendar.IsKept(event.time) then events[event.id] = event end
+            if event and repo.IsKept(event) then events[event.id] = event end
         end
         store.events = events
         store.seen = type(store.seen) == "table" and store.seen or {}
+        store.asked = type(store.asked) == "table" and store.asked or {}
+        store.reports = ReadReports(store.reports, function(report) return type(report.by) == "string" and type(report.at) == "number" end)
+        store.ownReports = ReadReports(store.ownReports, function(report) return type(report.received) == "table" end)
     end
 
     function repo.IsDemo() return demo ~= nil end
@@ -34,7 +55,8 @@ function ns.CreateGuildRepository(deps)
         return demo and "Demo Guild" or units.Guild("player")
     end
 
-    --- { events, seen } of the user's guild, or nil without a guild or open saved data.
+    --- Saved data of the user's guild, or nil without a guild or open saved data:
+    --- { events, seen, asked (month -> when the user was asked about payment), reports (for reviewers), ownReports }
     function repo.Store()
         if demo then return demo end
         local server, guild = servers.Active(), units.Guild("player")
@@ -100,7 +122,7 @@ function ns.CreateGuildRepository(deps)
         local total, days = { count = 0, sum = 0 }, {}
         local store = repo.Store()
         for _, event in pairs(store and store.events or {}) do
-            if calendar.IsKept(event.time) then
+            if repo.IsKept(event) then
                 local day, hash = math.floor(event.time / DAY), GuildBoard.Hash(event)
                 days[day] = days[day] or { count = 0, sum = 0 }
                 for _, part in ipairs({ total, days[day] }) do
@@ -114,14 +136,17 @@ function ns.CreateGuildRepository(deps)
     function repo.EventsOfDay(day)
         local events, store = {}, repo.Store()
         for _, event in pairs(store and store.events or {}) do
-            if math.floor(event.time / DAY) == day then events[#events + 1] = event end
+            if math.floor(event.time / DAY) == day and repo.IsKept(event) then events[#events + 1] = event end
         end
         return events
     end
 
-    --- Example events that are never saved or sent. Nil returns to the real data.
-    function repo.SetDemo(events)
-        demo = events and { events = events, seen = {} } or nil
+    --- Whether the user is the guild master in the demo.
+    function repo.IsDemoMaster() return demo ~= nil and demo.isMaster end
+
+    --- Example events and reports that are never saved or sent. Nil returns to the real data.
+    function repo.SetDemo(events, reports, isMaster)
+        demo = events and { events = events, seen = {}, asked = {}, reports = reports, ownReports = {}, isMaster = isMaster == true } or nil
         board = nil
     end
 

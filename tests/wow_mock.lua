@@ -274,7 +274,12 @@ function Mock.NewWorld(start)
     env.UnitAffectingCombat = function() return world.combat == true end
     env.UnitPhaseReason = function(token) return Unit(token).phase end
     env.GetNumGuildMembers = function() return #(world.roster or {}) end
-    env.GetGuildRosterInfo = function(index) return world.roster[index] end
+    -- The first name in the list is the guild master, the second an officer. world.ranks[name] overrides it.
+    env.GetGuildRosterInfo = function(index)
+        local name = world.roster[index]
+        return name, "Rank", (world.ranks or {})[name] or math.min(index - 1, 2), 60
+    end
+    env.C_GuildInfo = { GuildRoster = function() end }
     env.Enum.TooltipDataType = { Unit = 2 }
     env.TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) assert(kind == 2); world.unitTooltip = fn end }
     -- world.send(text, channel, target) returns a result code. Without it, every message is accepted and lost.

@@ -69,6 +69,20 @@ function ns.Theme.LevelAndClass(level, class)
     return "Level " .. tostring(level or "?") .. " " .. (ns.Theme.ClassName(class) or "(class unknown)")
 end
 
+local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
+
+--- "2026-12" -> "December 2026"
+function ns.Theme.MonthName(month)
+    local year, number = month:match("^(%d+)%-(%d+)$")
+    return MONTHS[tonumber(number)] .. " " .. year
+end
+
+--- 1 -> "1st", 12 -> "12th"
+function ns.Theme.Ordinal(number)
+    local suffix = math.floor(number / 10) % 10 ~= 1 and ({ "st", "nd", "rd" })[number % 10] or "th"
+    return number .. suffix
+end
+
 function ns.Theme.ZoneName(zone)
     return type(zone) == "string" and zone ~= "" and zone ~= "Unknown zone" and zone or "unknown zone"
 end

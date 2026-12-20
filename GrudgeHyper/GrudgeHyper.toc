@@ -25,6 +25,7 @@ Platform\DamageMeter.lua
 Platform\SoundPlayer.lua
 Platform\AddonMessages.lua
 Platform\GuildCalendar.lua
+Platform\GuildRoster.lua
 Platform\WorldMap.lua
 Platform\GroupActions.lua
 
@@ -75,6 +76,8 @@ Services\NetworkTestService.lua
 Services\GuildSyncService.lua
 Services\WantedService.lua
 Services\AssistService.lua
+Services\ModerationService.lua
+Services\RewardService.lua
 Services\MaintenanceService.lua
 Services\DiagnosticsService.lua
 
@@ -103,12 +106,15 @@ UI\Tabs\VengeanceRecords.lua
 UI\Tabs\VengeanceTab.lua
 UI\AssistText.lua
 UI\Tabs\GuildAssistance.lua
+UI\Tabs\GuildRewards.lua
+UI\Tabs\GuildManage.lua
 UI\Tabs\GuildTab.lua
 UI\Tabs\ConfigTab.lua
 UI\PlayerTooltip.lua
 UI\ProfilePanel.lua
 UI\AssistWindow.lua
 UI\AssistMapPins.lua
+UI\RewardWindow.lua
 UI\MainWindow.lua
 
 # 7. App: composition root and game boundary

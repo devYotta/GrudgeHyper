@@ -213,6 +213,29 @@ function ns.CreateGuildSyncService(deps)
         return true
     end
 
+    --- Why an event could not be sent. reasons: texts of the caller's own rules.
+    local function Explain(reason, reasons)
+        if reason == "noguild" then return "You need to be in a guild for this." end
+        if reason == "off" then return "Guild sharing is off. You can turn it on in the Guild tab." end
+        if reason == "closed" then
+            local _, count, blocked = sync.Status()
+            if blocked then return "Guild features are paused: " .. blocked .. "." end
+            return string.format("Not enough guildmates online (%d of %d). Try again later.", count, GuildBoard.REQUIRED_COPIES)
+        end
+        return reasons[reason] or "That didn't work. Please try again."
+    end
+
+    --- Like Send, and says why when it fails. Returns whether it was sent.
+    function sync.Try(kind, fields, say, reasons)
+        local isSent, reason = sync.Send(kind, fields, function(isStored, copies)
+            if not isStored then
+                say(string.format("Not enough guildmates online to record this (%d of %d). Try again later.", copies, GuildBoard.REQUIRED_COPIES))
+            end
+        end)
+        if not isSent then say(Explain(reason, reasons)) end
+        return isSent
+    end
+
     local function Answer(id, event)
         local entry = pending[id]
         if entry and entry.count < GuildBoard.REQUIRED_COPIES then
@@ -300,6 +323,27 @@ function ns.CreateGuildSyncService(deps)
         return channel == "WHISPER" and IsReady() and members[identity.Canonical(sender)] or nil
     end
 
+    --- fn(fields, member) for whispers of guild members.
+    function sync.HandleWhisper(kind, fn)
+        messages.Handle(kind, function(fields, sender, channel)
+            local member = MemberOf(sender, channel)
+            if member then fn(fields, member) end
+        end)
+    end
+
+    function sync.Whisper(member, kind, ...)
+        return not repo.IsDemo() and messages.Whisper(member.name, WireFormat.Encode(kind, ...))
+    end
+
+    --- Other members who are available now: { key, name }
+    function sync.Members()
+        local list, now = {}, clock.Now()
+        for _, member in pairs(members) do
+            if now - member.heardAt <= AWAY_SECONDS then list[#list + 1] = member end
+        end
+        return list
+    end
+
     local function IsAllowed(key)
         local now = clock.Now()
         if answeredPull[key] and now - answeredPull[key] < 60 then return false end
@@ -329,7 +373,7 @@ function ns.CreateGuildSyncService(deps)
             day = tonumber(day)
             local own = days[day]
             local isSame = own and own.count == tonumber(count) and own.sum == tonumber(sum)
-            if not isSame and #tostring(day) <= 6 and calendar.IsKept(day * 86400 + 43200) then
+            if not isSame and #tostring(day) <= 6 and day * 86400 <= calendar.Now() then
                 QueueBulk(sender, WireFormat.Encode("GET", day))
             end
         end
@@ -347,7 +391,7 @@ function ns.CreateGuildSyncService(deps)
         local member = MemberOf(sender, channel)
         if not member then return end
         local event = ReadEvent(fields[1] or "", fields[2], fields[3], fields[4], { unpack(fields, 5) })
-        if event and calendar.IsKept(event.time) and event.time <= calendar.Now() + MAX_CLOCK_DIFFERENCE then
+        if event and repo.IsKept(event) and event.time <= calendar.Now() + MAX_CLOCK_DIFFERENCE then
             local result = Store(event, member.key)
             if result == "new" or result == "waiting" then member.pullPause = PULL_PAUSE end
         end

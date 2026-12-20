@@ -55,10 +55,22 @@ function ns.CreateGuildCalendar(deps)
         return string.format("%04d-%02d", year, number)
     end
 
-    --- Events of this and the previous month are kept.
-    function calendar.IsKept(time)
-        local month, current = calendar.Month(time), calendar.Month(calendar.Now())
-        return month == current or month == calendar.MonthBefore(current)
+    --- "2025-12" -> "2026-01"
+    function calendar.MonthAfter(month)
+        local year, number = month:match("^(%d+)%-(%d+)$")
+        year, number = tonumber(year), tonumber(number) + 1
+        if number == 13 then year, number = year + 1, 1 end
+        return string.format("%04d-%02d", year, number)
+    end
+
+    local function MonthNumber(time)
+        return tonumber(clock.Date("!%Y", time)) * 12 + tonumber(clock.Date("!%m", time))
+    end
+
+    --- Whether a time is in the current month or at most `months` before it.
+    function calendar.IsKept(time, months)
+        local age = MonthNumber(calendar.Now()) - MonthNumber(time)
+        return age >= 0 and age <= months
     end
 
     return calendar
