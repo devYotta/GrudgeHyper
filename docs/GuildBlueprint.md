@@ -128,8 +128,8 @@ As built:
 | Action | Member | Officer | Guild master |
 |---|---|---|---|
 | Nominate, hunt, rally, report | Yes | Yes | Yes |
-| See reports, cancel a kill (S) | | Yes | Yes |
-| Approve results, set rewards, ban, lift a ban | | | Yes |
+| See reports, cancel a kill, ban, lift a ban (S) | | Yes | Yes |
+| Approve results, set rewards, recruiting | | | Yes |
 
 - A report uses a fixed list of reasons and includes the reporter's name. One report per reported player per month (S).
 - A report changes nothing by itself. It marks the player for review, next to their kills with target, zone, time and level.
@@ -140,8 +140,9 @@ As built:
 As built:
 
 - **Officer** means the guild rank directly below the guild master. Lower ranks are members, even if they can read officer chat.
-- A ban counts for the month being reviewed, or from that month on until it is lifted.
+- Every addon refuses a cancel or ban from a member, any ban of the guild master, and reward changes from anybody but the guild master.
 - A report about an officer is not sent to that officer.
+- A ban counts for the month being reviewed, or from that month on until it is lifted.
 - Closing reports hides them only for the person who closed them.
 
 ## 1.8 Player profiles
@@ -265,7 +266,7 @@ fewer than 3                     ->  event is dropped, the player is told why
 | `PLAN` | Amounts for next month | Guild master | Yes |
 | `RESULT` | Approved top 3 of a month | Guild master | Yes |
 | `PAID` | "Paid" or "not yet" | The winner | Yes |
-| `BAN`, `UNBAN` | Leaderboard ban | Guild master | Yes |
+| `BAN`, `UNBAN` | Leaderboard ban | Officer or guild master, never of the guild master | Yes |
 | `PENALTY` | Number of missed calls | The player themself | Yes |
 | `RECRUIT` | Guild is recruiting or not | Guild master | Yes |
 | `GUILD` | Summary of the sender's guild, after a profile exchange | Any member, by whisper | No |
@@ -368,7 +369,7 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | UI | `Tabs/GuildOverview.lua` (built) | "Overview" page of the tab |
 | UI | `Tabs/GuildBounties.lua`, `Tabs/GuildLeaderboard.lua` (built) | "The Hunt" and "Leaderboard" pages of the tab |
 | UI | `Tabs/GuildAssistance.lua` (built) | "Rally" page of the tab |
-| UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua`, `Tabs/GuildList.lua` (built) | "Rewards", "Manage" and "Guilds" pages of the tab |
+| UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua`, `Tabs/GuildList.lua` (built) | "Rewards", "Reports", "Settings" and "Guilds" pages of the tab |
 | UI | `RewardWindow.lua` (built) | Asks winners whether they were paid |
 | UI | `AssistWindow.lua`, `AssistText.lua` (built) | Accept or decline, timers, buttons |
 | UI | `AssistMapPins.lua` (built) | Places of a call on the world map |
@@ -423,11 +424,12 @@ the whole tab for players without a guild.
 |---|---|
 | Overview | Hunting status, own place and points. Top 5 by Vengeance Points with achievements. Rallies of the last hour, 24 hours, 7 and 30 days: how many, accepted, avenged. This month for the guild and for the player |
 | The Hunt | Hunted players with nominator and time left. The week's 3 nominations as slots: an empty one opens the Grudge List, the active one can be withdrawn, the others are locked meanwhile |
-| Leaderboard | Current and last month, with points, rallies avenged, Hunt kills and penalties. Report a player. Its own buttons at the top open Rewards and, for officers, Manage, and lead back |
+| Leaderboard | Current and last month, with points, rallies avenged, Hunt kills and penalties. Report a player. Its own buttons at the top open Rewards, Reports for officers and the guild master, and Settings for the guild master, and lead back |
 | Rally | Active rallies, helpers, sightings, timers |
 | Rewards (from Leaderboard) | This month's gold, payment question, history |
 | Guilds | Encountered guilds, sorting, contact |
-| Manage (from Leaderboard) | Officers: reports, kills to review. Guild master: also rewards, results, bans, recruiting |
+| Reports (from Leaderboard) | Officers and guild master: reports about each player, their kills, canceling kills, bans |
+| Settings (from Leaderboard) | Guild master: next month's rewards, results to approve, recruiting |
 
 Without a guild, the tab opens on "Find a Guild". With sharing off, it explains what is shared and has a button to turn it on.
 

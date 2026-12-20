@@ -90,7 +90,8 @@ Icons.GUILD_PAGES = {
     assist = "INV_Misc_Horn_01",
     rewards = "INV_Misc_Bag_10",
     guilds = "INV_Misc_Map_01",
-    manage = "INV_Misc_Note_01",
+    reports = "INV_Misc_Note_01",
+    settings = "INV_Misc_Gear_01",
 }
 
 -- Guild Vendetta pages: own assets, with WoW icons until the files exist

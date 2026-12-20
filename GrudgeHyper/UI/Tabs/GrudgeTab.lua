@@ -8,6 +8,7 @@ local HISTORY_LINES = 5
 --- deps: widgets, dialogs, view, players, queries, grudges, wanted, servers, identity
 function ns.CreateGrudgeTab(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
+    local Shared = ns.VengeanceUI -- loaded after this file, so looked up here
     local players, queries, grudges = deps.players, deps.queries, deps.grudges
     local servers, identity = deps.servers, deps.identity
     local tab = { id = "grudge" }
@@ -29,7 +30,7 @@ function ns.CreateGrudgeTab(deps)
                 filters[key] = value
                 tab.Refresh()
             end,
-        }):SetPoint("TOPLEFT", panel, "TOPLEFT", x, -58)
+        }):SetPoint("TOPLEFT", panel, "TOPLEFT", x, -62)
     end
 
     local function AsOptions(values, label)
@@ -47,8 +48,8 @@ function ns.CreateGrudgeTab(deps)
     end
 
     local function BuildDossier()
-        widgets.CreateSectionHeader(panel, 352, 0, 476, "Dossier")
-        local inset = widgets.CreateInset(panel, 352, -28, 476, 434)
+        Shared.CreateHeading(widgets, panel, 352, 0, 476, "DOSSIER")
+        local inset = Shared.CreatePanel(widgets, panel, 352, -32, 476, 430)
         local function Line(template, y)
             return widgets.CreateText(inset, template, "TOPLEFT", inset, "TOPLEFT", 16, y, 444)
         end
@@ -56,10 +57,10 @@ function ns.CreateGrudgeTab(deps)
             name = Line("GameFontNormalLarge", -16), title = Line("GameFontHighlight", -44),
             record = Line("GameFontHighlightSmall", -68), meta = Line("GameFontDisableSmall", -90),
         }
-        Line("GameFontNormal", -124):SetText("|cfff0d394What They Did|r")
-        dossier.note = widgets.CreateWrappedText(inset, "GameFontHighlight", 16, -148, 444)
-        Line("GameFontNormal", -236):SetText("|cfff0d394Note History|r")
-        dossier.history = widgets.CreateWrappedText(inset, "GameFontHighlightSmall", 16, -260, 444)
+        Shared.CreateHeading(widgets, inset, 14, -120, 448, "WHAT THEY DID")
+        dossier.note = widgets.CreateWrappedText(inset, "GameFontHighlight", 16, -152, 444)
+        Shared.CreateHeading(widgets, inset, 14, -232, 448, "NOTE HISTORY")
+        dossier.history = widgets.CreateWrappedText(inset, "GameFontHighlightSmall", 16, -264, 444)
 
         editButton = widgets.CreateButton(inset, 130, "Edit Note", function()
             local entry = grudges.Find(view.grudgeKey)
@@ -79,12 +80,12 @@ function ns.CreateGrudgeTab(deps)
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
-        widgets.CreateSectionHeader(panel, 0, 0, 340, "Your Grudges")
+        Shared.CreateHeading(widgets, panel, 0, 0, 340, "YOUR GRUDGES")
         local search = widgets.CreateSearchBox(panel, 340, function(text)
             filters.search = text
             if list then tab.Refresh() end
         end)
-        search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -28)
+        search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -32)
         AddFilter(0, "Classes", "class", 160, function()
             return AsOptions(queries.FilterOptions(grudges.All()), Theme.ClassName)
         end)
@@ -93,7 +94,7 @@ function ns.CreateGrudgeTab(deps)
         end)
         AddFilter(232, "Titles", "titleId", 180, TitleOptions)
         BuildDossier()
-        list = widgets.CreateList(panel, "GrudgeListScroll", 0, -92, 340, 370, 24, function(row)
+        list = Shared.CreateList(widgets, panel, "GrudgeListScroll", 0, -96, 340, 366, 24, function(row)
             view.grudgeKey = row.item.storageKey
             tab.Refresh()
         end)

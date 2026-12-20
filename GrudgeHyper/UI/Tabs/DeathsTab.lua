@@ -19,6 +19,7 @@ local MAX_LISTED = 4 -- spells and other sources named in the details
 --- deps: widgets, dialogs, view, players, queries, grudges, journal, servers, identity, units, log, clock, deathRecap
 function ns.CreateDeathsTab(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
+    local Shared = ns.VengeanceUI -- loaded after this file, so looked up here
     local players, queries, grudges, identity = deps.players, deps.queries, deps.grudges, deps.identity
     local journal, servers, units, log = deps.journal, deps.servers, deps.units, deps.log
     local clock, recap = deps.clock, deps.deathRecap
@@ -59,8 +60,8 @@ function ns.CreateDeathsTab(deps)
 
     -- Everything that is about the death itself, whoever is selected below.
     local function BuildOverview()
-        widgets.CreateSectionHeader(panel, 352, 0, 476, "This Death")
-        local inset = widgets.CreateInset(panel, 352, -28, 476, 116)
+        Shared.CreateHeading(widgets, panel, 352, 0, 476, "THIS DEATH")
+        local inset = Shared.CreatePanel(widgets, panel, 352, -32, 476, 112)
         overview = {
             zone = widgets.CreateText(inset, "GameFontNormal", "TOPLEFT", inset, "TOPLEFT", 14, -10, 290),
             time = widgets.CreateText(inset, "GameFontDisableSmall", "TOPRIGHT", inset, "TOPRIGHT", -14, -11, 150),
@@ -86,8 +87,8 @@ function ns.CreateDeathsTab(deps)
 
     -- About the selected suspect only. One fact per row, each inside the pane's width.
     local function BuildDetails()
-        widgets.CreateSectionHeader(suspectsView, 352, -322, 476, "Suspect Details")
-        local inset = widgets.CreateInset(suspectsView, 352, -350, 476, 112)
+        Shared.CreateHeading(widgets, suspectsView, 352, -322, 476, "SUSPECT DETAILS")
+        local inset = Shared.CreatePanel(widgets, suspectsView, 352, -354, 476, 108)
         local function Line(index, template, width)
             return widgets.CreateText(inset, template, "TOPLEFT", inset, "TOPLEFT", 14, 8 - index * 18, width or 448)
         end
@@ -115,9 +116,9 @@ function ns.CreateDeathsTab(deps)
     end
 
     local function BuildDamageLog()
-        widgets.CreateSectionHeader(logView, 352, -152, 476, "Damage Log")
-        logList = widgets.CreateList(logView, "DeathDamageScroll", 352, -180, 476, 282, 22)
-        logView.empty = widgets.CreateText(logView, "GameFontDisableSmall", "TOPLEFT", logView, "TOPLEFT", 366, -194, 440)
+        Shared.CreateHeading(widgets, logView, 352, -152, 476, "DAMAGE LOG")
+        logList = Shared.CreateList(widgets, logView, "DeathDamageScroll", 352, -184, 476, 278, 22)
+        logView.empty = widgets.CreateText(logView, "GameFontDisableSmall", "TOPLEFT", logView, "TOPLEFT", 366, -198, 440)
         logView.empty:SetText("The game gave no damage details for this death.")
     end
 
@@ -175,7 +176,7 @@ function ns.CreateDeathsTab(deps)
     end
 
     local function BuildDeathList()
-        local inset = widgets.CreateInset(panel, 0, -60, 340, 402)
+        local inset = Shared.CreatePanel(widgets, panel, 0, -64, 340, 398)
         deathRows = {}
         for i = 1, DEATHS_PER_PAGE do deathRows[i] = CreateDeathRow(inset, i) end
         -- The page follows the selected death, so turning it selects the newest death of that page.
@@ -197,7 +198,7 @@ function ns.CreateDeathsTab(deps)
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
-        widgets.CreateSectionHeader(panel, 0, 0, 340, "Your Deaths")
+        Shared.CreateHeading(widgets, panel, 0, 0, 340, "YOUR DEATHS")
         characterField = widgets.CreateDropdown(panel, {
             width = 340, caption = "Character:",
             options = function()
@@ -210,15 +211,15 @@ function ns.CreateDeathsTab(deps)
             current = function() return view.deathCharacter end,
             onSelect = SelectCharacter,
         })
-        characterField:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -28)
+        characterField:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -32)
         BuildDeathList()
 
         BuildOverview()
         suspectsView, logView = CreateFrame("Frame", nil, panel), CreateFrame("Frame", nil, panel)
         suspectsView:SetAllPoints()
         logView:SetAllPoints()
-        widgets.CreateSectionHeader(suspectsView, 352, -152, 476, "Suspects")
-        candidateList = widgets.CreateList(suspectsView, "DeathCandidateScroll", 352, -180, 476, 134, 38, function(row)
+        Shared.CreateHeading(widgets, suspectsView, 352, -152, 476, "SUSPECTS")
+        candidateList = Shared.CreateList(widgets, suspectsView, "DeathCandidateScroll", 352, -184, 476, 130, 38, function(row)
             view.candidateIndex = row.index
             tab.Refresh()
         end)
@@ -416,7 +417,8 @@ function ns.CreateDeathsTab(deps)
     end
 
     local function ShowDetails(item, death, summary, counts)
-        addButton:SetEnabled(item ~= nil)
+        -- Nothing to add when the suspect is on the Grudge List already.
+        addButton:SetShown(item ~= nil and not grudges.Find(identity.DisplayKey(item.candidate), item.candidate.name, item.candidate.realm))
         if not item then
             for _, line in pairs(detail) do line:SetText("") end
             detail.title:SetText(death and "No suspects" or "Nobody selected")

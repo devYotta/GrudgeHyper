@@ -1,6 +1,6 @@
 -- GrudgeHyper UI/Tabs/GuildTab.lua
 -- "Guild Vendetta" and its pages: overview, The Hunt, leaderboard, rallies and guilds the user met. Rewards, and for
--- officers a page to manage it all, are reached from the leaderboard. Without a guild only the guilds are shown, to find one. While sharing is off, it
+-- officers the reports, and for the guild master the settings, are reached from the leaderboard. Without a guild only the guilds are shown, to find one. While sharing is off, it
 -- explains what the tab is for.
 local _, ns = ...
 
@@ -9,19 +9,22 @@ local Shared = ns.VengeanceUI
 local PAGES = {
     { id = "overview", label = "Overview", tip = "Your guild's hunt at a glance." },
     { id = "board", label = "The Hunt", tip = "Enemy players your guild hunts, and your nominations." },
-    { id = "scores", label = "Leaderboard", tip = "This month's race for guild points, with rewards and, for officers, managing it." },
+    { id = "scores", label = "Leaderboard", tip = "This month's race for guild points, with its rewards." },
     { id = "assist", label = "Rally", tip = "Guildmates who were killed and want the killer dead." },
     { id = "guilds", label = "Guilds", tip = "Guilds of players you met." },
 }
--- The leaderboard's own small bar, at the top of these three pages.
+-- The leaderboard's own small bar, at the top of these pages. Reports is for officers and the guild master, Settings
+-- for the guild master only.
 local LEADERBOARD_PAGES = {
     { id = "scores", label = "Leaderboard", tip = "This month's race for guild points." },
     { id = "rewards", label = "Rewards", tip = "Gold your guild master promised to the best three." },
-    { id = "manage", label = "Manage", tip = "Reports, bans and rewards, for officers and the guild master." },
+    { id = "reports", label = "Reports", tip = "Players your guild reported, their kills, and bans. For officers and the guild master." },
+    { id = "settings", label = "Settings", tip = "Next month's rewards, last month's results and recruiting. Only for the guild master." },
 }
-local IN_LEADERBOARD = { scores = true, rewards = true, manage = true }
+local IN_LEADERBOARD = { scores = true, rewards = true, reports = true, settings = true }
+
 local BAR_WIDTH, CONTENT_TOP, CONTENT_HEIGHT = 828, -(Shared.NAV_HEIGHT + 8), 410
-local SUB_HEIGHT, SUB_BUTTON_HEIGHT, SUB_BUTTON_WIDTH = 40, 30, 140
+local SUB_HEIGHT, SUB_BUTTON_HEIGHT, SUB_BUTTON_WIDTH = 40, 30, 130
 local FINDER_HEIGHT = 84
 
 local INTRO = "Hunt the same enemies as your guildmates.\n\n"
@@ -47,7 +50,7 @@ function ns.CreateGuildTab(deps)
     local guildList, manage, leaderboard = ns.CreateGuildList(deps), ns.CreateGuildManage(deps), ns.CreateGuildLeaderboard(deps)
     local sections = {
         overview = ns.CreateGuildOverview(deps, nav), board = ns.CreateGuildBounties(deps), scores = leaderboard, assist = ns.CreateGuildAssistance(deps),
-        rewards = ns.CreateGuildRewards(deps), guilds = guildList, manage = manage,
+        rewards = ns.CreateGuildRewards(deps), guilds = guildList, reports = manage.reports, settings = manage.settings,
     }
     local panel, board, bar, subBar, content, listHost, intro, finder
     local pageButtons, subButtons = {}, {}
@@ -65,7 +68,7 @@ function ns.CreateGuildTab(deps)
         content = CreateFrame("Frame", nil, board)
         content:SetPoint("TOPLEFT", board, "TOPLEFT", 0, CONTENT_TOP)
         content:SetSize(BAR_WIDTH, CONTENT_HEIGHT)
-        subBar = Shared.CreatePanel(widgets, content, 0, 0, 16 + 3 * SUB_BUTTON_WIDTH + 2 * Shared.NAV_GAP, SUB_HEIGHT)
+        subBar = Shared.CreatePanel(widgets, content, 0, 0, 16 + #LEADERBOARD_PAGES * SUB_BUTTON_WIDTH + (#LEADERBOARD_PAGES - 1) * Shared.NAV_GAP, SUB_HEIGHT)
         subBar:SetFrameLevel(content:GetFrameLevel() + 10)
         for i, page in ipairs(LEADERBOARD_PAGES) do
             local item = { label = page.label, tip = page.tip, icon = ns.Icons.GUILD_PAGES[page.id] }
@@ -134,25 +137,27 @@ function ns.CreateGuildTab(deps)
     end
 
     local function ShowPage(summary)
-        local mayReview = moderation.MayReview()
-        if view.guildPage == "manage" and not mayReview then view.guildPage = "overview" end
+        local isMaster, mayReview = moderation.IsMaster(), moderation.MayReview()
+        if view.guildPage == "reports" and not mayReview or view.guildPage == "settings" and not isMaster then view.guildPage = "scores" end
         local reports = mayReview and ns.Util.Count(moderation.Reports(summary.month))
             + ns.Util.Count(moderation.Reports(calendar.MonthBefore(summary.month))) or 0
-        local counts = { assist = #assist.Calls(), rewards = rewards.Question() and 1 or 0, manage = reports + (rewards.ToApprove() and 1 or 0) }
-        counts.scores = counts.rewards + counts.manage -- shown on the main button, so they are not missed
+        local counts = { assist = #assist.Calls(), rewards = rewards.Question() and 1 or 0, reports = reports, settings = isMaster and rewards.ToApprove() and 1 or 0 }
+        counts.scores = counts.rewards + counts.reports + counts.settings -- shown on the main button, so they are not missed
         for _, page in ipairs(PAGES) do
             local button = pageButtons[page.id]
             Shared.StyleNavButton(widgets, button, page.id == view.guildPage or page.id == "scores" and IN_LEADERBOARD[view.guildPage] == true)
             Shared.SetNavCount(widgets, button, page.label, counts[page.id] or 0)
         end
         subBar:SetShown(IN_LEADERBOARD[view.guildPage] == true)
-        subBar:SetWidth(16 + (mayReview and 3 or 2) * SUB_BUTTON_WIDTH + (mayReview and 2 or 1) * Shared.NAV_GAP)
+        local shown = 2 + (mayReview and 1 or 0) + (isMaster and 1 or 0)
+        subBar:SetWidth(16 + shown * SUB_BUTTON_WIDTH + (shown - 1) * Shared.NAV_GAP)
         for _, page in ipairs(LEADERBOARD_PAGES) do
             local button = subButtons[page.id]
             Shared.StyleNavButton(widgets, button, page.id == view.guildPage)
             Shared.SetNavCount(widgets, button, page.label, page.id ~= "scores" and counts[page.id] or 0)
         end
-        subButtons.manage:SetShown(mayReview)
+        subButtons.reports:SetShown(mayReview)
+        subButtons.settings:SetShown(isMaster)
         for pageId, section in pairs(sections) do
             section.SetShown(pageId == view.guildPage)
             if pageId == view.guildPage then section.Refresh() end

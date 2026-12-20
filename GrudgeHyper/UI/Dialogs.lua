@@ -1,11 +1,11 @@
 -- GrudgeHyper UI/Dialogs.lua
--- The two modal dialogs: write a grudge note, and confirm a destructive action.
+-- The modal dialogs: write a grudge note, confirm a destructive action, and pick from a few choices before one.
 local _, ns = ...
 
 --- deps: widgets, grudges, identity, settings, log
 function ns.CreateDialogs(deps)
     local widgets, grudges, identity, settings = deps.widgets, deps.grudges, deps.identity, deps.settings
-    local noteDialog, confirmDialog
+    local noteDialog, confirmDialog, choiceDialog
     local dialogs = {}
 
     --- Background opacity follows the main window's slider.
@@ -14,6 +14,10 @@ function ns.CreateDialogs(deps)
         if noteDialog then
             widgets.ApplyBackdrop(noteDialog, { edge = 14, inset = 4,
                 bg = { 0.13, 0.09, 0.05, math.min(0.97, alpha + 0.04) }, border = { 0.82, 0.62, 0.24, 0.98 } })
+        end
+        if choiceDialog then
+            widgets.ApplyBackdrop(choiceDialog, { edge = 14, inset = 4,
+                bg = { 0.14, 0.08, 0.05, math.min(0.98, alpha + 0.05) }, border = { 0.86, 0.46, 0.20, 0.98 } })
         end
         if confirmDialog then
             widgets.ApplyBackdrop(confirmDialog, { edge = 14, inset = 4,
@@ -95,6 +99,84 @@ function ns.CreateDialogs(deps)
             options.onConfirm()
         end)
         confirmDialog:Show()
+    end
+
+    -- Choices ------------------------------------------------------------------------------------------
+
+    local CHOICE_WIDTH, CHOICE_ROW, MAX_GROUPS, MAX_CHOICES = 440, 24, 2, 5
+
+    local function CreateChoiceDialog()
+        local dialog = CreateDialog("ChoiceDialog", CHOICE_WIDTH, 200, 124, 96)
+        dialog.body = widgets.CreateWrappedText(dialog, "GameFontHighlightSmall", 16, -38, CHOICE_WIDTH - 32)
+        dialog.groups = {}
+        for g = 1, MAX_GROUPS do
+            local group = { rows = {} }
+            group.title = widgets.CreateText(dialog, "GameFontNormalSmall", "TOPLEFT", dialog, "TOPLEFT", 16, 0, CHOICE_WIDTH - 32)
+            for i = 1, MAX_CHOICES do
+                local row = widgets.CreateSelectButton(dialog, CHOICE_WIDTH - 32, CHOICE_ROW, function(self)
+                    group.value = self.value
+                    dialog.Update()
+                end)
+                row.text:SetFontObject("GameFontHighlight")
+                group.rows[i] = row
+            end
+            dialog.groups[g] = group
+        end
+        dialog.summary = widgets.CreateWrappedText(dialog, "GameFontDisableSmall", 16, 0, CHOICE_WIDTH - 32)
+        return dialog
+    end
+
+    --- options: { title, message, groups = { { title, choices = { { value, label } }, value } }, confirmLabel,
+    --- summary(values) -> text, onConfirm(values) }. The button stays off until every group has a choice.
+    function dialogs.Choose(options)
+        choiceDialog = choiceDialog or CreateChoiceDialog()
+        dialogs.ApplyOpacity()
+        local dialog = choiceDialog
+        dialog.title:SetText("|cffff6655" .. options.title .. "|r")
+        dialog.body:SetText(options.message)
+        local y = -78
+        for g, group in ipairs(dialog.groups) do
+            local spec = options.groups[g]
+            group.value = spec and spec.value
+            group.title:SetShown(spec ~= nil)
+            if spec then
+                group.title:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, y)
+                group.title:SetText("|cfff0d394" .. spec.title .. "|r")
+                y = y - 20
+            end
+            for i, row in ipairs(group.rows) do
+                local choice = spec and spec.choices[i]
+                row:SetShown(choice ~= nil)
+                if choice then
+                    row.value = choice.value
+                    row.text:SetText(choice.label)
+                    row:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, y)
+                    y = y - CHOICE_ROW - 2
+                end
+            end
+            if spec then y = y - 10 end
+        end
+        dialog.summary:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, y)
+        dialog:SetHeight(-y + 70)
+        function dialog.Update()
+            local values, isComplete = {}, true
+            for g, group in ipairs(dialog.groups) do
+                values[g] = group.value
+                if options.groups[g] and group.value == nil then isComplete = false end
+                for _, row in ipairs(group.rows) do row:SetSelected(row:IsShown() and row.value == group.value) end
+            end
+            dialog.accept:SetEnabled(isComplete)
+            dialog.summary:SetText(isComplete and options.summary and options.summary(values) or "")
+            return values
+        end
+        dialog.accept:SetText(options.confirmLabel)
+        dialog.accept:SetScript("OnClick", function()
+            local values = dialog.Update()
+            dialog:Hide()
+            options.onConfirm(values)
+        end)
+        dialog.Update()
+        dialog:Show()
     end
 
     return dialogs

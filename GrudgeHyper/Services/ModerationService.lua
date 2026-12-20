@@ -1,7 +1,7 @@
 -- GrudgeHyper Services/ModerationService.lua
 -- Reports, canceled kills and leaderboard bans. Every member's addon checks the sender's rank in the guild list:
--- officers and the guild master see reports and cancel kills, only the guild master bans.
--- Reports are whispered to them and change nothing by themselves.
+-- officers and the guild master see reports, cancel kills and ban; nobody bans the guild master. Anybody else's change
+-- is rejected. Reports are whispered to them and change nothing by themselves.
 local _, ns = ...
 
 local GuildBoard, WireFormat = ns.GuildBoard, ns.WireFormat
@@ -41,15 +41,20 @@ function ns.CreateModerationService(deps)
         return HasRank(key or OwnKey(), 0)
     end
 
-    --- Whether a member may see reports and cancel kills.
+    --- Whether a member may see reports, cancel kills and ban: officers, the rank directly below, and the guild master.
     function moderation.MayReview(key)
         if repo.IsDemo() then return moderation.IsMaster(key) end
         return HasRank(key or OwnKey(), 1)
     end
 
+    --- Whether the user may ban this player. Nobody bans the guild master, or themselves.
+    function moderation.MayBan(playerKey)
+        return moderation.MayReview() and playerKey ~= OwnKey() and not moderation.IsMaster(playerKey)
+    end
+
     local function CheckBan(event)
-        local isValid = moderation.IsMaster(event.authorKey) and event.playerKey ~= event.authorKey
-            and identity.Canonical(event.player) == event.playerKey
+        local isValid = moderation.MayReview(event.authorKey) and event.playerKey ~= event.authorKey
+            and not moderation.IsMaster(event.playerKey) and identity.Canonical(event.player) == event.playerKey
         return not isValid and "rank" or nil
     end
     sync.SetLiveCheck("BAN", CheckBan)
@@ -109,7 +114,7 @@ function ns.CreateModerationService(deps)
             return
         end
         if AddReport(member.key, member.name, month, playerKey, player, reason) then
-            Say(string.format("%s reported %s. You can review it in the Guild Vendetta tab under Manage.", member.name, player))
+            Say(string.format("%s reported %s. You can review it in the Guild Vendetta tab, under Leaderboard and Reports.", member.name, player))
         end
         sync.Whisper(member, "GOT", month, playerKey)
     end)

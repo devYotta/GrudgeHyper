@@ -11,6 +11,7 @@ local DAY = 86400
 --- settings, clock
 function ns.CreateEncountersTab(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
+    local Shared = ns.VengeanceUI -- loaded after this file, so looked up here
     local players, queries, grudges, rivals = deps.players, deps.queries, deps.grudges, deps.rivals
     local journal, servers, identity = deps.journal, deps.servers, deps.identity
     local environment, settings, clock = deps.environment, deps.settings, deps.clock
@@ -42,9 +43,9 @@ function ns.CreateEncountersTab(deps)
     -- Two summary lines above a paged list. fill(row, item) writes everything.
     local function CreatePagedList(x, fill, onClick, onEnter)
         local list, items, page = {}, {}, 1
-        list.summary = widgets.CreateText(panel, "GameFontHighlightSmall", "TOPLEFT", panel, "TOPLEFT", x + 4, -27, WIDTH - 8)
-        list.detail = widgets.CreateText(panel, "GameFontDisableSmall", "TOPLEFT", panel, "TOPLEFT", x + 4, -42, WIDTH - 8)
-        local inset = widgets.CreateInset(panel, x, -60, WIDTH, 402)
+        list.summary = widgets.CreateText(panel, "GameFontHighlightSmall", "TOPLEFT", panel, "TOPLEFT", x + 4, -32, WIDTH - 8)
+        list.detail = widgets.CreateText(panel, "GameFontDisableSmall", "TOPLEFT", panel, "TOPLEFT", x + 4, -47, WIDTH - 8)
+        local inset = Shared.CreatePanel(widgets, panel, x, -64, WIDTH, 398)
         list.empty = widgets.CreateWrappedText(inset, "GameFontDisableSmall", 14, -14, WIDTH - 28)
         local rows = {}
         for i = 1, ROWS_PER_PAGE do rows[i] = CreateRow(inset, i, onClick, onEnter) end
@@ -272,19 +273,19 @@ function ns.CreateEncountersTab(deps)
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
-        -- The header ends 12px before the button on its row, so the rule never runs underneath it.
-        widgets.CreateSectionHeader(panel, 0, 0, WIDTH - 146, "Enemies Encountered")
+        -- The heading ends 12px before the button on its row, so the rule never runs underneath it.
+        Shared.CreateHeading(widgets, panel, 0, 0, WIDTH - 146, "ENEMIES ENCOUNTERED")
         addButton = widgets.CreateButton(panel, 134, "Add to Grudge List", function()
             local entry = view.encounterKey and players.Encounters()[view.encounterKey]
             if entry then dialogs.GrudgeNote(entry) end
         end)
-        addButton:SetPoint("TOPRIGHT", panel, "TOPLEFT", WIDTH, 0)
+        addButton:SetPoint("TOPRIGHT", panel, "TOPLEFT", WIDTH, 2)
         enemyList = CreatePagedList(0, FillEnemy, function(row)
             view.encounterKey = row.item.storageKey
             tab.Refresh()
         end, FillEnemyTooltip)
 
-        widgets.CreateSectionHeader(panel, 420, 0, WIDTH, "Your PvP Kills")
+        Shared.CreateHeading(widgets, panel, 420, 0, WIDTH, "YOUR PVP KILLS")
         killList = CreatePagedList(420, FillKill, nil, FillKillTooltip)
 
         local elapsed = 0

@@ -1,24 +1,89 @@
 -- GrudgeHyper UI/Tabs/GuildManage.lua
--- The "Manage" page of the Guild Vendetta tab. Officers review players and cancel kills. The guild master also bans, sets the
--- rewards and approves the results.
+-- Two pages of the Guild Vendetta tab, reached from the leaderboard. Reports, for officers and the guild master: pick a
+-- player and see every report about them, their kills, and what can be done. Settings, for the guild master: next
+-- month's rewards, the results waiting for approval, and recruiting.
 local _, ns = ...
 
 local Theme, GuildBoard, Shared = ns.Theme, ns.GuildBoard, ns.VengeanceUI
 local TOP = -48 -- below the leaderboard's own buttons
+local LEFT_WIDTH, RIGHT_X = 280, 296
+local HALF_WIDTH, SECOND_X = 258, 570
 
 --- deps: widgets, dialogs, moderation, rewards, summaries, guildRepo, calendar, view
 function ns.CreateGuildManage(deps)
     local widgets, dialogs, moderation, rewards = deps.widgets, deps.dialogs, deps.moderation, deps.rewards
     local repo, calendar, view = deps.guildRepo, deps.calendar, deps.view
-    local section = {}
-    local page, players, monthField, noPlayers, detail, plan
-    local month, shownPlan -- month being reviewed; the amounts in the boxes
-    local selected, kill, reason = nil, nil, 1
+    local manage, reportsPage, settingsPage = {}, {}, {}
+    local players, card, reportList, killList, plan, approval, recruiting
+    local month, shownPlan -- month being reviewed; amounts in the boxes
 
-    local function Build_Players()
-        Shared.CreateHeading(widgets, page, 0, TOP, 400, "PLAYERS")
-        monthField = widgets.CreateDropdown(page, {
-            width = 400, caption = "Month:",
+    -- Draws again whichever of the two pages is open.
+    local function Refresh()
+        for _, shown in ipairs({ reportsPage, settingsPage }) do
+            if shown.frame and shown.frame:IsShown() then shown.Refresh() end
+        end
+    end
+    local selected, kill = nil, nil
+
+    local function Count(text, count, color)
+        return string.format("|cff%s%s|r", color, ns.Util.CountOf(count, text))
+    end
+
+    -- Reports page -----------------------------------------------------------------------------------
+
+    local function ConfirmBan()
+        local score, banMonth = selected, month
+        local list = moderation.Reports(month)[score.key] or {}
+        -- The reason most reports gave is chosen already; it can still be changed.
+        local counts, likely = {}, nil
+        for _, report in ipairs(list) do
+            counts[report.reason] = (counts[report.reason] or 0) + 1
+            if not likely or counts[report.reason] > counts[likely] then likely = report.reason end
+        end
+        local reasons = {}
+        for i, text in ipairs(GuildBoard.REASONS) do reasons[i] = { value = i, label = text } end
+        dialogs.Choose({
+            title = "Ban " .. score.name .. "?",
+            message = "They won't be ranked or win rewards. Their points are hidden, not deleted, and they're told why.",
+            groups = {
+                { title = "How long", value = "month", choices = {
+                    { value = "month", label = "Only " .. Theme.MonthName(banMonth) },
+                    { value = "open", label = "Until you lift the ban" },
+                } },
+                { title = "Why", value = likely, choices = reasons },
+            },
+            confirmLabel = "Ban Player",
+            summary = function(values)
+                return string.format("%s will be banned %s for: %s.", score.name,
+                    values[1] == "open" and "until you lift the ban" or "for " .. Theme.MonthName(banMonth), GuildBoard.REASONS[values[2]])
+            end,
+            onConfirm = function(values)
+                moderation.Ban(score, banMonth, values[1] == "open", values[2])
+                Refresh()
+            end,
+        })
+    end
+
+    local function ConfirmCancel()
+        local chosen = kill
+        dialogs.Confirm({
+            title = "Cancel This Kill?",
+            message = string.format("%s killed %s. Everybody loses the points for this kill, and the player is back on The Hunt. This can't be undone.",
+                chosen.by, chosen.entry.enemy),
+            confirmLabel = "Cancel Kill",
+            onConfirm = function()
+                moderation.CancelKill(chosen)
+                kill = nil
+                Refresh()
+            end,
+        })
+    end
+
+    local function BuildPlayers(frame)
+        Shared.CreateHeading(widgets, frame, 0, TOP, LEFT_WIDTH, "PLAYERS")
+        players = {}
+        players.month = widgets.CreateDropdown(frame, {
+            width = LEFT_WIDTH, caption = "Month:",
             options = function()
                 local current = calendar.Month(calendar.Now())
                 local previous = calendar.MonthBefore(current)
@@ -27,17 +92,57 @@ function ns.CreateGuildManage(deps)
             current = function() return month end,
             onSelect = function(value)
                 month, kill = value, nil
-                section.Refresh()
+                Refresh()
             end,
         })
-        monthField:SetPoint("TOPLEFT", page, "TOPLEFT", 0, TOP - 32)
-        players = Shared.CreateList(widgets, page, "GuildPlayerScroll", 0, TOP - 62, 400, 180, 24, function(row)
+        players.month:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, TOP - 32)
+        players.list = Shared.CreateList(widgets, frame, "GuildPlayerScroll", 0, TOP - 62, LEFT_WIDTH, 300, 26, function(row)
             view.guildPlayer, kill = row.item.key, nil
-            section.Refresh()
+            Refresh()
         end)
-        noPlayers = widgets.CreateWrappedText(players.inset, "GameFontDisable", 20, -20, 350)
-        noPlayers:SetText("Nobody has scored in this month.")
+        players.empty = widgets.CreateWrappedText(players.list.inset, "GameFontDisable", 16, -16, LEFT_WIDTH - 40)
+        players.empty:SetText("Nobody scored this month.")
+
+        card = Shared.CreatePanel(widgets, frame, RIGHT_X, TOP, 532, 80)
+        card.name = widgets.CreateText(card, "GameFontNormalLarge", "TOPLEFT", card, "TOPLEFT", 16, -12, 360)
+        card.stats = widgets.CreateText(card, "GameFontHighlightSmall", "TOPLEFT", card, "TOPLEFT", 16, -36, 500)
+        card.status = widgets.CreateText(card, "GameFontHighlightSmall", "TOPLEFT", card, "TOPLEFT", 16, -55, 500)
+        card.ban = widgets.CreateButton(card, 130, "Ban Player", ConfirmBan)
+        card.ban:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -12)
+        card.lift = widgets.CreateButton(card, 130, "Lift Ban", function()
+            moderation.LiftBan(selected)
+            Refresh()
+        end)
+        card.lift:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -12)
+
+        Shared.CreateHeading(widgets, frame, RIGHT_X, TOP - 92, HALF_WIDTH, "REPORTS")
+        reportList = Shared.CreateList(widgets, frame, "GuildReportScroll", RIGHT_X, TOP - 124, HALF_WIDTH, 196, 38)
+        reportList.empty = widgets.CreateWrappedText(reportList.inset, "GameFontDisable", 16, -16, HALF_WIDTH - 40)
+        reportList.dismiss = widgets.CreateButton(frame, HALF_WIDTH, "Dismiss Reports", function()
+            moderation.CloseReports(selected.key, month)
+            Refresh()
+        end)
+        reportList.dismiss:SetPoint("TOPLEFT", frame, "TOPLEFT", RIGHT_X, TOP - 328)
+        widgets.AddTooltip(reportList.dismiss, "ANCHOR_TOP", function(_, tooltip)
+            tooltip:SetText("Dismiss Reports", 1.00, 0.78, 0.39)
+            tooltip:AddLine("Hides these reports on your computer. Nothing changes for the player.", 0.9, 0.9, 0.9, true)
+        end)
+
+        Shared.CreateHeading(widgets, frame, SECOND_X, TOP - 92, HALF_WIDTH, "KILLS")
+        killList = Shared.CreateList(widgets, frame, "GuildKillScroll", SECOND_X, TOP - 124, HALF_WIDTH, 196, 50, function(row)
+            kill = not row.item.isVoid and row.item or nil
+            Refresh()
+        end)
+        killList.empty = widgets.CreateWrappedText(killList.inset, "GameFontDisable", 16, -16, HALF_WIDTH - 40)
+        killList.cancel = widgets.CreateButton(frame, HALF_WIDTH, "Cancel Kill", ConfirmCancel)
+        killList.cancel:SetPoint("TOPLEFT", frame, "TOPLEFT", SECOND_X, TOP - 328)
+        widgets.AddTooltip(killList.cancel, "ANCHOR_TOP", function(_, tooltip)
+            tooltip:SetText("Cancel Kill", 1.00, 0.78, 0.39)
+            tooltip:AddLine("Pick a kill first. Its points are taken back from everybody, while the month is still open.", 0.9, 0.9, 0.9, true)
+        end)
     end
+
+    -- Settings page ----------------------------------------------------------------------------------
 
     -- Digits only; anything else counts as 0.
     local function Gold(box)
@@ -53,213 +158,219 @@ function ns.CreateGuildManage(deps)
         return table.concat(lines, "\n") .. "\n\nThis can't be changed afterwards. You pay the rewards yourself."
     end
 
-    local function BuildPlan()
-        plan = CreateFrame("Frame", nil, page)
-        plan:SetAllPoints()
-        Shared.CreateHeading(widgets, plan, 0, -302, 400, "NEXT MONTH'S REWARDS")
+    local function BuildPlan(frame)
+        Shared.CreateHeading(widgets, frame, 0, TOP, 400, "NEXT MONTH'S REWARDS")
+        plan = Shared.CreatePanel(widgets, frame, 0, TOP - 32, 400, 180)
+        plan.month = widgets.CreateText(plan, "GameFontNormal", "TOPLEFT", plan, "TOPLEFT", 16, -14, 368)
         plan.boxes = {}
         for place = 1, 3 do
-            local x = (place - 1) * 88
-            widgets.CreateText(plan, "GameFontNormalSmall", "TOPLEFT", plan, "TOPLEFT", x, -340, 24):SetText(Theme.Ordinal(place))
+            local y = -44 - (place - 1) * 30
+            widgets.CreateText(plan, "GameFontHighlight", "TOPLEFT", plan, "TOPLEFT", 16, y - 4, 90):SetText(Theme.Ordinal(place) .. " place")
             local box = CreateFrame("EditBox", ns.FRAME_PREFIX .. "RewardBox" .. place, plan, "InputBoxTemplate")
-            box:SetSize(48, 22)
-            box:SetPoint("TOPLEFT", plan, "TOPLEFT", x + 30, -335)
+            box:SetSize(70, 22)
+            box:SetPoint("TOPLEFT", plan, "TOPLEFT", 112, y)
             box:SetAutoFocus(false)
             box:SetMaxLetters(5)
             box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
             box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+            widgets.CreateText(plan, "GameFontNormalSmall", "LEFT", box, "RIGHT", 8, 0, 40):SetText("gold")
             plan.boxes[place] = box
         end
-        plan.save = widgets.CreateButton(plan, 130, "Set Rewards", function()
+        plan.save = widgets.CreateButton(plan, 130, "Save Rewards", function()
             rewards.SetPlan(Gold(plan.boxes[1]), Gold(plan.boxes[2]), Gold(plan.boxes[3]))
-            section.Refresh()
+            Refresh()
         end)
-        plan.save:SetPoint("TOPLEFT", page, "TOPLEFT", 270, -334)
-        plan.hint = widgets.CreateText(plan, "GameFontDisableSmall", "TOPLEFT", plan, "TOPLEFT", 0, -364, 400)
-        plan.approve = widgets.CreateButton(plan, 220, "Approve Results", function()
+        plan.save:SetPoint("TOPRIGHT", plan, "TOPRIGHT", -16, -72)
+        plan.hint = widgets.CreateWrappedText(plan, "GameFontDisableSmall", 16, -136, 368, 34)
+
+        Shared.CreateHeading(widgets, frame, 0, TOP - 224, 400, "RECRUITING")
+        recruiting = Shared.CreatePanel(widgets, frame, 0, TOP - 256, 400, 88)
+        recruiting.check = CreateFrame("CheckButton", nil, recruiting, "UICheckButtonTemplate")
+        recruiting.check:SetPoint("TOPLEFT", recruiting, "TOPLEFT", 12, -10)
+        recruiting.check:SetSize(26, 26)
+        if recruiting.check.Text then recruiting.check.Text:SetText("") end
+        recruiting.check:SetScript("OnClick", function(self)
+            deps.summaries.SetRecruiting(self:GetChecked() == true)
+            Refresh()
+        end)
+        widgets.CreateText(recruiting, "GameFontHighlight", "LEFT", recruiting.check, "RIGHT", 6, 0, 300):SetText("Show your guild as recruiting")
+        widgets.CreateWrappedText(recruiting, "GameFontDisableSmall", 16, -44, 368)
+            :SetText("Players of other guilds, or without one, then see it and can whisper the guild member they met with one click.")
+    end
+
+    local function BuildApproval(frame)
+        Shared.CreateHeading(widgets, frame, 416, TOP, 412, "RESULTS TO APPROVE")
+        approval = Shared.CreatePanel(widgets, frame, 416, TOP - 32, 412, 312)
+        approval.title = widgets.CreateText(approval, "GameFontNormal", "TOPLEFT", approval, "TOPLEFT", 16, -14, 380)
+        approval.places = {}
+        for place = 1, 3 do
+            local y = -46 - (place - 1) * 28
+            local line = {}
+            line.medal = approval:CreateTexture(nil, "ARTWORK")
+            line.medal:SetSize(22, 22)
+            line.medal:SetPoint("TOPLEFT", approval, "TOPLEFT", 14, y + 3)
+            local hasMedal = line.medal:SetTexture(ns.Assets["GV_PLACE_" .. place]) ~= false
+            line.place = widgets.CreateText(approval, "GameFontNormalSmall", "CENTER", line.medal, "CENTER", 0, hasMedal and -2 or 0, 30)
+            line.place:SetJustifyH("CENTER")
+            line.place:SetText(hasMedal and tostring(place) or Theme.Ordinal(place))
+            line.name = widgets.CreateText(approval, "GameFontHighlight", "TOPLEFT", approval, "TOPLEFT", 44, y, 260)
+            line.gold = widgets.CreateText(approval, "GameFontNormal", "TOPRIGHT", approval, "TOPRIGHT", -16, y, 80)
+            line.gold:SetJustifyH("RIGHT")
+            approval.places[place] = line
+        end
+        approval.text = widgets.CreateWrappedText(approval, "GameFontDisableSmall", 16, -136, 380, 120)
+        approval.approve = widgets.CreateButton(approval, 220, "Approve Results", function()
             local pending = rewards.ToApprove()
             if not pending then return end
             dialogs.Confirm({
                 title = "Approve " .. Theme.MonthName(pending.month) .. "?", message = ApproveText(pending), confirmLabel = "Approve",
                 onConfirm = function()
                     rewards.Approve(pending)
-                    section.Refresh()
+                    Refresh()
                 end,
             })
         end)
-        plan.approve:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -384)
-        plan.recruiting = CreateFrame("CheckButton", nil, plan, "UICheckButtonTemplate")
-        plan.recruiting:SetPoint("TOPLEFT", page, "TOPLEFT", 232, -384)
-        plan.recruiting:SetSize(24, 24)
-        if plan.recruiting.Text then plan.recruiting.Text:SetText("") end
-        plan.recruiting:SetScript("OnClick", function(self)
-            deps.summaries.SetRecruiting(self:GetChecked() == true)
-            section.Refresh()
-        end)
-        widgets.AddTooltip(plan.recruiting, "ANCHOR_RIGHT", function(_, tooltip)
-            tooltip:SetText("Recruiting", 1.00, 0.78, 0.39)
-            tooltip:AddLine("Players of other guilds, or without one, can whisper the guild member they met.", 0.9, 0.9, 0.9, true)
-        end)
-        widgets.CreateText(plan, "GameFontHighlightSmall", "LEFT", plan.recruiting, "RIGHT", 4, 0, 130):SetText("Recruiting")
+        approval.approve:SetPoint("BOTTOMLEFT", approval, "BOTTOMLEFT", 16, 16)
     end
 
-    local function ConfirmBan(isOpen)
-        local score, banMonth, banReason = selected, month, reason
-        dialogs.Confirm({
-            title = string.format("Ban %s?", score.name),
-            message = string.format("%s won't be ranked or win rewards %s. Their points are hidden, not deleted, and they're told the reason: %s.",
-                score.name, isOpen and "until you lift the ban" or "for " .. Theme.MonthName(month), GuildBoard.REASONS[reason]),
-            confirmLabel = "Ban",
-            onConfirm = function()
-                moderation.Ban(score, banMonth, isOpen, banReason)
-                section.Refresh()
-            end,
-        })
+    local function NewPage(parent)
+        local frame = CreateFrame("Frame", nil, parent)
+        frame:SetAllPoints()
+        return frame
     end
 
-    local function BuildDetail()
-        Shared.CreateHeading(widgets, page, 416, TOP, 412, "REVIEW")
-        detail = { pane = Shared.CreatePanel(widgets, page, 416, TOP - 32, 412, 88) }
-        detail.name = widgets.CreateText(detail.pane, "GameFontNormal", "TOPLEFT", detail.pane, "TOPLEFT", 14, -12, 380)
-        detail.info = widgets.CreateWrappedText(detail.pane, "GameFontHighlightSmall", 14, -32, 384, 48)
-        detail.kills = Shared.CreateList(widgets, page, "GuildKillScroll", 416, TOP - 128, 412, 148, 40, function(row)
-            kill = not row.item.isVoid and row.item or nil
-            section.Refresh()
-        end)
-        detail.noKills = widgets.CreateWrappedText(detail.kills.inset, "GameFontDisable", 20, -20, 360)
-
-        detail.cancel = widgets.CreateButton(page, 130, "Cancel Kill", function()
-            local chosen = kill
-            dialogs.Confirm({
-                title = "Cancel This Kill?",
-                message = string.format("%s killed %s. Everybody loses the points for this kill, and the player is back on The Hunt. This can't be undone.",
-                    chosen.by, chosen.entry.enemy),
-                confirmLabel = "Cancel Kill",
-                onConfirm = function()
-                    moderation.CancelKill(chosen)
-                    kill = nil
-                    section.Refresh()
-                end,
-            })
-        end)
-        detail.cancel:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -330)
-        detail.close = widgets.CreateButton(page, 130, "Close Reports", function()
-            moderation.CloseReports(selected.key, month)
-            section.Refresh()
-        end)
-        detail.close:SetPoint("LEFT", detail.cancel, "RIGHT", 10, 0)
-
-        detail.reason = widgets.CreateDropdown(page, {
-            width = 412, caption = "Reason:", label = GuildBoard.REASONS[1],
-            options = function()
-                local options = {}
-                for i, text in ipairs(GuildBoard.REASONS) do options[i] = { value = i, label = text } end
-                return options
-            end,
-            current = function() return reason end,
-            onSelect = function(value) reason = value end,
-        })
-        detail.reason:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -357)
-        detail.banMonth = widgets.CreateButton(page, 180, "Ban for This Month", function() ConfirmBan(false) end)
-        detail.banMonth:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -384)
-        detail.banOpen = widgets.CreateButton(page, 130, "Ban Until Lifted", function() ConfirmBan(true) end)
-        detail.banOpen:SetPoint("LEFT", detail.banMonth, "RIGHT", 10, 0)
-        detail.lift = widgets.CreateButton(page, 180, "Lift Ban", function()
-            moderation.LiftBan(selected)
-            section.Refresh()
-        end)
-        detail.lift:SetPoint("TOPLEFT", page, "TOPLEFT", 416, -384)
+    function reportsPage.Build(parent)
+        reportsPage.frame = NewPage(parent)
+        BuildPlayers(reportsPage.frame)
+        return reportsPage.frame
     end
 
-    function section.Build(parent)
-        page = CreateFrame("Frame", nil, parent)
-        page:SetAllPoints()
-        Build_Players()
-        BuildPlan()
-        BuildDetail()
-        return page
+    function settingsPage.Build(parent)
+        settingsPage.frame = NewPage(parent)
+        BuildPlan(settingsPage.frame)
+        BuildApproval(settingsPage.frame)
+        return settingsPage.frame
     end
 
-    -- Refresh ----------------------------------------------------------------------------------------
+    -- Refresh: reports -------------------------------------------------------------------------------
 
     local function FillPlayer(reports, board)
         return function(row, score, place)
             if not row.points then
-                row.points = widgets.CreateText(row, "GameFontNormalSmall", "RIGHT", row, "RIGHT", -10, 0, 50)
+                row.points = widgets.CreateText(row, "GameFontNormalSmall", "RIGHT", row, "RIGHT", -8, 0, 36)
                 row.points:SetJustifyH("RIGHT")
-                row.state = widgets.CreateText(row, "GameFontHighlightSmall", "RIGHT", row, "RIGHT", -66, 0, 90)
+                row.state = widgets.CreateText(row, "GameFontHighlightSmall", "RIGHT", row, "RIGHT", -48, 0, 70)
                 row.state:SetJustifyH("RIGHT")
-                row.text:SetWidth(200)
+                row.text:SetWidth(140)
             end
             row:SetSelected(selected ~= nil and score.key == selected.key)
-            row.text:SetText(string.format("|cffc4b28e%d.|r  %s", place, score.name))
+            row.text:SetText(string.format("|cffc4b28e%s|r  %s", score.isExtra and "-" or place .. ".", score.name))
             row.points:SetText(tostring(math.max(0, score.points)))
             local count = #(reports[score.key] or {})
             row.state:SetText(board.BanOf(score.key, month) and "|cffff6655Banned|r"
-                or count > 0 and "|cffff9955" .. ns.Util.CountOf(count, "report") .. "|r" or "")
+                or count > 0 and Count("report", count, "ff9955") or "")
         end
+    end
+
+    local function FillReport(row, report)
+        if not row.detail then
+            row.text:ClearAllPoints()
+            row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -5)
+            row.text:SetWidth(210)
+            row.detail = widgets.CreateText(row, "GameFontDisableSmall", "TOPLEFT", row, "TOPLEFT", 12, -21, 210)
+        end
+        row:SetSelected(false)
+        row.text:SetText("|cffff9955" .. (GuildBoard.REASONS[report.reason] or GuildBoard.REASONS[#GuildBoard.REASONS]) .. "|r")
+        row.detail:SetText(string.format("By %s, %s", report.by, Theme.ClockShort(report.at)))
     end
 
     local function FillKill(row, item)
-        if not row.detail then
+        if not row.how then
             row.text:ClearAllPoints()
-            row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -6)
-            row.text:SetWidth(270)
-            row.detail = widgets.CreateText(row, "GameFontDisableSmall", "TOPLEFT", row, "TOPLEFT", 12, -23, 350)
-            row.points = widgets.CreateText(row, "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -10, -6, 80)
+            row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -5)
+            row.text:SetWidth(150)
+            row.points = widgets.CreateText(row, "GameFontHighlightSmall", "TOPRIGHT", row, "TOPRIGHT", -8, -5, 64)
             row.points:SetJustifyH("RIGHT")
+            row.how = widgets.CreateText(row, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 12, -20, 210)
+            row.detail = widgets.CreateText(row, "GameFontDisableSmall", "TOPLEFT", row, "TOPLEFT", 12, -34, 210)
         end
         row:SetSelected(kill == item)
-        row.text:SetText(string.format("%s |cffc4b28e%s|r", item.entry.enemy, "Level " .. (item.level > 0 and item.level or "?")))
-        row.detail:SetText(string.format("%s, %s, %s", Theme.ZoneName(item.zone), Theme.Clock(item.time),
-            item.caller and "avenged " .. item.caller or "nominated by " .. item.entry.by))
+        row.text:SetText(string.format("%s |cffc4b28e%s|r", item.entry.enemy, item.level > 0 and item.level or "?"))
         row.points:SetText(item.isVoid and "|cffff6655Canceled|r" or ns.Util.CountOf(item.points, "point"))
+        row.how:SetText(item.caller and "Rally of " .. item.caller or "The Hunt, nominated by " .. item.entry.by)
+        row.detail:SetText(string.format("%s, %s", Theme.ZoneName(item.zone), Theme.ClockShort(item.time)))
     end
 
-    local function ReportText(list)
-        local counts, names, parts = {}, {}, {}
-        for _, report in ipairs(list) do
-            counts[report.reason] = (counts[report.reason] or 0) + 1
-            names[#names + 1] = report.by
+    -- Everybody on the leaderboard of the month, then players banned without points that month, so their ban can
+    -- still be lifted.
+    local function PlayersOf(board)
+        local list, listed = {}, {}
+        for _, score in ipairs(board.Ranking(month, true)) do
+            list[#list + 1], listed[score.key] = score, true
         end
-        for i, text in ipairs(GuildBoard.REASONS) do
-            if counts[i] then parts[#parts + 1] = text .. (counts[i] > 1 and " x" .. counts[i] or "") end
-        end
-        return string.format("Reported: %s. By %s.", table.concat(parts, ", "), table.concat(names, ", "))
-    end
-
-    local function ShowDetail(board, reports, isMaster)
-        local ban = selected and board.BanOf(selected.key, month)
-        local list = selected and reports[selected.key] or {}
-        local kills = selected and board.KillsOf(selected.key, month) or {}
-        detail.name:SetText(selected and selected.name or "Pick a player")
-        local lines = {}
-        if selected then
-            lines[1] = string.format("%s, %s, %s", ns.Util.CountOf(math.max(0, selected.points), "point"), ns.Util.CountOf(selected.kills, "kill"),
-                ns.Util.CountOf(selected.assists, "assist"))
-            if ban then
-                lines[#lines + 1] = string.format("|cffff6655Banned %s.|r %s.", ban.isOpen and "until lifted" or "for this month", GuildBoard.REASONS[ban.reason])
+        for _, banned in ipairs(board.Banned(month)) do
+            if not listed[banned.key] and banned.name then
+                list[#list + 1] = { key = banned.key, name = banned.name, points = 0, kills = 0, assists = 0, isExtra = true }
             end
-            lines[#lines + 1] = #list > 0 and ReportText(list) or not ban and "No open reports." or nil
         end
-        detail.info:SetText(table.concat(lines, "\n"))
-        detail.kills.Set(kills, FillKill)
-        detail.noKills:SetShown(#kills == 0)
-        detail.noKills:SetText(selected and "No kills of their own. They helped others." or "Their kills will show up here.")
-        detail.cancel:SetEnabled(kill ~= nil and board.Result(month) == nil)
-        detail.close:SetEnabled(#list > 0)
-        local mayBan = isMaster and selected ~= nil
-        detail.reason:SetShown(mayBan and not ban)
-        detail.banMonth:SetShown(mayBan and not ban)
-        detail.banOpen:SetShown(mayBan and not ban)
-        detail.lift:SetShown(mayBan and ban ~= nil)
+        return list
     end
 
-    local function ShowPlan(isMaster)
-        plan:SetShown(isMaster)
-        if not isMaster then return end
+    local function StatusText(ban, list)
+        if ban then
+            return string.format("|cffff6655Banned %s:|r %s", ban.isOpen and "until you lift the ban" or "for " .. Theme.MonthName(month),
+                GuildBoard.REASONS[ban.reason] or "")
+        end
+        if #list > 0 then return Count("open report", #list, "ff9955") .. ". Read them below." end
+        return "|cffa3e635No open reports.|r"
+    end
+
+    local function ShowPlayers(board)
+        local reports = moderation.Reports(month)
+        local list = PlayersOf(board)
+        selected = nil
+        for _, score in ipairs(list) do
+            if score.key == view.guildPlayer then selected = score end
+        end
+        -- Nobody picked yet: the first one with reports, so they are seen at once.
+        if not selected then
+            for _, score in ipairs(list) do
+                if not selected and reports[score.key] then selected = score end
+            end
+        end
+        if kill and (board.Kill(kill.id) ~= kill or kill.isVoid) then kill = nil end
+        players.month.SetLabel(Theme.MonthName(month))
+        players.list.Set(list, FillPlayer(reports, board))
+        players.empty:SetShown(#list == 0)
+
+        local ban = selected and board.BanOf(selected.key, month)
+        local open = selected and reports[selected.key] or {}
+        local kills = selected and board.KillsOf(selected.key, month) or {}
+        card.name:SetText(selected and "|cffffd98a" .. selected.name .. "|r" or "Pick a player")
+        card.stats:SetText(selected and string.format("%s, %s, %s in %s", ns.Util.CountOf(math.max(0, selected.points), "point"),
+            ns.Util.CountOf(selected.kills, "kill"), ns.Util.CountOf(selected.assists, "assist"), Theme.MonthName(month))
+            or "Their reports and kills show up here.")
+        card.status:SetText(selected and StatusText(ban, open) or "")
+        local mayBan = selected ~= nil and moderation.MayBan(selected.key)
+        card.ban:SetShown(mayBan and not ban)
+        card.lift:SetShown(mayBan and ban ~= nil)
+
+        reportList.Set(open, FillReport)
+        reportList.empty:SetShown(#open == 0)
+        reportList.empty:SetText(selected and "Nobody reported this player." or "Reports show up here.")
+        reportList.dismiss:SetEnabled(#open > 0)
+
+        killList.Set(kills, FillKill)
+        killList.empty:SetShown(#kills == 0)
+        killList.empty:SetText(selected and "No kills of their own. They helped others." or "Kills show up here.")
+        killList.cancel:SetEnabled(kill ~= nil and board.Result(month) == nil)
+    end
+
+    -- Refresh: settings ------------------------------------------------------------------------
+
+    local function ShowPlan(board)
         local nextMonth = calendar.MonthAfter(calendar.Month(calendar.Now()))
-        local amounts = repo.Board().Plan(nextMonth) or rewards.Plan(calendar.Month(calendar.Now())) or { 0, 0, 0 }
+        local amounts = board.Plan(nextMonth) or rewards.Plan(calendar.Month(calendar.Now())) or { 0, 0, 0 }
         -- The boxes only change with the saved amounts, so a refresh does not undo what is being typed.
         local key = nextMonth .. table.concat(amounts, "/") .. tostring(repo.IsDemo())
         if key ~= shownPlan then
@@ -267,20 +378,39 @@ function ns.CreateGuildManage(deps)
             for place, box in ipairs(plan.boxes) do box:SetText(tostring(amounts[place])) end
         end
         local active, saved = rewards.ActiveMembers(), rewards.Plan(nextMonth)
+        plan.month:SetText("Rewards for " .. Theme.MonthName(nextMonth))
         plan.save:SetEnabled(active >= rewards.ACTIVE_MEMBERS)
         if active < rewards.ACTIVE_MEMBERS then
-            plan.hint:SetText(string.format("Needs %d active members with GrudgeHyper. You have %d so far.", rewards.ACTIVE_MEMBERS, active))
+            plan.hint:SetText(string.format("Rewards need %d active members with GrudgeHyper. You have %d so far.", rewards.ACTIVE_MEMBERS, active))
         else
-            plan.hint:SetText(string.format("Gold for %s. %s", Theme.MonthName(nextMonth), saved and "Set: " .. rewards.PlanText(saved) .. "." or "Not set yet."))
+            plan.hint:SetText((saved and "Saved: " .. rewards.PlanText(saved) .. "." or "Not set yet.")
+                .. " You can change it until the month begins. You pay the rewards yourself.")
         end
-        plan.recruiting:SetChecked(repo.Board().IsRecruiting())
-        local pending = rewards.ToApprove()
-        plan.approve:SetEnabled(pending ~= nil)
-        plan.approve:SetText(pending and "Approve " .. Theme.MonthName(pending.month) or "Nothing to Approve")
+        recruiting.check:SetChecked(board.IsRecruiting())
     end
 
-    function section.Refresh()
-        local board, isMaster = repo.Board(), moderation.IsMaster()
+    local function ShowApproval()
+        local pending = rewards.ToApprove()
+        approval.title:SetText(pending and Theme.MonthName(pending.month) or "Nothing to approve")
+        for place, line in ipairs(approval.places) do
+            local winner = pending and pending.winners[place]
+            line.medal:SetShown(winner ~= nil)
+            line.place:SetShown(winner ~= nil)
+            line.name:SetText(winner and string.format("%s |cff9c907a%s|r", winner.name, ns.Util.CountOf(winner.points, "point")) or "")
+            line.gold:SetText(winner and "|cffffc864" .. pending.plan[place] .. "g|r" or "")
+        end
+        if pending and #pending.winners == 0 then
+            approval.places[1].name:SetText(string.format("|cff9c907aNobody reached %d points.|r", rewards.MIN_POINTS))
+        end
+        approval.text:SetText(pending
+            and "Approving tells the whole guild who won. It can't be changed afterwards. Winners are then asked whether you paid them."
+            or "When a month with rewards ends, its winners show up here for you to approve.")
+        approval.approve:SetShown(pending ~= nil)
+        approval.approve:SetText(pending and "Approve " .. Theme.MonthName(pending.month) or "")
+    end
+
+    function reportsPage.Refresh()
+        local board = repo.Board()
         if not board then return end
         local current = calendar.Month(calendar.Now())
         -- Last month first while it waits for approval.
@@ -288,26 +418,24 @@ function ns.CreateGuildManage(deps)
             local pending = rewards.ToApprove()
             month = pending and pending.month or current
         end
-        local ranking, reports = board.Ranking(month, true), moderation.Reports(month)
-        selected = nil
-        for _, score in ipairs(ranking) do
-            if score.key == view.guildPlayer then selected = score end
-        end
-        if kill and (board.Kill(kill.id) ~= kill or kill.isVoid) then kill = nil end
-        monthField.SetLabel(Theme.MonthName(month))
-        players.Set(ranking, FillPlayer(reports, board))
-        noPlayers:SetShown(#ranking == 0)
-        detail.banMonth:SetText("Ban for " .. Theme.MonthName(month))
-        ShowDetail(board, reports, isMaster)
-        ShowPlan(isMaster)
+        ShowPlayers(board)
     end
 
+    function settingsPage.Refresh()
+        local board = repo.Board()
+        if not board then return end
+        ShowPlan(board)
+        ShowApproval()
+    end
+
+    function reportsPage.SetShown(isShown) reportsPage.frame:SetShown(isShown) end
+    function settingsPage.SetShown(isShown) settingsPage.frame:SetShown(isShown) end
+
     --- Another guild, or the demo: start again.
-    function section.Reset()
+    function manage.Reset()
         month, selected, kill, shownPlan, view.guildPlayer = nil, nil, nil, nil, nil
     end
 
-    function section.SetShown(isShown) page:SetShown(isShown) end
-
-    return section
+    manage.reports, manage.settings = reportsPage, settingsPage
+    return manage
 end

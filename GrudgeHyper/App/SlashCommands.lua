@@ -62,7 +62,7 @@ function ns.CreateSlashCommands(deps)
         end,
         ["guild master"] = function()
             deps.wanted.ToggleDemo(true)
-            deps.view.guildPage = "manage"
+            deps.view.guildPage = "reports"
             window.ShowTab("guild")
         end,
         nominate = deps.wanted.NominateTarget,

@@ -52,25 +52,6 @@ function ns.CreateWidgets()
         return text
     end
 
-    function widgets.CreateSectionHeader(parent, x, y, width, title)
-        local box = CreateFrame("Frame", nil, parent)
-        box:SetSize(width, 20)
-        box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-        local line = box:CreateTexture(nil, "ARTWORK")
-        line:SetHeight(1)
-        line:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
-        line:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-        line:SetColorTexture(0.76, 0.58, 0.24, 0.55)
-        local pip = box:CreateTexture(nil, "OVERLAY")
-        pip:SetSize(6, 6)
-        pip:SetPoint("LEFT", box, "LEFT", 0, 1)
-        pip:SetTexture(ROUND_MASK)
-        pip:SetVertexColor(0.95, 0.76, 0.34, 0.90)
-        local label = widgets.CreateText(box, "GameFontNormal", "LEFT", pip, "RIGHT", 6, 1, math.max(40, width - 16))
-        label:SetText("|cfff0d394" .. tostring(title) .. "|r")
-        return box
-    end
-
     function widgets.CreateInset(parent, x, y, width, height)
         local inset = CreateFrame("Frame", nil, parent, "BackdropTemplate")
         inset:SetSize(width, height)

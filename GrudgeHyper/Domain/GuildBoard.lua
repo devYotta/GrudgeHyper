@@ -307,7 +307,7 @@ function GuildBoard.Replay(events, calendar)
         local ban = BanOf(event.playerKey, event.month)
         if ban and (ban.isOpen or event.isOpen == 0) then return "banned" end
         return function()
-            table.insert(Sub(bans, event.playerKey), { month = event.month, isOpen = event.isOpen == 1, reason = event.reason })
+            table.insert(Sub(bans, event.playerKey), { month = event.month, isOpen = event.isOpen == 1, reason = event.reason, name = event.player })
         end
     end
 
@@ -401,6 +401,17 @@ function GuildBoard.Replay(events, calendar)
     function board.PointsOf(id) return points[id] or 0 end
 
     function board.BanOf(playerKey, month) return BanOf(playerKey, month) end
+
+    --- Players banned in a month: { key, name, ban }
+    function board.Banned(month)
+        local list = {}
+        for key in pairs(bans) do
+            local ban = BanOf(key, month)
+            if ban then list[#list + 1] = { key = key, name = ban.name, ban = ban } end
+        end
+        table.sort(list, function(a, b) return a.key < b.key end)
+        return list
+    end
     function board.IsRecruiting() return isRecruiting end
     function board.Plan(month) return plans[month] end
     function board.Result(month) return results[month] end

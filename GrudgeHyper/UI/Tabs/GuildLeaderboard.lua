@@ -49,7 +49,7 @@ function ns.CreateGuildLeaderboard(deps)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
         months = widgets.CreateDropdown(page, {
-            width = 312, caption = "Month:",
+            width = 260, caption = "Month:",
             options = function()
                 local current = ThisMonth()
                 local previous = calendar.MonthBefore(current)

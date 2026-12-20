@@ -12,6 +12,7 @@ local BADGE_SIDES = {
 --- deps: widgets, dialogs, settings, servers, rulesets, sounds, killBanner, badges, maintenance, vengeance
 function ns.CreateConfigTab(deps)
     local widgets, dialogs, settings, servers = deps.widgets, deps.dialogs, deps.settings, deps.servers
+    local Shared = ns.VengeanceUI
     local rulesets, sounds, killBanner, badges = deps.rulesets, deps.sounds, deps.killBanner, deps.badges
     local maintenance, vengeance = deps.maintenance, deps.vengeance
     local tab = { id = "config" }
@@ -53,8 +54,8 @@ function ns.CreateConfigTab(deps)
     -- Left pane: ruleset and characters ------------------------------------------------------------
 
     local function BuildRulesetPane()
-        widgets.CreateSectionHeader(panel, 0, 0, 408, "Ruleset & Characters")
-        local pane = widgets.CreateInset(panel, 0, -28, 408, 158)
+        Shared.CreateHeading(widgets, panel, 0, 0, 408, "RULESET & CHARACTERS")
+        local pane = Shared.CreatePanel(widgets, panel, 0, -32, 408, 154)
         rulesetStatus = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -10, 380)
         characterStatus = widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -26, 380)
 
@@ -82,8 +83,8 @@ function ns.CreateConfigTab(deps)
     end
 
     local function BuildBadgePane()
-        widgets.CreateSectionHeader(panel, 0, -196, 408, "Badge Beside Your Target")
-        local pane = widgets.CreateInset(panel, 0, -222, 408, 72)
+        Shared.CreateHeading(widgets, panel, 0, -194, 408, "BADGE BESIDE YOUR TARGET")
+        local pane = Shared.CreatePanel(widgets, panel, 0, -226, 408, 68)
         AddCheckbox(pane, 12, -5, "showTargetBadge", "For grudges", 90)
         AddCheckbox(pane, 140, -5, "vhTargetStatus", "For rivals", 90)
         widgets.CreateButton(pane, 100, "Preview", function() badges.Preview() end)
@@ -104,8 +105,8 @@ function ns.CreateConfigTab(deps)
     -- Right pane: alerts and sound -----------------------------------------------------------------
 
     local function BuildAlertsPane()
-        widgets.CreateSectionHeader(panel, 420, 0, 408, "Alerts & Sounds")
-        local pane = widgets.CreateInset(panel, 420, -28, 408, 266)
+        Shared.CreateHeading(widgets, panel, 420, 0, 408, "ALERTS & SOUNDS")
+        local pane = Shared.CreatePanel(widgets, panel, 420, -32, 408, 262)
         AddCheckbox(pane, 12, -8, "playTargetSound", "Play a sound when you target a grudge (30s cooldown)")
         AddCheckbox(pane, 12, -36, "announceTargetInChat", "Chat message when you target a grudge (30s cooldown)")
         AddCheckbox(pane, 12, -64, "announceMouseoverInChat", "Chat message when you mouse over a grudge (30s cooldown)")
@@ -177,8 +178,8 @@ function ns.CreateConfigTab(deps)
     }
 
     local function BuildDataPane()
-        widgets.CreateSectionHeader(panel, 0, -306, 828, "History, Vengeance Hall & Saved Data")
-        local pane = widgets.CreateInset(panel, 0, -334, 828, 128)
+        Shared.CreateHeading(widgets, panel, 0, -304, 828, "HISTORY, VENGEANCE HALL & SAVED DATA")
+        local pane = Shared.CreatePanel(widgets, panel, 0, -336, 828, 126)
         BuildRetentionSlider(pane)
         AddCheckbox(pane, 316, -8, "vhNotifications", "Pop-ups (ranks, debts, achievements)", 236)
         local guildBox = AddCheckbox(pane, 316, -36, "shareGuild", "Guild sharing (hunt, rallies, rewards)", 236)
