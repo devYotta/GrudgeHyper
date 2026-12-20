@@ -62,7 +62,7 @@ Register("alerts", ns.CreateAlertService,
 Register("maintenance", ns.CreateMaintenanceService,
     { "database", "servers", "players", "journal", "sessions", "rulesets", "environment", "vengeance", "bus", "log" })
 Register("diagnostics", ns.CreateDiagnosticsService,
-    { "database", "servers", "players", "units", "layers", "encounters", "environment", "deaths", "fights", "rivals",
+    { "database", "servers", "rulesets", "players", "units", "layers", "encounters", "environment", "deaths", "fights", "rivals",
       "vengeanceRepo", "gameEvents", "safeApi", "log" })
 
 -- Presentation -------------------------------------------------------------------------------------

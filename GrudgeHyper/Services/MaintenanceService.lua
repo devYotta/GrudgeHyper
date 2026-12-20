@@ -10,18 +10,22 @@ function ns.CreateMaintenanceService(deps)
     local vengeance, bus, log = deps.vengeance, deps.bus, deps.log
     local maintenance = {}
 
-    -- Everything that must happen after the root table was opened or swapped.
-    local function Reinitialize()
+    local function Prepare()
         rulesets.Initialize()
         environment.RefreshZone()
-        rulesets.RegisterCharacter()
         vengeance.Prepare()
     end
 
-    --- First open at ADDON_LOADED.
+    -- Everything that must happen after the root table was swapped.
+    local function Reinitialize()
+        Prepare()
+        rulesets.RegisterCharacter()
+    end
+
+    --- First open at ADDON_LOADED. The character is registered at login, when the ruleset is certain.
     function maintenance.Open()
         local imported = database.Open()
-        Reinitialize()
+        Prepare()
         if imported then
             log.Print("Imported your CamelGrudge data. The original is untouched. You can disable CamelGrudge now, so the two don't track the same kills.")
         end

@@ -58,6 +58,8 @@ function ns.CreateDiagnosticsService(deps)
             last and string.format("table=%s raw=%d named=%d identified=%d", tostring(last.tableReturned), last.rawEvents,
                 last.namedEvents, last.identified)
                 or "no death read yet")
+        log.Printf("Debug (ruleset): active=%s (%s) | game rules: %s", servers.ActiveKey(),
+            deps.rulesets.IsManual() and "chosen" or "detected", deps.rulesets.Describe())
         log.Print("Debug (last revenge fight): " .. deps.fights.LastResult())
         log.Printf("Debug (restrictions): logging=%s | secretRestrictions=%s | C_RestrictedActions=%s | C_PvP=%s | canDisplayHonorableKills=%s",
             LoggingState(), Ask(C_Secrets, "HasSecretRestrictions"), tostring(type(C_RestrictedActions) == "table"),

@@ -408,6 +408,32 @@ Test("dropdown: one field with caption, value and arrow; opens, closes and repor
     NoErrors(world)
 end)
 
+Test("ruleset: follows the server of the character", function()
+    local function Login(rules, db, early)
+        local world = NewWorld(); world.ns = {}; world.env.GrudgeHyperDB = db
+        world.env.Enum = world.env.Enum or {}; world.env.Enum.GameRule = { PvPRuleset = 1, RPRuleset = 2, HardcoreRuleset = 3 }
+        local ready = not early
+        world.env.C_GameRules = { IsGameRuleActive = function(rule) return ready and rules[rule] == true end }
+        world:Load(ROOT .. "/GrudgeHyper", NEW_FILES, "GrudgeHyper", world.ns); world:Fire("ADDON_LOADED", "GrudgeHyper"); ready = true
+        world:Fire("PLAYER_LOGIN"); world:Fire("PLAYER_ENTERING_WORLD"); NoErrors(world)
+        return world, DB(world)
+    end
+    for expected, rules in pairs({ PVP = { true }, PVE = {}, RP = { false, true }, RPPVP = { true, true }, HARDCORE = { false, false, true } }) do
+        for _, early in ipairs({ false, true }) do
+            local _, db = Login(rules, { schema = 2, lastServer = "PVP", servers = {} }, early)
+            Equal(db.lastServer, expected); local name = next(db.servers[expected].characters); True(name, "character filed under " .. expected)
+            if expected ~= "PVP" then True(not db.servers.PVP or next(db.servers.PVP.characters) == nil, "not filed under PVP") end
+        end
+    end
+    -- A choice lasts on the kind of server it was made on.
+    local world, db = Login({ false, true }, nil)
+    world:Slash("/ghyper", ""); Bookmark(world, "config"); Click(world, "Ruleset:"); Click(world, "HARDCORE"); Equal(db.lastServer, "HARDCORE")
+    local _, again = Login({ false, true }, db, true); Equal(again.lastServer, "HARDCORE"); Equal(again.manualServerOverride, true)
+    local _, other = Login({ true }, again); Equal(other.lastServer, "PVP"); Equal(other.manualServerOverride, false)
+    world = Login({}, { schema = 2, lastServer = "PVP", manualServerOverride = true, servers = {} }); Equal(DB(world).lastServer, "PVE", "a choice from an older version")
+    world:Slash("/ghyper", "debug"); NoErrors(world)
+end)
+
 Test("config: every option is saved and takes effect", function()
     local world = New()
     Target(world, Enemy("Stabby")); world:Slash("/grudge", "x")

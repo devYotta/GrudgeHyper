@@ -66,7 +66,7 @@ function ns.CreateEventRouter(deps)
         units.RefreshPlayerFaction()
         Initialize() -- only if ADDON_LOADED was missed
         environment.RefreshZone()
-        rulesets.RegisterCharacter()
+        rulesets.OnLogin()
         bus.Publish(E.TARGET_STALE)
         log.Printf("Version %s loaded for %s (%s). Type /ghyper to open it, or /grudge \"note\" to mark your target.",
             ns.VERSION, servers.OwnCharacterName(), servers.ActiveKey())
