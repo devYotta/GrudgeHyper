@@ -322,6 +322,14 @@ Assets.KB_EMBER = BANNER .. "Ember"
 
 local TARGET = ns.MEDIA_PATH .. "TargetBadge\\"
 
+-- Small round medallion that marks an enemy player in a fantasy game, front view: a guild banner with a skull
+-- on it, hanging from two crossed spears. It stands for an enemy the whole guild is hunting. Main color emerald
+-- green with gold trim. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top
+-- left. Slim black iron rim, 110 to 116 pixels across. One bold, simple shape in the middle with high contrast,
+-- because it is shown at only 41 x 41 pixels. Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_GUILD = TARGET .. "Emblems\\GuildBounty"
+
 -- Small round medallion that marks an enemy player in a fantasy game, front view: a crowned skull with
 -- ghost-blue fire in its eyes. It stands for an arch-enemy, and is the most ornate of its set. Main color ghost
 -- blue. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. Slim

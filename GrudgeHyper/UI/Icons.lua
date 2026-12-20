@@ -16,6 +16,7 @@ Icons.TABS = {
     encounters = "icon_scenarios",
     deaths = "INV_Misc_Bone_HumanSkull_01",
     grudge = "ability_hunter_snipershot",
+    guild = "inv_shirt_guildtabard_01",
     config = "inv_10_engineering_manufacturedparts_gear_firey",
 }
 
@@ -61,6 +62,7 @@ local STAND_INS = {
     [Assets.KB_EMBLEM_COMEBACK] = "INV_Sword_27",
     [Assets.KB_EMBLEM_GIANT] = "ability_hunter_snipershot",
     [Assets.KB_EMBLEM_NEMESIS] = "ability_rogue_deadlybrew",
+    [Assets.TB_EMBLEM_GUILD] = Assets.KB_EMBLEM_GIANT,
     [Assets.TB_EMBLEM_NEMESIS] = Assets.KB_EMBLEM_NEMESIS,
     [Assets.TB_EMBLEM_WANTED] = Assets.KB_EMBLEM_REVENGE,
     [Assets.TB_EMBLEM_RIVAL] = Assets.KB_EMBLEM_STREAK,

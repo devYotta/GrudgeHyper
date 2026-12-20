@@ -160,6 +160,17 @@ function ns.CreateUnitInspector(deps)
         return not api.IsReadable(reason)
     end
 
+    --- Whether a player ("First Surname") is in the user's group or raid.
+    function units.IsGroupedWith(fullName)
+        for _, group in ipairs({ { "party", 4 }, { "raid", 40 } }) do
+            for i = 1, group[2] do
+                local unit = group[1] .. i
+                if units.Exists(unit) and units.FullName(unit) == fullName then return true end
+            end
+        end
+        return false
+    end
+
     local function IsHostileBy(query, unit)
         local ok, hostile = api.Call(query, "player", unit)
         return ok and api.IsReadable(hostile) and hostile == true

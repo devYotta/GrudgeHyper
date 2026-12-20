@@ -10,15 +10,17 @@ local HELP = {
     "/ghyper banner previews the kill banner, a different one each time. Pick one with a number:",
     "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Giant, 5 Nemesis, 6 Comeback",
     "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
-    "/ghyper badge 1 Nemesis, 2 Wanted, 3 Rival, 4 Grudge, 5 Avenged, 6 Pardoned",
+    "/ghyper badge 1 Guild Bounty, 2 Nemesis, 3 Wanted, 4 Rival, 5 Grudge, 6 Avenged, 7 Pardoned",
+    "/ghyper guild opens the Guild tab, /ghyper guild demo fills it with an example",
+    "/ghyper nominate puts your target on your guild's Most Wanted list",
     "/ghyper profile shows the GrudgeHyper profile of your target, or your own",
     "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
     "/ghyper debug, probe, log and trace help with troubleshooting",
     "/ghyper net tests the connection to your target and your guild, /ghyper net burst tests its speed",
 }
 
---- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, maintenance, diagnostics,
----       vengeance, identity, log
+--- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, maintenance,
+---       diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
     local killBanner, maintenance, diagnostics = deps.killBanner, deps.maintenance, deps.diagnostics
@@ -45,6 +47,12 @@ function ns.CreateSlashCommands(deps)
         banner = killBanner.Preview,
         badge = badges.Preview,
         profile = deps.profilePanel.Run,
+        guild = function() window.ShowTab("guild") end,
+        ["guild demo"] = function()
+            deps.wanted.ToggleDemo()
+            window.ShowTab("guild")
+        end,
+        nominate = deps.wanted.NominateTarget,
         net = deps.networkTest.Run,
         ["net burst"] = deps.networkTest.Burst,
         vp = vengeance.PrintSummary,

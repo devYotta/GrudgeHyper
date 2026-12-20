@@ -162,7 +162,7 @@ function Mock.NewWorld(start)
     env.SOUNDKIT = { PVP_ENTERQUEUE = 8458, READY_CHECK = 8960 }
     env.COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)"
     env.SELFKILLOTHER = "You have slain %s!"
-    env.date = function(format, t) return os.date("!" .. format, t or world.now) end
+    env.date = function(format, t) return os.date("!" .. format:gsub("^!", ""), t or world.now) end
     env.time = function(parts) return parts and UtcTime(parts) or world.now end
     env.CreateFrame = function(kind, name, parent, template)
         local frame = NewWidget(world, kind, parent, template)

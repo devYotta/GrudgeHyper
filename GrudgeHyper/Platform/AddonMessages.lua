@@ -7,7 +7,7 @@ local PREFIX = "GrudgeHyper"
 local BURST, PER_SECOND = 5, 1       -- well below the game's own limit of 10 at once, then 1 per second
 local MAX_WAITING = 40
 local MAX_ATTEMPTS, RETRY_SECONDS = 3, 2
-local MAX_PER_SENDER = 40            -- accepted from one player per minute
+local MAX_PER_SENDER = 90            -- accepted from one player per minute
 
 -- Results of SendAddonMessage (Enum.SendAddonMessageResult).
 local RESULTS = {

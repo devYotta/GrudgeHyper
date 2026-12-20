@@ -27,6 +27,7 @@ ns.DEFAULTS = {
     -- Other players
     shareProfile = true,      -- rank, points and achievements for players who hover over or inspect the user
     profileNoticeShown = false,
+    shareGuild = false,       -- Most Wanted and the leaderboard, with guildmates who turned it on as well
     -- Window and minimap
     minUiAlpha = 0.45,
     maxUiAlpha = 1.00,

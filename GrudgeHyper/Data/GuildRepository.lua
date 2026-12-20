@@ -1,0 +1,129 @@
+-- GrudgeHyper Data/GuildRepository.lua
+-- Guild events of the user's guild, saved per ruleset and guild. Only confirmed events are saved and count:
+-- events that 3 other members stored, or that two different members passed on later.
+local _, ns = ...
+
+local GuildBoard = ns.GuildBoard
+local MAX_EVENTS, MAX_WAITING = 3000, 600
+local DAY = 86400
+
+--- deps: servers, units, calendar
+function ns.CreateGuildRepository(deps)
+    local servers, units, calendar = deps.servers, deps.units, deps.calendar
+    local opened = setmetatable({}, { __mode = "k" }) -- stores checked this session
+    local waiting, waitingStore = {}, nil -- ID and content -> { event, source }: passed on by one member
+    local board, boardStore
+    local demo
+    local repo = {}
+
+    -- Removes old and malformed events, and makes sure both tables exist.
+    local function Open(store)
+        local events = {}
+        for _, saved in pairs(type(store.events) == "table" and store.events or {}) do
+            local event = GuildBoard.Copy(saved)
+            if event and calendar.IsKept(event.time) then events[event.id] = event end
+        end
+        store.events = events
+        store.seen = type(store.seen) == "table" and store.seen or {}
+    end
+
+    function repo.IsDemo() return demo ~= nil end
+
+    --- Name of the user's guild, or nil.
+    function repo.GuildName()
+        return demo and "Demo Guild" or units.Guild("player")
+    end
+
+    --- { events, seen } of the user's guild, or nil without a guild or open saved data.
+    function repo.Store()
+        if demo then return demo end
+        local server, guild = servers.Active(), units.Guild("player")
+        if not server or not guild then return nil end
+        server.guilds = type(server.guilds) == "table" and server.guilds or {}
+        local store = server.guilds[guild]
+        if type(store) ~= "table" then
+            store = {}
+            server.guilds[guild] = store
+        end
+        if not opened[store] then
+            opened[store] = true
+            Open(store)
+        end
+        if waitingStore ~= store then waiting, waitingStore = {}, store end
+        return store
+    end
+
+    --- The list and scores, rebuilt after a change. Nil without a guild.
+    function repo.Board()
+        local store = repo.Store()
+        if not store then return nil end
+        if not board or boardStore ~= store then
+            board, boardStore = GuildBoard.Replay(store.events, calendar), store
+        end
+        return board
+    end
+
+    function repo.Event(id)
+        local store = repo.Store()
+        return store and store.events[id] or nil
+    end
+
+    --- Number of events that need a second member to confirm them.
+    function repo.Waiting()
+        return demo and 0 or ns.Util.Count(waiting)
+    end
+
+    --- source: canonical name of the member who passed the event on, nil when 3 members stored it live.
+    --- Returns "new", "waiting" (one member has it), "known", "conflict" (other content) or "full".
+    function repo.Add(event, source)
+        local store = repo.Store()
+        if not store then return "full" end
+        local id = event.id
+        local known, hash = store.events[id], GuildBoard.Hash(event)
+        if known then return GuildBoard.Hash(known) == hash and "known" or "conflict" end
+        local key = id .. ":" .. hash
+        if source and (not waiting[key] or waiting[key].source == source) then
+            if not waiting[key] and ns.Util.Count(waiting) >= MAX_WAITING then return "full" end
+            waiting[key] = { event = event, source = source }
+            return "waiting"
+        end
+        if ns.Util.Count(store.events) >= MAX_EVENTS then return "full" end
+        store.events[id], board = event, nil
+        for other, entry in pairs(waiting) do
+            if entry.event.id == id then waiting[other] = nil end
+        end
+        return "new"
+    end
+
+    --- Number of confirmed events and a sum of their contents, overall and per day: total, days[day] = { count, sum }
+    function repo.Summary()
+        local total, days = { count = 0, sum = 0 }, {}
+        local store = repo.Store()
+        for _, event in pairs(store and store.events or {}) do
+            if calendar.IsKept(event.time) then
+                local day, hash = math.floor(event.time / DAY), GuildBoard.Hash(event)
+                days[day] = days[day] or { count = 0, sum = 0 }
+                for _, part in ipairs({ total, days[day] }) do
+                    part.count, part.sum = part.count + 1, (part.sum + hash) % 2147483647
+                end
+            end
+        end
+        return total, days
+    end
+
+    function repo.EventsOfDay(day)
+        local events, store = {}, repo.Store()
+        for _, event in pairs(store and store.events or {}) do
+            if math.floor(event.time / DAY) == day then events[#events + 1] = event end
+        end
+        return events
+    end
+
+    --- Example events that are never saved or sent. Nil returns to the real data.
+    function repo.SetDemo(events)
+        demo = events and { events = events, seen = {} } or nil
+        board = nil
+    end
+
+    return repo
+end

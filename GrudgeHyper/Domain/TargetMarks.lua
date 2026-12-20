@@ -16,6 +16,13 @@ local function Bounty(f) return string.format("Bounty: %d VP", f.bounty) end
 --   rgb: color of the heading, glow and lines    pulse: the glow breathes    sample: facts for the preview
 TargetMarks.KINDS = {
     {
+        id = "GUILD", rgb = { 0.36, 0.90, 0.52 }, pulse = true,
+        matches = function(f) return f.guildBy ~= nil end,
+        heading = function() return "GUILD BOUNTY" end,
+        line = function(f) return "Nominated by " .. f.guildBy end,
+        sample = { guildBy = "a guildmate", isGrudge = true },
+    },
+    {
         id = "NEMESIS", rgb = { 0.45, 0.78, 1.00 }, pulse = true,
         matches = function(f) return f.title == "ARCH" or f.title == "ETERNAL" end,
         heading = function(f) return f.title == "ETERNAL" and "ETERNAL ENEMY" or "ARCH-NEMESIS" end,
@@ -63,12 +70,12 @@ TargetMarks.KINDS = {
     },
 }
 
---- facts: { title, kills, deaths, debts, bounty, settled, pardoned, isGrudge, note }. title is an ID from
---- VengeanceRules.NemesisTitle. Anything unknown may be left out.
+--- facts: { title, kills, deaths, debts, bounty, settled, pardoned, isGrudge, note, guildBy }. title is an ID from
+--- VengeanceRules.NemesisTitle, guildBy the member who put them on the guild's Most Wanted list. Anything unknown may be left out.
 --- Returns { id, rgb, pulse, marked, heading, line }, or nil for a player who needs no badge. marked: the player is
 --- on the Grudge List although the badge is about something else.
 function TargetMarks.Describe(facts)
-    local f = { title = facts.title or "", isGrudge = facts.isGrudge == true, note = facts.note or "" }
+    local f = { title = facts.title or "", isGrudge = facts.isGrudge == true, note = facts.note or "", guildBy = facts.guildBy }
     for _, field in ipairs({ "kills", "deaths", "debts", "bounty", "settled", "pardoned" }) do
         f[field] = Util.Number(facts[field], 0)
     end

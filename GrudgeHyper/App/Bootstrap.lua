@@ -23,6 +23,7 @@ Register("layers", ns.CreateLayerTracker, { "units", "clock", "bus" })
 Register("environment", ns.CreatePvPEnvironment, { "safeApi" })
 Register("deathRecap", ns.CreateDeathRecap, { "safeApi", "identity", "units" })
 Register("meter", ns.CreateDamageMeter, { "safeApi", "identity", "units" })
+Register("calendar", ns.CreateGuildCalendar, { "safeApi", "clock" })
 Register("gameEvents", ns.CreateGameEvents, { "log" })
 Register("messages", ns.CreateAddonMessages, { "safeApi", "identity", "environment", "clock", "log" })
 
@@ -33,6 +34,7 @@ Register("servers", ns.CreateServerRepository, { "database", "identity", "units"
 Register("players", ns.CreatePlayerRepository, { "database", "servers", "identity", "settings", "clock" })
 Register("journal", ns.CreateJournalRepository, { "database", "servers", "settings" })
 Register("vengeanceRepo", ns.CreateVengeanceRepository, { "servers", "clock", "log" })
+Register("guildRepo", ns.CreateGuildRepository, { "servers", "units", "calendar" })
 
 -- Services -----------------------------------------------------------------------------------------
 Register("sounds", ns.CreateSoundPlayer, { "safeApi", "clock", "settings" })
@@ -62,6 +64,10 @@ Register("profiles", ns.CreateProfileService,
     { "messages", "vengeanceRepo", "progress", "identity", "units", "settings", "clock", "bus", "log" })
 Register("networkTest", ns.CreateNetworkTestService,
     { "messages", "units", "identity", "safeApi", "settings", "clock", "log" })
+Register("guildSync", ns.CreateGuildSyncService,
+    { "messages", "guildRepo", "calendar", "identity", "units", "settings", "clock", "bus", "log" })
+Register("wanted", ns.CreateWantedService,
+    { "guildRepo", "guildSync", "calendar", "identity", "units", "clock", "bus", "log" })
 Register("maintenance", ns.CreateMaintenanceService,
     { "database", "servers", "players", "journal", "rulesets", "environment", "vengeance", "bus", "log" })
 Register("diagnostics", ns.CreateDiagnosticsService,
@@ -73,7 +79,7 @@ Register("widgets", ns.CreateWidgets)
 Register("view", ns.CreateViewState, { "bus" })
 Register("dialogs", ns.CreateDialogs, { "widgets", "grudges", "identity", "settings", "log" })
 Register("badges", ns.CreateTargetBadges,
-    { "widgets", "players", "queries", "rivals", "identity", "units", "settings", "database",
+    { "widgets", "players", "queries", "rivals", "wanted", "identity", "units", "settings", "database",
       "safeApi", "clock", "bus" })
 Register("toast", ns.CreateToast, { "widgets", "settings", "clock", "bus" })
 Register("killBanner", ns.CreateKillBanner,
@@ -88,24 +94,25 @@ Register("deathsTab", ns.CreateDeathsTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "journal", "servers", "identity", "units", "log",
       "clock", "deathRecap" })
 Register("grudgeTab", ns.CreateGrudgeTab,
-    { "widgets", "dialogs", "view", "players", "queries", "grudges", "servers", "identity" })
+    { "widgets", "dialogs", "view", "players", "queries", "grudges", "wanted", "servers", "identity" })
+Register("guildTab", ns.CreateGuildTab, { "widgets", "wanted", "guildRepo", "guildSync", "calendar", "settings" })
 Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity" })
 Register("configTab", ns.CreateConfigTab,
     { "widgets", "dialogs", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "maintenance", "vengeance" })
 Register("window", ns.CreateMainWindow,
     { "widgets", "dialogs", "view", "settings", "servers", "log",
-      "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "configTab" })
+      "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "guildTab", "configTab" })
 Register("refresh", ns.CreateRefreshScheduler, { "bus", "window", "view" })
 Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "safeApi", "bus" })
 
 -- App ----------------------------------------------------------------------------------------------
 Register("slash", ns.CreateSlashCommands,
-    { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest",
+    { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest", "wanted",
       "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
-      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles",
+      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync",
       "profilePanel", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

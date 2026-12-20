@@ -43,12 +43,14 @@ function ns.CreateRefreshScheduler(deps)
         [E.RULESET_CHANGED] = "all", [E.DATA_RESET] = "all", [E.LOGS_CLEARED] = "all", [E.WORLD_ENTERED] = "all",
         [E.ENCOUNTERS_CHANGED] = "encounters",
         [E.LOGGING_STATE_CHANGED] = "encounters", [E.VENGEANCE_CHANGED] = "vengeance",
+        [E.GUILD_DATA_CHANGED] = "guild", [E.HUNT_STATUS_CHANGED] = "guild",
     }
     for event, tabId in pairs(DIRTY_TABS) do
         bus.Subscribe(event, function() scheduler.MarkDirty(tabId) end)
     end
     bus.Subscribe(E.SETTING_CHANGED, function(key)
         if key == "vhShowChallenges" then scheduler.MarkDirty("vengeance") end
+        if key == "shareGuild" then scheduler.MarkDirty("guild") end
     end)
 
     return scheduler

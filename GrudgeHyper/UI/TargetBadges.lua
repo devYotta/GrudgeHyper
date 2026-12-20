@@ -6,7 +6,7 @@ local _, ns = ...
 local Theme = ns.Theme
 local PREVIEW_SECONDS = 6
 
---- deps: widgets, players, queries, rivals, identity, units, settings, database, safeApi, clock, bus
+--- deps: widgets, players, queries, rivals, wanted, identity, units, settings, database, safeApi, clock, bus
 function ns.CreateTargetBadges(deps)
     local players, queries, rivals = deps.players, deps.queries, deps.rivals
     local identity, units, settings = deps.identity, deps.units, deps.settings
@@ -69,10 +69,11 @@ function ns.CreateTargetBadges(deps)
         if not key then return nil end
         local grudge = settings.Get("showTargetBadge") and players.FindGrudge(key, name, realm) or nil
         local rival = settings.Get("vhTargetStatus") and rivals.Find(key, name, realm) or nil
-        if not grudge and not rival then return nil end
+        local bounty = (settings.Get("showTargetBadge") or settings.Get("vhTargetStatus")) and deps.wanted.Find(key, name, realm) or nil
+        if not grudge and not rival and not bounty then return nil end
         local tally = players.Tally(key)
         local mark = ns.TargetMarks.Describe({
-            isGrudge = grudge ~= nil, note = grudge and OneLine(grudge.note),
+            guildBy = bounty and bounty.by, isGrudge = grudge ~= nil, note = grudge and OneLine(grudge.note),
             kills = tally.kills, deaths = tally.deaths,
             title = rival and rival.titleId, debts = rival and rival.activeCount, bounty = rival and rival.activeValue,
             settled = rival and rival.settled, pardoned = rival and rival.pardoned,
@@ -109,6 +110,7 @@ function ns.CreateTargetBadges(deps)
     end, 10)
     bus.SubscribeMany({
         E.TARGET_STALE, E.GRUDGE_CHANGED, E.VENGEANCE_CHANGED, E.RULESET_CHANGED, E.DATA_RESET, E.WORLD_ENTERED,
+        E.GUILD_DATA_CHANGED,
     }, badges.Refresh, 10)
     bus.Subscribe(E.SETTING_CHANGED, function(setting)
         if setting == "showTargetBadge" or setting == "vhTargetStatus" then

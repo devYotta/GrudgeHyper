@@ -25,6 +25,9 @@ ns.Events = {
     DATA_RESET = "DATA_RESET",
     WORLD_ENTERED = "WORLD_ENTERED",
     PROFILE_RECEIVED = "PROFILE_RECEIVED",           -- profile, isNew: first answer of this player
+    GUILD_DATA_CHANGED = "GUILD_DATA_CHANGED",       -- guild events were added, or the demo was switched
+    GUILD_EVENT_STORED = "GUILD_EVENT_STORED",       -- event, isOwn: 3 other members stored it just now
+    HUNT_STATUS_CHANGED = "HUNT_STATUS_CHANGED",     -- isOpen: can guild events be stored right now?
 }
 
 --- deps.onError(event, err): receives every subscriber error.

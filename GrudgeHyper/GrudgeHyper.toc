@@ -24,6 +24,7 @@ Platform\DeathRecap.lua
 Platform\DamageMeter.lua
 Platform\SoundPlayer.lua
 Platform\AddonMessages.lua
+Platform\GuildCalendar.lua
 
 # 3. Domain: pure rules
 Domain\Util.lua
@@ -39,6 +40,8 @@ Domain\KillMoments.lua
 Domain\TargetMarks.lua
 Domain\WireFormat.lua
 Domain\Profile.lua
+Domain\GuildBoard.lua
+Domain\GuildDemo.lua
 
 # 4. Data: SavedVariables, schema, repositories
 Data\Defaults.lua
@@ -50,6 +53,7 @@ Data\ServerRepository.lua
 Data\PlayerRepository.lua
 Data\JournalRepository.lua
 Data\VengeanceRepository.lua
+Data\GuildRepository.lua
 
 # 5. Services: use cases
 Services\RulesetService.lua
@@ -65,6 +69,8 @@ Services\RivalQueries.lua
 Services\AlertService.lua
 Services\ProfileService.lua
 Services\NetworkTestService.lua
+Services\GuildSyncService.lua
+Services\WantedService.lua
 Services\MaintenanceService.lua
 Services\DiagnosticsService.lua
 
@@ -91,6 +97,7 @@ UI\Tabs\VengeanceOverview.lua
 UI\Tabs\VengeanceRivals.lua
 UI\Tabs\VengeanceRecords.lua
 UI\Tabs\VengeanceTab.lua
+UI\Tabs\GuildTab.lua
 UI\Tabs\ConfigTab.lua
 UI\PlayerTooltip.lua
 UI\ProfilePanel.lua

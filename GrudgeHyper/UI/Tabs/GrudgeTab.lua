@@ -5,14 +5,14 @@ local _, ns = ...
 local Theme = ns.Theme
 local HISTORY_LINES = 5
 
---- deps: widgets, dialogs, view, players, queries, grudges, servers, identity
+--- deps: widgets, dialogs, view, players, queries, grudges, wanted, servers, identity
 function ns.CreateGrudgeTab(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
     local players, queries, grudges = deps.players, deps.queries, deps.grudges
     local servers, identity = deps.servers, deps.identity
     local tab = { id = "grudge" }
     local filters = { class = "ALL", zone = "ALL", titleId = "ALL", search = "" }
-    local panel, list, dossier, editButton, removeButton
+    local panel, list, dossier, editButton, removeButton, nominateButton
 
     --- plural "Classes", filter field, menu width, function returning the choices after "All ..."
     local function AddFilter(x, plural, key, menuWidth, choices)
@@ -70,6 +70,11 @@ function ns.CreateGrudgeTab(deps)
             if view.grudgeKey then grudges.Remove(view.grudgeKey) end
         end)
         removeButton:SetPoint("LEFT", editButton, "RIGHT", 12, 0)
+        nominateButton = widgets.CreateButton(inset, 140, "Nominate in Guild", function()
+            local entry = grudges.Find(view.grudgeKey)
+            if entry then deps.wanted.NominateGrudge(entry) end
+        end)
+        nominateButton:SetPoint("LEFT", removeButton, "RIGHT", 12, 0)
     end
 
     function tab.Build(parent)
@@ -132,6 +137,7 @@ function ns.CreateGrudgeTab(deps)
     local function ShowDossier(entry, counts)
         editButton:SetEnabled(entry ~= nil)
         removeButton:SetEnabled(entry ~= nil)
+        nominateButton:SetEnabled(entry ~= nil)
         if not entry then
             ShowNoSelection()
             return

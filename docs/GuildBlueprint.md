@@ -1,6 +1,6 @@
 # GrudgeHyper: Guild Features Blueprint
 
-Status: step 1 is built and passes the automated tests, but has not been tried in the game. Steps 2 to 5 are design. Date: 2026-12-20.
+Status: steps 1 and 2 are built and pass the automated tests, but have not been tried in the game. Steps 3 to 5 are design. Date: 2026-12-20.
 
 **Part 1** is the recap: what players see and the rules. **Part 2** is the blueprint: how it is built.
 
@@ -214,7 +214,7 @@ fewer than 3                     ->  event is dropped, the player is told why
 | `NOMINATE` | Adds an enemy to the list | Any member, for themselves | Yes |
 | `WITHDRAW` | Removes the sender's nomination | The nominator | Yes |
 | `KILL` | Sender killed an enemy from the list or a call | The killer | Yes |
-| `JOINED_KILL` | Sender was in the killer's group | That group member, within 60 s | Yes |
+| `JOINED` | Sender was in the killer's group | That group member, within 90 s | Yes |
 | `CALL` | Asks for assistance | The player who died | No |
 | `ACCEPT`, `CANCEL` | Helper starts or stops | The helper | No |
 | `SIGHTING` | Enemy seen, with position | Caller and helpers of that call | No |
@@ -245,9 +245,13 @@ then by ID, so every addon reaches the same score.
 1. After login, wait 5 to 20 seconds and send a summary to the guild: version, month, number of events, checksum.
 2. One member with different data answers. Others stay silent once someone has.
 3. Both compare a list of event IDs by whisper, and only missing events are sent, at most 5 messages per second.
-4. An event passed on by someone else is **provisional** until its author or a second member sends the same content.
-   Provisional events are shown, marked, and do not count for approved results.
-5. The same ID with different content is a conflict. The first version stays, and officers can see the conflict.
+4. An event passed on later counts only once **two different members** sent the same content, even when it comes from its
+   author. Until then it is not shown, not counted and not passed on, so one edited addon cannot add events afterwards.
+   The tab shows how many entries are waiting.
+5. The same ID with different content is a conflict. The first confirmed version stays.
+
+As built: members compare a checksum every 2 minutes, then the checksums of single days, and send only the days that differ
+(about 1 message per second). The "busy" message is not built: a silent member stops counting after about 5 minutes.
 
 Events are kept for the current and the previous month. Approved results and payment answers are kept for 12 months.
 
@@ -294,19 +298,19 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Platform | `WorldMap.lua` | Own position, map markers |
 | Domain | `Profile.lua` (built) | What a profile contains, checks of received ones |
 | Domain | `WireFormat.lua` (built) | Event to text and back, strict checks of fields |
-| Domain | `GuildCalendar.lua` | Month and week from server time |
-| Domain | `GuildRules.lua` | Is this event allowed? |
-| Domain | `GuildScoring.lua` | Leaderboard from events |
-| Data | `GuildRepository.lua` | Events, results, presence |
+| Platform | `GuildCalendar.lua` (built) | Month and week from server time |
+| Domain | `GuildBoard.lua` (built) | Which events are allowed, Most Wanted list and leaderboard from events |
+| Domain | `GuildDemo.lua` (built) | Example data for `/ghyper guild demo` |
+| Data | `GuildRepository.lua` (built) | Events, results, presence |
 | Data | `EncounteredGuilds.lua` | Guilds met, with date |
-| Services | `GuildSyncService.lua` | Storing, answers, catching up, hunting status |
-| Services | `WantedService.lua` | Nominations and kills |
+| Services | `GuildSyncService.lua` (built) | Storing, answers, catching up, hunting status |
+| Services | `WantedService.lua` (built) | Nominations and kills |
 | Services | `AssistService.lua` | Calls, helpers, timers, sightings |
 | Services | `RewardService.lua` | Plans, results, payment answers |
 | Services | `ModerationService.lua` | Reports, voided kills, bans |
 | Services | `ProfileService.lua` (built) | Requests, answers, profiles of this session, later guild summaries |
 | Services | `NetworkTestService.lua` (built) | `/ghyper net` |
-| UI | `Tabs/GuildTab.lua` | Tab with its pages (2.10) |
+| UI | `Tabs/GuildTab.lua` (built) | Tab with its pages (2.10) |
 | UI | `AssistWindow.lua` | Accept or decline, timers, buttons |
 | UI | `ProfilePanel.lua` (built) | Panel opened from the inspect window |
 | UI | `PlayerTooltip.lua` (built) | Two lines in the tooltip |
@@ -319,7 +323,7 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 - `MOUSEOVER_SETTLED` and `TARGET_CHANGED`: profile requests and sightings.
 - `LOGGING_STATE_CHANGED` and `environment.PauseReason()`: pausing.
 - `Domain/TargetMarks.lua`: a new kind for guild targets. Its name must differ from the existing "Wanted" badge for personal
-  Blood Debts, for example **"GUILD BOUNTY"**. This needs one new emblem image.
+  Blood Debts, so it is **"GUILD BOUNTY"** (built). It shows a stand-in until its emblem image exists.
 - `App/GameEvents.lua`: new game events for messages, roster, group and inspect.
 
 New bus events: `GUILD_DATA_CHANGED`, `HUNT_STATUS_CHANGED`, `ASSIST_CHANGED`, `PROFILE_RECEIVED`.
@@ -346,6 +350,8 @@ Profiles are remembered for the session only. Reports are stored by officers and
 delivered.
 
 ## 2.10 Guild tab pages
+
+Built so far: Overview, Most Wanted and Leaderboard share one page. The other pages follow with their steps.
 
 | Page | Content |
 |---|---|

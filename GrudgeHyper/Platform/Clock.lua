@@ -9,6 +9,11 @@ function ns.CreateClock()
         return time()
     end
 
+    --- The server's time as a timestamp, the same for every player.
+    function clock.ServerTime()
+        return type(GetServerTime) == "function" and GetServerTime() or time()
+    end
+
     function clock.Date(format, timestamp)
         return date(format, timestamp)
     end
