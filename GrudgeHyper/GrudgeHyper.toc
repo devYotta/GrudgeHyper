@@ -25,6 +25,8 @@ Platform\DamageMeter.lua
 Platform\SoundPlayer.lua
 Platform\AddonMessages.lua
 Platform\GuildCalendar.lua
+Platform\WorldMap.lua
+Platform\GroupActions.lua
 
 # 3. Domain: pure rules
 Domain\Util.lua
@@ -42,6 +44,7 @@ Domain\WireFormat.lua
 Domain\Profile.lua
 Domain\GuildBoard.lua
 Domain\GuildDemo.lua
+Domain\AssistCall.lua
 
 # 4. Data: SavedVariables, schema, repositories
 Data\Defaults.lua
@@ -71,6 +74,7 @@ Services\ProfileService.lua
 Services\NetworkTestService.lua
 Services\GuildSyncService.lua
 Services\WantedService.lua
+Services\AssistService.lua
 Services\MaintenanceService.lua
 Services\DiagnosticsService.lua
 
@@ -97,10 +101,14 @@ UI\Tabs\VengeanceOverview.lua
 UI\Tabs\VengeanceRivals.lua
 UI\Tabs\VengeanceRecords.lua
 UI\Tabs\VengeanceTab.lua
+UI\AssistText.lua
+UI\Tabs\GuildAssistance.lua
 UI\Tabs\GuildTab.lua
 UI\Tabs\ConfigTab.lua
 UI\PlayerTooltip.lua
 UI\ProfilePanel.lua
+UI\AssistWindow.lua
+UI\AssistMapPins.lua
 UI\MainWindow.lua
 
 # 7. App: composition root and game boundary

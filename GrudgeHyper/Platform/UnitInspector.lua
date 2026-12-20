@@ -160,15 +160,26 @@ function ns.CreateUnitInspector(deps)
         return not api.IsReadable(reason)
     end
 
-    --- Whether a player ("First Surname") is in the user's group or raid.
-    function units.IsGroupedWith(fullName)
+    -- The party or raid unit of a player ("First Surname"), or nil.
+    local function GroupUnit(fullName)
         for _, group in ipairs({ { "party", 4 }, { "raid", 40 } }) do
             for i = 1, group[2] do
                 local unit = group[1] .. i
-                if units.Exists(unit) and units.FullName(unit) == fullName then return true end
+                if units.Exists(unit) and units.FullName(unit) == fullName then return unit end
             end
         end
-        return false
+        return nil
+    end
+
+    function units.IsGroupedWith(fullName)
+        return GroupUnit(fullName) ~= nil
+    end
+
+    --- Like IsInSameWorld, for a group member by name.
+    function units.IsMemberInSameWorld(fullName)
+        local unit = GroupUnit(fullName)
+        if not unit then return nil end
+        return units.IsInSameWorld(unit)
     end
 
     local function IsHostileBy(query, unit)

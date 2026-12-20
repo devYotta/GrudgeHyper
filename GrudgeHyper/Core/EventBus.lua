@@ -28,6 +28,7 @@ ns.Events = {
     GUILD_DATA_CHANGED = "GUILD_DATA_CHANGED",       -- guild events were added, or the demo was switched
     GUILD_EVENT_STORED = "GUILD_EVENT_STORED",       -- event, isOwn: 3 other members stored it just now
     HUNT_STATUS_CHANGED = "HUNT_STATUS_CHANGED",     -- isOpen: can guild events be stored right now?
+    ASSIST_CHANGED = "ASSIST_CHANGED",               -- call or nil, isNew: a new call, or the user may call now
 }
 
 --- deps.onError(event, err): receives every subscriber error.

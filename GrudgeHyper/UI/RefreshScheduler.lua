@@ -44,6 +44,7 @@ function ns.CreateRefreshScheduler(deps)
         [E.ENCOUNTERS_CHANGED] = "encounters",
         [E.LOGGING_STATE_CHANGED] = "encounters", [E.VENGEANCE_CHANGED] = "vengeance",
         [E.GUILD_DATA_CHANGED] = "guild", [E.HUNT_STATUS_CHANGED] = "guild",
+        [E.ASSIST_CHANGED] = "guild",
     }
     for event, tabId in pairs(DIRTY_TABS) do
         bus.Subscribe(event, function() scheduler.MarkDirty(tabId) end)

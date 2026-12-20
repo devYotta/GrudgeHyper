@@ -9,7 +9,7 @@ local GuildBoard = {
     NOMINATIONS_PER_WEEK = 3,
     REQUIRED_COPIES = 3,       -- other members who must store an event before it counts
     JOIN_SECONDS = 90,         -- how long after a kill group members can report that they took part
-    POINTS = { KILL = 10, JOINED = 5 },
+    POINTS = { KILL = 10, JOINED = 5, AID = 8, AID_JOINED = 4 },
 }
 ns.GuildBoard = GuildBoard
 
@@ -22,8 +22,11 @@ local SCHEMA = {
     NOMINATE = { { "enemy", Name }, { "class", Class }, { "level", Level } },
     WITHDRAW = { { "enemy", Name } },
     KILL = { { "enemy", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text } },
+    AID = { { "enemy", Name }, { "caller", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text }, { "callId", Name } },
     JOINED = { { "killId", Name }, { "ownLevel", Level } },
 }
+
+GuildBoard.ReadName, GuildBoard.ReadClass = Name, Class
 
 --- A checked event from plain text fields, or nil. author: "First Surname". authorKey: canonical name.
 function GuildBoard.NewEvent(kind, author, authorKey, time, number, fields)
@@ -91,6 +94,7 @@ function GuildBoard.Replay(events, calendar)
     local nominated = {} -- month -> enemy key -> author key -> true
     local scores = {}    -- month -> author key -> score
     local kills = {}     -- event ID -> kill
+    local answered = {}  -- call ID -> true: its enemy was killed and paid
     local points = {}    -- event ID -> points it earned
     local board = { ignored = {} } -- event ID -> { reason, detail }
 
@@ -158,23 +162,40 @@ function GuildBoard.Replay(events, calendar)
             local earned = isOwn and 0 or GuildBoard.PointsFor(GuildBoard.POINTS.KILL, event.ownLevel, event.level)
             local kill = {
                 id = event.id, entry = entry, month = month, by = event.author, byKey = event.authorKey, time = event.time,
-                zone = event.zone, level = event.level, points = earned, isOwnTarget = isOwn, joined = {},
+                level = event.level, points = earned, joinPoints = GuildBoard.POINTS.JOINED, isOwnTarget = isOwn, joined = {},
             }
             kills[event.id], Sub(killed, month)[key], listed[key] = kill, kill, nil
             AddScore(event, earned, "kills")
         end
     end
 
+    -- A helper killed the enemy of a member who called for assistance.
+    function RULES.AID(event)
+        local callerKey, month = event.callId:match("^(.*):%d+$"), calendar.Month(event.time)
+        if not callerKey or callerKey == event.authorKey or answered[event.callId] then return "unlisted" end
+        return function()
+            local entry = { key = event.enemy:lower(), enemy = event.enemy }
+            local earned = IsNominator(event.authorKey, entry, month) and 0
+                or GuildBoard.PointsFor(GuildBoard.POINTS.AID, event.ownLevel, event.level)
+            answered[event.callId] = true
+            kills[event.id] = {
+                id = event.id, entry = entry, month = month, by = event.author, byKey = event.authorKey, time = event.time,
+                level = event.level, points = earned, joinPoints = GuildBoard.POINTS.AID_JOINED, callerKey = callerKey, joined = {},
+            }
+            AddScore(event, earned, "kills")
+        end
+    end
+
     function RULES.JOINED(event)
         local kill = kills[event.killId]
-        if not kill or event.authorKey == kill.byKey or kill.joined[event.authorKey]
+        if not kill or event.authorKey == kill.byKey or event.authorKey == kill.callerKey or kill.joined[event.authorKey]
             or event.time > kill.time + GuildBoard.JOIN_SECONDS then
             return "unlisted"
         end
         return function()
             kill.joined[event.authorKey] = true
             local isOwn = IsNominator(event.authorKey, kill.entry, kill.month)
-            AddScore(event, isOwn and 0 or GuildBoard.PointsFor(GuildBoard.POINTS.JOINED, event.ownLevel, kill.level), "assists")
+            AddScore(event, isOwn and 0 or GuildBoard.PointsFor(kill.joinPoints, event.ownLevel, kill.level), "assists")
         end
     end
 

@@ -1,5 +1,5 @@
 -- GrudgeHyper UI/Tabs/GuildTab.lua
--- "Guild": hunting status, the Most Wanted list and the monthly leaderboard. Without a guild, or while sharing is
+-- "Guild": hunting status and two pages, the bounties with the monthly leaderboard and the calls for help. Without a guild, or while sharing is
 -- off, it explains what the tab is for.
 local _, ns = ...
 
@@ -10,16 +10,21 @@ local MONTHS = { "January", "February", "March", "April", "May", "June", "July",
 
 local INTRO = "Hunt the same enemies as your guildmates.\n\n"
     .. "|cffffc864Most Wanted|r   Nominate enemy players, up to 3 each week. Whoever kills one earns guild points.\n\n"
+    .. "|cffffc864Calls for Help|r   When an enemy kills you, call your guild. Helpers earn points for avenging you.\n\n"
     .. "|cffffc864Leaderboard|r   A new race every month. Guild points are separate from your Vengeance Points."
 local PRIVACY = "While this is on, guildmates with GrudgeHyper see your nominations, your kills from the list with their zone and time, "
-    .. "and your guild points. Your grudges, notes and deaths stay private."
+    .. "and your guild points. When you call for help or help somebody, they also see where you died and where you saw the enemy. "
+    .. "Your grudges, notes and other deaths stay private."
 
---- deps: widgets, wanted, guildRepo, guildSync, calendar, settings
+--- deps: widgets, view, wanted, assist, guildRepo, guildSync, calendar, settings
 function ns.CreateGuildTab(deps)
     local widgets, wanted, repo = deps.widgets, deps.wanted, deps.guildRepo
+    local assist, view = deps.assist, deps.view
+    local assistance = ns.CreateGuildAssistance(deps)
     local sync, calendar, settings = deps.guildSync, deps.calendar, deps.settings
     local tab = { id = "guild" }
-    local panel, board, intro
+    local panel, board, bounties, intro
+    local pageButtons = {}
     local month -- nil: the current one
 
     local function Short(duration)
@@ -54,6 +59,19 @@ function ns.CreateGuildTab(deps)
         board.left:SetJustifyH("RIGHT")
     end
 
+    local function BuildPages()
+        for i, pageId in ipairs({ "board", "assist" }) do
+            local button = widgets.CreateSelectButton(board, 200, 26, function()
+                view.guildPage = pageId
+                tab.Refresh()
+            end)
+            button:SetPoint("TOPLEFT", board, "TOPLEFT", (i - 1) * 208, -64)
+            pageButtons[pageId] = button
+        end
+        bounties = CreateFrame("Frame", nil, board)
+        bounties:SetAllPoints()
+    end
+
     local function WantedTooltip(row, tooltip)
         local entry = row.item
         tooltip:SetText(entry.enemy, 1.00, 0.78, 0.39)
@@ -65,15 +83,15 @@ function ns.CreateGuildTab(deps)
     end
 
     local function BuildWanted()
-        widgets.CreateSectionHeader(board, 0, -68, 500, "Most Wanted")
-        board.list = widgets.CreateList(board, "GuildWantedScroll", 0, -96, 500, 326, 40, nil, WantedTooltip)
+        widgets.CreateSectionHeader(bounties, 0, -100, 500, "Most Wanted")
+        board.list = widgets.CreateList(bounties, "GuildWantedScroll", 0, -128, 500, 296, 40, nil, WantedTooltip)
         board.empty = widgets.CreateWrappedText(board.list.inset, "GameFontDisable", 20, -20, 450)
         board.empty:SetText("Nobody is wanted right now. Target an enemy player and nominate them, or pick somebody from your Grudge List.")
-        board.nominate = widgets.CreateButton(board, 180, "Nominate Your Target", wanted.NominateTarget)
+        board.nominate = widgets.CreateButton(bounties, 180, "Nominate Your Target", wanted.NominateTarget)
         board.nominate:SetPoint("TOPLEFT", board, "TOPLEFT", 0, -434)
-        board.withdraw = widgets.CreateButton(board, 170, "Withdraw Nomination", wanted.Withdraw)
+        board.withdraw = widgets.CreateButton(bounties, 170, "Withdraw Nomination", wanted.Withdraw)
         board.withdraw:SetPoint("LEFT", board.nominate, "RIGHT", 10, 0)
-        board.leave = widgets.CreateButton(board, 130, "Turn Off Sharing", function()
+        board.leave = widgets.CreateButton(bounties, 130, "Turn Off Sharing", function()
             if repo.IsDemo() then wanted.ToggleDemo() else settings.Set("shareGuild", false) end
         end)
         board.leave:SetPoint("LEFT", board.withdraw, "RIGHT", 10, 0)
@@ -83,12 +101,12 @@ function ns.CreateGuildTab(deps)
         local score = row.item
         tooltip:SetText(score.name, 1.00, 0.78, 0.39)
         tooltip:AddLine(ns.Util.CountOf(score.points, "guild point"), 0.9, 0.9, 0.9)
-        tooltip:AddLine(ns.Util.CountOf(score.kills, "bounty kill") .. ", " .. ns.Util.CountOf(score.assists, "assist"), 0.9, 0.9, 0.9)
+        tooltip:AddLine(ns.Util.CountOf(score.kills, "kill") .. ", " .. ns.Util.CountOf(score.assists, "assist"), 0.9, 0.9, 0.9)
     end
 
     local function BuildLeaderboard()
-        widgets.CreateSectionHeader(board, 516, -68, 312, "Leaderboard")
-        board.months = widgets.CreateDropdown(board, {
+        widgets.CreateSectionHeader(bounties, 516, -100, 312, "Leaderboard")
+        board.months = widgets.CreateDropdown(bounties, {
             width = 312, caption = "Month:",
             options = function()
                 local current = calendar.Month(calendar.Now())
@@ -101,8 +119,8 @@ function ns.CreateGuildTab(deps)
                 tab.Refresh()
             end,
         })
-        board.months:SetPoint("TOPLEFT", board, "TOPLEFT", 516, -96)
-        board.scores = widgets.CreateList(board, "GuildScoreScroll", 516, -126, 312, 332, 24, nil, ScoreTooltip)
+        board.months:SetPoint("TOPLEFT", board, "TOPLEFT", 516, -128)
+        board.scores = widgets.CreateList(bounties, "GuildScoreScroll", 516, -158, 312, 300, 24, nil, ScoreTooltip)
         board.noScores = widgets.CreateWrappedText(board.scores.inset, "GameFontDisable", 20, -20, 264)
     end
 
@@ -110,10 +128,10 @@ function ns.CreateGuildTab(deps)
         intro = CreateFrame("Frame", nil, panel)
         intro:SetAllPoints()
         widgets.CreateSectionHeader(intro, 0, 0, 828, "Hunt With Your Guild")
-        local pane = widgets.CreateInset(intro, 0, -28, 828, 300)
+        local pane = widgets.CreateInset(intro, 0, -28, 828, 340)
         widgets.CreateWrappedText(pane, "GameFontHighlight", 24, -24, 780):SetText(INTRO)
-        widgets.CreateWrappedText(pane, "GameFontDisable", 24, -150, 780):SetText(PRIVACY)
-        intro.hint = widgets.CreateWrappedText(pane, "GameFontNormal", 24, -210, 780)
+        widgets.CreateWrappedText(pane, "GameFontDisable", 24, -180, 780):SetText(PRIVACY)
+        intro.hint = widgets.CreateWrappedText(pane, "GameFontNormal", 24, -250, 780)
         intro.turnOn = widgets.CreateButton(pane, 200, "Turn On Guild Sharing", function() settings.Set("shareGuild", true) end)
         intro.turnOn:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 24, 22)
         widgets.CreateButton(pane, 150, "Show an Example", wanted.ToggleDemo):SetPoint("LEFT", intro.turnOn, "RIGHT", 12, 0)
@@ -124,8 +142,10 @@ function ns.CreateGuildTab(deps)
         board = CreateFrame("Frame", nil, panel)
         board:SetAllPoints()
         BuildStatus()
+        BuildPages()
         BuildWanted()
         BuildLeaderboard()
+        assistance.Build(board)
         BuildIntro()
         return panel
     end
@@ -178,6 +198,35 @@ function ns.CreateGuildTab(deps)
         end
     end
 
+    -- While the user looks at the calls, their timers run.
+    local function KeepTimersRunning()
+        if not board.ticker then
+            board.ticker = CreateFrame("Frame", nil, board)
+            local elapsed = 0
+            board.ticker:SetScript("OnUpdate", function(_, delta)
+                elapsed = elapsed + delta
+                if elapsed >= 1 then
+                    elapsed = 0
+                    assistance.Refresh()
+                end
+            end)
+        end
+        board.ticker:SetShown(view.guildPage == "assist")
+    end
+
+    local function ShowPage()
+        local calls = #assist.Calls()
+        local labels = { board = "Bounties & Leaderboard", assist = calls > 0 and string.format("Calls for Help (%d)", calls) or "Calls for Help" }
+        for pageId, button in pairs(pageButtons) do
+            button:SetSelected(pageId == view.guildPage)
+            button.text:SetText(labels[pageId])
+        end
+        bounties:SetShown(view.guildPage ~= "assist")
+        assistance.SetShown(view.guildPage == "assist")
+        if view.guildPage == "assist" then assistance.Refresh() end
+        KeepTimersRunning()
+    end
+
     local function StatusLine()
         if repo.IsDemo() then
             return "This is an example. Nothing here is saved or sent."
@@ -204,6 +253,7 @@ function ns.CreateGuildTab(deps)
             return
         end
         ShowStatus(summary)
+        ShowPage()
         board.list.Set(summary.list, FillWanted(summary))
         board.empty:SetShown(#summary.list == 0)
         board.withdraw:SetEnabled(summary.own ~= nil)

@@ -26,7 +26,7 @@ function ns.CreateGuildCalendar(deps)
     end
 
     function calendar.Now()
-        return clock.ServerTime()
+        return math.floor(clock.ServerTime())
     end
 
     function calendar.Week(time)

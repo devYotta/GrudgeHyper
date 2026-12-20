@@ -16,12 +16,6 @@ function ns.CreateWantedService(deps)
 
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
 
-    -- "First Surname", the form every event uses.
-    local function FullName(key, name, realm)
-        local _, short, surname = identity.Split(key, name, realm)
-        return surname ~= "" and short .. " " .. surname or short
-    end
-
     local function Say(text)
         log.Print((repo.IsDemo() and "|cff9c907a(Demo)|r " or "") .. text)
     end
@@ -113,7 +107,7 @@ function ns.CreateWantedService(deps)
     --- Nominates a player from the Grudge List.
     function wanted.NominateGrudge(entry)
         Nominate({
-            name = FullName(identity.DisplayKey(entry), entry.name, entry.realm), class = entry.class, level = tonumber(entry.level),
+            name = identity.Spaced(identity.DisplayKey(entry), entry.name, entry.realm), class = entry.class, level = tonumber(entry.level),
         })
     end
 

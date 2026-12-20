@@ -76,6 +76,7 @@ for key, path in pairs(Assets) do
 end
 
 -- Outside the main window
+Icons.MAP_PINS = { death = "INV_Misc_Bone_HumanSkull_01", enemy = "ability_hunter_snipershot" }
 Icons.GRUDGE_MARK = Assets.TB_GRUDGE_MARK
 
 --- Emblem of a kind from Domain/TargetMarks.lua.

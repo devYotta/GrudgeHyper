@@ -28,6 +28,7 @@ function ns.CreateGuildSyncService(deps)
     local bulk, bulkTimer = {}, nil
     local number, guildName, lastHelloAt, wasShown = 0, nil, nil, nil
     local lastPullAt
+    local liveChecks = {} -- kind -> fn(event)
     local sync = {}
 
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
@@ -115,6 +116,33 @@ function ns.CreateGuildSyncService(deps)
         PublishStatus()
     end
 
+    -- Short-lived messages, which nobody stores --------------------------------------------------------
+
+    --- Tells every member something. Returns whether it was accepted. In the demo nothing leaves the computer.
+    function sync.Broadcast(kind, ...)
+        if repo.IsDemo() then return true end
+        return IsReady() and messages.Guild(WireFormat.Encode(kind, ...))
+    end
+
+    --- fn(fields, member) for messages of other members. member: { key, name }
+    function sync.HandleLive(kind, fn)
+        messages.Handle(kind, function(fields, sender, channel)
+            local member = channel == "GUILD" and IsReady() and Hear(sender)
+            if member then fn(fields, member) end
+        end)
+    end
+
+    --- An extra condition that new events of a kind must meet. fn(event) returns a reason against it, or nil.
+    function sync.SetLiveCheck(kind, fn)
+        liveChecks[kind] = fn
+    end
+
+    local function Check(event)
+        local reason, detail = repo.Board().Check(event)
+        if not reason and liveChecks[event.kind] then reason = liveChecks[event.kind](event) end
+        return reason, detail
+    end
+
     -- Live events ------------------------------------------------------------------------------------
 
     local function Store(event, source)
@@ -168,7 +196,7 @@ function ns.CreateGuildSyncService(deps)
         number = number % 9999 + 1
         local event = GuildBoard.NewEvent(kind, units.OwnFullName(), OwnKey(), calendar.Now(), number, fields)
         if not event then return false, "invalid" end
-        local reason, detail = board.Check(event)
+        local reason, detail = Check(event)
         if reason then return false, reason, detail end
         if repo.IsDemo() then
             Store(event)
@@ -202,7 +230,7 @@ function ns.CreateGuildSyncService(deps)
         if channel ~= "GUILD" or not IsReady() or not Hear(sender) then return end
         local event = ReadEvent(sender, fields[1], fields[2], fields[3], { unpack(fields, 4) })
         if not event or math.abs(event.time - calendar.Now()) > MAX_CLOCK_DIFFERENCE or repo.Event(event.id) then return end
-        local reason = repo.Board().Check(event)
+        local reason = Check(event)
         if reason then
             log.Trace("guild event %s not accepted: %s", event.id, reason)
             return

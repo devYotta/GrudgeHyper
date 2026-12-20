@@ -133,6 +133,12 @@ function ns.CreateIdentity(deps)
         return cleanKey ~= "" and cleanKey or "Unknown"
     end
 
+    --- "First Surname", the form guild messages use.
+    function identity.Spaced(key, rawName, rawRealm)
+        local _, name, surname = identity.Split(key, rawName, rawRealm)
+        return surname ~= "" and name .. " " .. surname or name
+    end
+
     --- Best display key of any stored or candidate record.
     function identity.DisplayKey(record)
         return record.displayKey or record.key or identity.Display(nil, record.name, record.realm)

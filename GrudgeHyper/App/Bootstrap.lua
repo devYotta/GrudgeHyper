@@ -24,6 +24,8 @@ Register("environment", ns.CreatePvPEnvironment, { "safeApi" })
 Register("deathRecap", ns.CreateDeathRecap, { "safeApi", "identity", "units" })
 Register("meter", ns.CreateDamageMeter, { "safeApi", "identity", "units" })
 Register("calendar", ns.CreateGuildCalendar, { "safeApi", "clock" })
+Register("worldMap", ns.CreateWorldMap, { "safeApi" })
+Register("groupActions", ns.CreateGroupActions, { "safeApi" })
 Register("gameEvents", ns.CreateGameEvents, { "log" })
 Register("messages", ns.CreateAddonMessages, { "safeApi", "identity", "environment", "clock", "log" })
 
@@ -68,6 +70,9 @@ Register("guildSync", ns.CreateGuildSyncService,
     { "messages", "guildRepo", "calendar", "identity", "units", "settings", "clock", "bus", "log" })
 Register("wanted", ns.CreateWantedService,
     { "guildRepo", "guildSync", "calendar", "identity", "units", "clock", "bus", "log" })
+Register("assist", ns.CreateAssistService,
+    { "guildSync", "guildRepo", "wanted", "calendar", "identity", "units", "worldMap", "groupActions", "environment",
+      "clock", "bus", "log" })
 Register("maintenance", ns.CreateMaintenanceService,
     { "database", "servers", "players", "journal", "rulesets", "environment", "vengeance", "bus", "log" })
 Register("diagnostics", ns.CreateDiagnosticsService,
@@ -87,6 +92,8 @@ Register("killBanner", ns.CreateKillBanner,
 Register("playerTooltip", ns.CreatePlayerTooltip, { "safeApi", "units", "profiles", "bus" })
 Register("profilePanel", ns.CreateProfilePanel,
     { "widgets", "profiles", "units", "safeApi", "clock", "log", "bus" })
+Register("assistWindow", ns.CreateAssistWindow, { "widgets", "assist", "calendar", "settings", "bus" })
+Register("assistMapPins", ns.CreateAssistMapPins, { "widgets", "assist", "safeApi", "calendar", "bus", "log" })
 Register("encountersTab", ns.CreateEncountersTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "rivals", "journal", "servers",
       "identity", "environment", "settings", "clock" })
@@ -95,7 +102,8 @@ Register("deathsTab", ns.CreateDeathsTab,
       "clock", "deathRecap" })
 Register("grudgeTab", ns.CreateGrudgeTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "wanted", "servers", "identity" })
-Register("guildTab", ns.CreateGuildTab, { "widgets", "wanted", "guildRepo", "guildSync", "calendar", "settings" })
+Register("guildTab", ns.CreateGuildTab,
+    { "widgets", "view", "wanted", "assist", "guildRepo", "guildSync", "calendar", "settings" })
 Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity" })
 Register("configTab", ns.CreateConfigTab,
@@ -108,7 +116,7 @@ Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "
 
 -- App ----------------------------------------------------------------------------------------------
 Register("slash", ns.CreateSlashCommands,
-    { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest", "wanted",
+    { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest", "wanted", "assist", "view",
       "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",

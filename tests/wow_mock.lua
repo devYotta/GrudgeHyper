@@ -55,12 +55,16 @@ function W:Hide()
 end
 function W:SetShown(shown) assert(type(shown) == "boolean", "SetShown needs a boolean"); if shown then self:Show() else self:Hide() end end
 function W:IsShown() return self.shown end
-function W:SetScript(name, fn) self.scripts[name] = fn end
+function W:SetScript(name, fn)
+    if name == "OnUpdate" and not self.scripts[name] then table.insert(self.world.updated, self) end
+    self.scripts[name] = fn
+end
 function W:HookScript(name, fn) self.hooks[name] = self.hooks[name] or {}; table.insert(self.hooks[name], fn) end
 function W:SetSize(w, h) self.width, self.height = w, h end
 function W:SetWidth(w) self.width = w end
 function W:SetHeight(h) self.height = h end
 function W:GetWidth() return self.width end
+function W:GetHeight() return self.height end
 function W:SetAlpha(a) self.alpha = a end
 function W:GetCenter() return 100, 100 end
 function W:GetEffectiveScale() return 1 end
@@ -141,7 +145,7 @@ end
 --- units: world.units[token] = { name, realm, class, level, faction, guid, player, enemy, dead, secret }
 function Mock.NewWorld(start)
     local world = {
-        widgets = {}, registered = {}, unknownEvents = {}, chat = {}, timers = {}, tickers = {}, sounds = {}, errors = {},
+        widgets = {}, updated = {}, registered = {}, unknownEvents = {}, chat = {}, timers = {}, tickers = {}, sounds = {}, errors = {},
         now = start or 1760000000, units = {}, recap = {}, meter = {}, instance = { false, "none" }, pvp = {}, byGUID = {},
         restrictions = {},
     }
@@ -247,6 +251,25 @@ function Mock.NewWorld(start)
         NewTicker = function(seconds, fn) local t = { every = seconds, at = world.now + seconds, fn = fn }; table.insert(world.tickers, t); return t end,
     }
 
+    -- world.place = { mapId, x, y }; world.markers, world.invited and world.asked record what a click did.
+    world.markers, world.invited, world.asked = {}, {}, {}
+    env.C_Map = {
+        GetBestMapForUnit = function(token) assert(token == "player"); return world.place and world.place[1] end,
+        GetPlayerMapPosition = function(_, token)
+            assert(token == "player")
+            local place = world.place
+            return place and place[2] and { GetXY = function() return place[2], place[3] end } or nil
+        end,
+        CanSetUserWaypointOnMap = function() return world.noMarkers ~= true end,
+        SetUserWaypoint = function(point) table.insert(world.markers, point) return true end,
+    }
+    env.UiMapPoint = { CreateFromCoordinates = function(mapId, x, y) return { uiMapID = mapId, x = x, y = y } end }
+    env.C_PartyInfo = {
+        InviteUnit = function(name) table.insert(world.invited, name) end,
+        RequestInviteFromUnit = function(name) table.insert(world.asked, name) end,
+        IsPartyFull = function() return world.fullGroup == true end,
+    }
+
     env.UnitIsUnit = function(a, b) return world.units[a] ~= nil and world.units[a] == world.units[b] end
     env.UnitAffectingCombat = function() return world.combat == true end
     env.UnitPhaseReason = function(token) return Unit(token).phase end
@@ -287,7 +310,7 @@ function Mock.NewWorld(start)
             for _, ticker in ipairs(self.tickers) do
                 if ticker.at <= self.now then ticker.at = ticker.at + ticker.every; ticker.fn() end
             end
-            for _, widget in ipairs(self.widgets) do
+            for _, widget in ipairs(self.updated) do
                 if widget.scripts.OnUpdate and widget:IsVisible() then widget.scripts.OnUpdate(widget, 0.25) end
             end
         end

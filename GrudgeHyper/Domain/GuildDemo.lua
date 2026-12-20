@@ -2,7 +2,11 @@
 -- Example events, so the Guild tab can be tried without other players. All names are made up.
 local _, ns = ...
 
-local GuildDemo = {}
+local GuildDemo = {
+    HELPER = "Torvald Ironhand",
+    CALLER = "Mira Dawnfield",
+    KILLER = { name = "Skarn Bloodeye", class = "HUNTER", level = 60 },
+}
 ns.GuildDemo = GuildDemo
 
 local MEMBERS = { "Mira Dawnfield", "Torvald Ironhand", "Selene Ashwood", "Corin Blackwell" }

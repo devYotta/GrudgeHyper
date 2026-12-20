@@ -1,6 +1,6 @@
 # GrudgeHyper: Guild Features Blueprint
 
-Status: steps 1 and 2 are built and pass the automated tests, but have not been tried in the game. Steps 3 to 5 are design. Date: 2026-12-20.
+Status: steps 1 to 3 are built and pass the automated tests, but have not been tried in the game. Steps 4 and 5 are design. Date: 2026-12-20.
 
 **Part 1** is the recap: what players see and the rules. **Part 2** is the blueprint: how it is built.
 
@@ -46,6 +46,13 @@ back, with a short message.
    their own help at any time.
 
 One active call per player, and one call every 10 minutes (S). Nobody is removed from the group when a call ends.
+
+As built:
+
+- Only the killer named by the death recap can be the enemy of a call. Without one, no call is offered.
+- Ending a call by a kill, and earning points for it, needs the caller or a helper who accepted.
+- The map shows places only to the caller and the helpers.
+- Calls live only during the session: a member who reloads or logs in later does not see a call that was already made.
 
 A sighting is the position of the **member who saw the enemy**. The game does not give addons the position of enemies.
 
@@ -215,10 +222,12 @@ fewer than 3                     ->  event is dropped, the player is told why
 | `WITHDRAW` | Removes the sender's nomination | The nominator | Yes |
 | `KILL` | Sender killed an enemy from the list or a call | The killer | Yes |
 | `JOINED` | Sender was in the killer's group | That group member, within 90 s | Yes |
+| `AID` | A helper killed the enemy of a call | The helper. Others check that they accepted | Yes |
 | `CALL` | Asks for assistance | The player who died | No |
-| `ACCEPT`, `CANCEL` | Helper starts or stops | The helper | No |
-| `SIGHTING` | Enemy seen, with position | Caller and helpers of that call | No |
-| `CALL_END` | Call finished, and how | The caller, or the helper who killed the enemy | No |
+| `HELP`, `LEAVE` | Helper starts or stops | The helper | No |
+| `FULL` | The caller's group has no room | The caller | No |
+| `SEEN` | Enemy seen, with position | Caller and helpers of that call | No |
+| `DONE` | Call finished, and how | The caller, or the helper who killed the enemy | No |
 | `VOID_KILL` | Cancels a kill | Officer or guild master | No |
 | `REWARD_PLAN` | Amounts from next month on | Guild master | No |
 | `RESULT` | Approved top 3 of a month | Guild master | No |
@@ -295,7 +304,9 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 |---|---|---|
 | Platform | `AddonMessages.lua` (built) | Send queue, speed limits, pausing, receiving |
 | Platform | `GuildRoster.lua` | Members, ranks, online state, guild master |
-| Platform | `WorldMap.lua` | Own position, map markers |
+| Platform | `WorldMap.lua` (built) | Own position, map markers |
+| Platform | `GroupActions.lua` (built) | Invite and ask to join, after a click |
+| Domain | `AssistCall.lua` (built) | What a call contains, and its time limits |
 | Domain | `Profile.lua` (built) | What a profile contains, checks of received ones |
 | Domain | `WireFormat.lua` (built) | Event to text and back, strict checks of fields |
 | Platform | `GuildCalendar.lua` (built) | Month and week from server time |
@@ -305,13 +316,15 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Data | `EncounteredGuilds.lua` | Guilds met, with date |
 | Services | `GuildSyncService.lua` (built) | Storing, answers, catching up, hunting status |
 | Services | `WantedService.lua` (built) | Nominations and kills |
-| Services | `AssistService.lua` | Calls, helpers, timers, sightings |
+| Services | `AssistService.lua` (built) | Calls, helpers, timers, sightings |
 | Services | `RewardService.lua` | Plans, results, payment answers |
 | Services | `ModerationService.lua` | Reports, voided kills, bans |
 | Services | `ProfileService.lua` (built) | Requests, answers, profiles of this session, later guild summaries |
 | Services | `NetworkTestService.lua` (built) | `/ghyper net` |
 | UI | `Tabs/GuildTab.lua` (built) | Tab with its pages (2.10) |
-| UI | `AssistWindow.lua` | Accept or decline, timers, buttons |
+| UI | `Tabs/GuildAssistance.lua` (built) | "Calls for Help" page of the tab |
+| UI | `AssistWindow.lua`, `AssistText.lua` (built) | Accept or decline, timers, buttons |
+| UI | `AssistMapPins.lua` (built) | Places of a call on the world map |
 | UI | `ProfilePanel.lua` (built) | Panel opened from the inspect window |
 | UI | `PlayerTooltip.lua` (built) | Two lines in the tooltip |
 
@@ -351,7 +364,8 @@ delivered.
 
 ## 2.10 Guild tab pages
 
-Built so far: Overview, Most Wanted and Leaderboard share one page. The other pages follow with their steps.
+Built so far: Overview, Most Wanted and Leaderboard share the page "Bounties & Leaderboard". Assistance is the page
+"Calls for Help". The other pages follow with their steps.
 
 | Page | Content |
 |---|---|

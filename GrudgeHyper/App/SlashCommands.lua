@@ -12,6 +12,7 @@ local HELP = {
     "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
     "/ghyper badge 1 Guild Bounty, 2 Nemesis, 3 Wanted, 4 Rival, 5 Grudge, 6 Avenged, 7 Pardoned",
     "/ghyper guild opens the Guild tab, /ghyper guild demo fills it with an example",
+    "/ghyper assist shows calls for help. To try it alone: /ghyper assist demo and /ghyper assist death",
     "/ghyper nominate puts your target on your guild's Most Wanted list",
     "/ghyper profile shows the GrudgeHyper profile of your target, or your own",
     "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
@@ -19,7 +20,7 @@ local HELP = {
     "/ghyper net tests the connection to your target and your guild, /ghyper net burst tests its speed",
 }
 
---- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, maintenance,
+--- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, assist, view, maintenance,
 ---       diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
@@ -48,6 +49,12 @@ function ns.CreateSlashCommands(deps)
         badge = badges.Preview,
         profile = deps.profilePanel.Run,
         guild = function() window.ShowTab("guild") end,
+        assist = function()
+            deps.view.guildPage = "assist"
+            window.ShowTab("guild")
+        end,
+        ["assist demo"] = deps.assist.RunDemo,
+        ["assist death"] = deps.assist.RunDemoDeath,
         ["guild demo"] = function()
             deps.wanted.ToggleDemo()
             window.ShowTab("guild")

@@ -58,7 +58,7 @@ local function Start(world, addonName)
 end
 
 -- Services the tests ask directly: factory -> field of the world.
-local CAPTURED = { CreateWantedService = "wanted", CreateGuildSyncService = "sync", CreateGuildRepository = "repo", CreateGuildCalendar = "calendar" }
+local CAPTURED = { CreateWantedService = "wanted", CreateGuildSyncService = "sync", CreateGuildRepository = "repo", CreateGuildCalendar = "calendar", CreateAssistService = "assist" }
 
 --- The new addon in a fresh world. world.ns is its private namespace.
 local function New(configure)
@@ -151,7 +151,7 @@ end
 local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
-    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, ownSounds = true, deathSound = true, killBannerVoice = true }
+    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
@@ -296,7 +296,7 @@ Test("assets: sound and voice comments fit the 450 character prompt limit", func
 end)
 
 -- Images that are described but not drawn yet. A stand-in is shown until then.
-local NOT_MADE_YET = { TB_EMBLEM_GUILD = true }
+local NOT_MADE_YET = {}
 
 Test("assets: every listed file exists and has the documented size", function()
     local world = New()
@@ -481,7 +481,7 @@ Test("config: every option is saved and takes effect", function()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
     local boxes = 0
     for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" then boxes = boxes + 1; widget:Click() end end
-    Equal(boxes, 14, "checkboxes")
+    Equal(boxes, 15, "checkboxes")
     local changed, defaults = 0, world.ns.DEFAULTS
     for key, value in pairs(DB(world).config) do if value ~= defaults[key] then changed = changed + 1 end end
     Equal(changed, 15, "changed settings, and the profile notice")
@@ -1600,6 +1600,157 @@ Test("guild demo: works alone, saves and sends nothing", function()
         for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
         NoErrors(world)
     end
+end)
+
+-- Calls for help: Hero, Jaina, Thrall and Cairne are on map 10, Rexxar is elsewhere.
+local function AssistNet()
+    local net = GuildNet()
+    for i, world in ipairs(net.worlds) do world.place = { i == 4 and 20 or 10, 0.4 + i / 100, 0.5 } end
+    function net.KillPlayer(i, unit)
+        local world = net.worlds[i]
+        Target(world, unit)
+        world.recap = { { sourceName = unit.name .. " " .. unit.realm, spellName = "Ambush", amount = 900 } }
+        world:Fire("PLAYER_DEAD"); net.Step(4)
+    end
+    function net.Window(i) local frame = net.worlds[i].env.GrudgeHyperAssistFrame; return frame and frame:IsVisible() and frame or nil end
+    function net.Says(i, text)
+        for _, label in ipairs(net.Window(i) and net.worlds[i]:VisibleText(net.Window(i)) or {}) do if label:find(text, 1, true) then return true end end
+        return false
+    end
+    --- Hero was killed and calls; the others have received it.
+    function net.Call(unit) net.KillPlayer(1, unit); Click(net.worlds[1], "Call for Help"); net.Step(3) end
+    return net
+end
+
+Test("assistance: from death to kill, with points for helpers only", function()
+    local net = AssistNet(); local hero, jaina, thrall, rexxar = net.worlds[1], net.worlds[2], net.worlds[3], net.worlds[4]
+    local foe = Enemy("Gank"); net.KillPlayer(1, foe)
+    True(net.Says(1, "Call Your Guild for Help?")); True(net.Says(1, "Killed by |cffffc864Gank Razor|r, Level 60 Rogue")); True(net.Says(1, "4:5"))
+    Click(hero, "Call for Help"); net.Step(3)
+    True(ChatHas(hero, "You called for help. 4 guildmates with GrudgeHyper can see it.")); True(net.Says(1, "Waiting for guildmates to answer..."))
+    for i = 2, 5 do True(ChatHas(net.worlds[i], "Hero Dawn needs help against Gank Razor in Duskwood.")) end
+    True(net.Says(2, "Hero Dawn Needs Help")); True(net.Says(2, "Died in Duskwood (41.0, 50.0)")); True(not net.Window(4), "another map: chat only")
+    Click(net.worlds[5], "Not Now"); True(not net.Window(5)); net.Step(3); True(not net.Window(5), "stays closed")
+    -- The one on another map accepts in the tab.
+    rexxar:Slash("/ghyper", "assist"); rexxar:Advance(1); True(Shows(rexxar, "Calls for Help (1)")); True(Shows(rexxar, "Nobody is helping yet."))
+    Click(rexxar, "I'm Coming"); Click(jaina, "Set Marker"); Equal(jaina.markers[1].x, 0.41)
+    Click(jaina, "I'm Coming"); net.Step(3)
+    True(ChatHas(hero, "Jaina Frost is coming to help you.")); True(net.Says(2, "Join their group within")); True(net.Says(1, "Helping: "))
+    Equal(#jaina.asked, 0, "nothing happens without a click"); Equal(#hero.invited, 0)
+    Click(jaina, "Ask to Join"); Equal(jaina.asked[1], "Hero Dawn"); Click(hero, "Invite " .. (hero:Button("Invite Jaina") and "Jaina" or "Rexxar")); Equal(#hero.invited, 1)
+    -- Grouped: no time limit. Another copy of the world gives a hint.
+    jaina.units.party1 = net.Unit(1); jaina.units.party1.phase = 2; hero.units.party1 = net.Unit(2); net.Step(6)
+    True(ChatHas(jaina, "You and Hero Dawn are in different copies of the world.")); True(net.Says(2, "You're ready to help."))
+    -- Rexxar cannot join in time.
+    net.Step(300); True(ChatHas(rexxar, "You didn't join Hero Dawn's group within 5 minutes")); True(ChatHas(hero, "Rexxar Wild didn't join your group in time")); Equal(#jaina.assist.Helpers(jaina.assist.Helping()), 1)
+    -- A sighting is the helper's own position.
+    Target(jaina, foe); net.Step(2); True(net.Says(1, "Enemy last seen near 42.0, 50.0")); True(net.Says(1, "by Jaina Frost"))
+    -- The kill: Jaina 8, Thrall in her group 4, the caller nothing.
+    thrall.units.party1 = net.Unit(2)
+    net.Kill(2, foe); net.Step(25)
+    Equal(net.CheckSame(), "Jaina Frost 8 1 0, Thrall Stone 4 0 1")
+    True(ChatHas(jaina, "8 guild points for avenging Hero Dawn.")); True(ChatHas(thrall, "4 guild points for helping Jaina Frost kill Gank Razor."))
+    for i = 1, 5 do Equal(#net.worlds[i].assist.Calls(), 0); True(not net.Window(i)) end
+    True(ChatHas(hero, "Jaina Frost killed Gank Razor. Your call for help is over.")); True(ChatHas(jaina, "You killed Gank Razor. Hero Dawn's call for help is over."))
+    -- Not again for ten minutes.
+    net.KillPlayer(1, Enemy("Other")); Click(hero, "Call for Help"); True(ChatHas(hero, "You can call for help again in "), hero.chat[#hero.chat])
+    net.Finish()
+end)
+
+Test("assistance: cancel, full group, time limit, Most Wanted first, window setting", function()
+    local net = AssistNet(); local hero, jaina = net.worlds[1], net.worlds[2]
+    local foe = Enemy("Gank"); net.Nominate(3, foe); net.Step(8)
+    hero.fullGroup = true; net.Call(foe); Click(jaina, "I'm Coming"); net.Step(3); True(ChatHas(jaina, "Hero Dawn's group is full, so you can help without joining it.")); net.Step(320); True(jaina.assist.Helping(), "no limit")
+    net.Kill(2, foe); net.Step(12); Equal(net.CheckSame(), "Jaina Frost 10 1 0"); Equal(#hero.assist.Calls(), 0)
+    -- Canceled by the caller.
+    hero.fullGroup = false; net.Step(300); local other = Enemy("Other"); net.Call(other); Click(jaina, "I'm Coming"); net.Step(2)
+    Click(hero, "Cancel Call"); net.Step(2); True(ChatHas(jaina, "Hero Dawn canceled the call for help.")); net.Kill(2, other); net.Step(10); Equal(net.Points(1, "Jaina Frost"), 10, "call was over")
+    -- Nobody answers for 20 minutes. Closing the window, and the setting.
+    net.Step(600); net.Call(Enemy("Third")); True(net.Window(2)); DB(jaina).config.assistWindow = false; net.Step(2); True(not net.Window(2))
+    net.Step(1210); True(ChatHas(hero, "Your call for help has ended after 20 minutes.")); Equal(#jaina.assist.Calls(), 0)
+    -- Too late to call, and nobody to blame.
+    net.KillPlayer(1, Enemy("Fourth")); net.Step(300); True(not hero.assist.Offer()); hero.assist.CallForHelp(); True(ChatHas(hero, "You can call for help during the 5 minutes"))
+    hero.units.target = nil; hero.recap = { { sourceName = "Wolf", amount = 5 } }; hero:Fire("PLAYER_DEAD"); net.Step(4); True(not hero.assist.Offer(), "killed by a beast")
+    net.Finish()
+end)
+
+Test("assistance: forged and broken messages, missing functions, sharing off", function()
+    local net = AssistNet(); local hero, jaina = net.worlds[1], net.worlds[2]
+    net.Call(Enemy("Gank")); Click(jaina, "I'm Coming"); net.Step(3)
+    local id, now = hero.assist.Own().id, jaina.now
+    local function Receive(text, channel, sender) hero:Fire("CHAT_MSG_ADDON", "GrudgeHyper", text, channel or "GUILD", sender or "Thrall Stone", "", 0, 0, "", 0) end
+    -- Thrall never accepted: cannot end the call, report sightings, speak for others or claim the kill.
+    Receive("1\tDONE\t" .. id .. "\tkilled"); Receive("1\tDONE\t" .. id .. "\tcanceled"); Receive("1\tSEEN\t" .. id .. "\t10\t1\t1"); Receive("1\tDONE\t" .. id .. "\tcanceled", "GUILD", "Jaina Frost")
+    Receive("1\tDONE\t" .. id .. "\tkilled", "WHISPER", "Jaina Frost"); Receive("1\tHELP\t" .. id, "WHISPER")
+    True(hero.assist.Own()); Equal(hero.assist.Own().sighting, nil); Equal(#hero.assist.Helpers(hero.assist.Own()), 1)
+    local sent = #hero.outbox
+    Receive("1\tEV\t" .. now .. "\t5\tAID\tGank Razor\tHero Dawn\t60\t60\tDuskwood\t" .. id); net.Step(5)
+    for i = sent + 1, #hero.outbox do True(not hero.outbox[i].text:find("^1\tOK"), "must not confirm the kill") end
+    for _, text in ipairs({ "CALL", "CALL\tx\ty", "CALL\t" .. now .. "\tFoe\tROGUE\t60", "CALL\t" .. now - 900 .. "\tFoe Old\tROGUE\t60\t0\tZone\t10\t5\t5", "HELP", "HELP\tnothing", "LEAVE\t" .. id,
+        "SEEN\t" .. id, "SEEN\t" .. id .. "\t10\t9999\t1", "FULL", "FULL\t" .. id, "DONE" }) do Receive("1\t" .. text); Receive("1\t" .. text, "GUILD", "Jaina Frost") end
+    Receive("1\tCALL\t" .. now .. "\tFoe New\tROGUE\t60\t0\tZone\t10\t5\t5"); Receive("1\tCALL\t" .. now + 5 .. "\tFoe New\tROGUE\t60\t0\tZone\t10\t5\t5")
+    Equal(#hero.assist.Calls(), 2, "one call per player")
+    -- The game offers neither markers nor group functions.
+    jaina.noMarkers = true; jaina.env.C_PartyInfo = nil; jaina.assist.SetMarker(jaina.assist.Helping()); True(ChatHas(jaina, "The game doesn't allow a marker there. The position is 41.0, 50.0."))
+    jaina.assist.AskToJoin(jaina.assist.Helping()); True(ChatHas(jaina, "Try whispering them instead."))
+    jaina.place = { Mock.Secret(), Mock.Secret(), 0.5 }; Target(jaina, Enemy("Gank")); jaina:Advance(1)
+    hero.env.C_Map = nil; hero:Advance(2)
+    DB(hero).config.shareGuild = true; hero:Slash("/ghyper", "guild"); Click(hero, "Bounties & Leaderboard"); Click(hero, "Turn Off Sharing"); hero:Advance(1); Equal(#hero.assist.Calls(), 0); True(not net.Window(1))
+    hero.recap = { { sourceName = "Gank Razor", amount = 5 } }; hero:Advance(10); hero:Fire("PLAYER_DEAD"); hero:Advance(4); True(not net.Window(1), "no offer while sharing is off")
+    net.Finish()
+end)
+
+Test("assistance: points are paid once per call, never to the caller, never for own targets", function()
+    local world = New(); local Board, number, events, start = world.ns.GuildBoard, 0, {}, 1766404800
+    local function Add(kind, author, at, ...)
+        number = number + 1
+        local event = Board.NewEvent(kind, author, author:lower(), start + at, number, { ... }); events[event.id] = event
+        return event.id
+    end
+    Add("NOMINATE", "Cid", 0, "Foe A", "ROGUE", 60); Add("WITHDRAW", "Cid", 1, "Foe A")
+    local first, second = Add("AID", "Bob", 10, "Foe A", "Ann", 60, 60, "Z", "ann:1"), Add("AID", "Dan", 11, "Foe A", "Ann", 60, 60, "Z", "ann:1")
+    local own, target, low = Add("AID", "Ann", 12, "Foe A", "Ann", 60, 60, "Z", "ann:2"), Add("AID", "Cid", 13, "Foe A", "Ann", 60, 60, "Z", "ann:3"), Add("AID", "Bob", 14, "Foe B", "Ann", 60, 52, "Z", "ann:4")
+    local joined, caller = Add("JOINED", "Dan", 20, first, 60), Add("JOINED", "Ann", 21, first, 60)
+    local board = Board.Replay(events, world.calendar)
+    Equal(board.PointsOf(first), 8); Equal(board.ignored[second].reason, "unlisted"); Equal(board.ignored[own].reason, "unlisted"); Equal(board.PointsOf(target), 0); Equal(board.PointsOf(low), 4)
+    Equal(board.PointsOf(joined), 4); Equal(board.ignored[caller].reason, "unlisted"); Equal(#board.List(start + 30), 0)
+end)
+
+Test("assistance: map pins follow the map and keep their size", function()
+    local world = New(function(w)
+        w.units.player.guild = "Blood Oath"; w.place = { 10, 0.4, 0.5 }
+        local canvas = w.env.CreateFrame("Frame"); canvas:SetSize(1000, 500); canvas.GetEffectiveScale = function() return w.zoom or 1 end
+        w.canvas, w.map = canvas, 10
+        w.env.WorldMapFrame = { GetCanvas = function() return canvas end, GetMapID = function() return w.map end }
+    end)
+    local function Pins()
+        local pins = {}
+        for _, overlay in ipairs(world.canvas.children) do for _, pin in ipairs(overlay.children) do if pin.shown then pins[#pins + 1] = pin end end end
+        return pins
+    end
+    world:Slash("/ghyper", "assist demo"); world:Advance(1); Equal(#Pins(), 0, "not helping yet"); Click(world, "I'm Coming"); world:Advance(1); Equal(#Pins(), 1)
+    world:HoverAll(world.canvas); world:Advance(25); Equal(#Pins(), 2, "sighting"); world:HoverAll(world.canvas)
+    local x, scale; Pins()[1].SetPoint = function(_, _, _, _, value) x = value end; Pins()[1].SetScale = function(_, value) scale = value end
+    world.zoom = 2; world:Advance(1); Equal(scale, 0.5); Equal(x, 840, "0.42 of 1000, in the pin's own scale")
+    world.map = 11; world:Advance(1); Equal(#Pins(), 0, "another map"); world.map = Mock.Secret(); world:Advance(1); NoErrors(world)
+end)
+
+Test("assistance demo: both sides alone, nothing is sent", function()
+    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end)
+    local sent = #world.outbox
+    local function Window() return world.env.GrudgeHyperAssistFrame end
+    local function Check() for _, label in ipairs(world:VisibleText(Window())) do CheckWording(label, "window") end end
+    world:Slash("/ghyper", "assist demo"); True(Window():IsVisible()); Check(); Click(world, "I'm Coming"); Check(); Click(world, "Ask to Join"); True(ChatHas(world, "the game would now contact Mira Dawnfield."))
+    Equal(#world.asked, 0); Click(world, "Set Marker"); Equal(#world.markers, 1)
+    world:Slash("/ghyper", "assist"); world:Advance(2); world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "calls page") end
+    Click(world, "Stop Helping"); world:Advance(1)
+    world:Slash("/ghyper", "assist death"); True(Window():IsVisible()); Click(world, "Call for Help"); world:Advance(6); True(ChatHas(world, "Torvald Ironhand is coming to help you.")); Check()
+    Click(world, "Invite Torvald"); Equal(#world.invited, 0); world:Advance(60); True(ChatHas(world, "Torvald Ironhand killed Skarn Bloodeye. Your call for help is over.")); True(not Window().shown)
+    world:Slash("/ghyper", "assist death"); Click(world, "Not Now"); True(not Window().shown)
+    world:Slash("/ghyper", "assist demo"); world:Slash("/ghyper", "guild demo"); world:Advance(30); Equal(#world.assist.Calls(), 0, "demo is over"); True(not Window().shown)
+    Equal(#world.outbox, sent); Equal(Server(world).guilds, nil)
+    for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
+    NoErrors(world)
 end)
 
 Test("globals, names and protected actions", function()
