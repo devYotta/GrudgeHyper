@@ -9,14 +9,17 @@ local HELP = {
     "/ghyper stats and /ghyper vp show your record and your rank",
     "/ghyper banner previews the kill banner, a different one each time. Pick one with a number:",
     "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Giant, 5 Nemesis, 6 Comeback",
+    "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
+    "/ghyper badge 1 Nemesis, 2 Wanted, 3 Rival, 4 Grudge, 5 Avenged, 6 Pardoned",
     "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
     "/ghyper debug, probe, log and trace help with troubleshooting",
 }
 
---- deps: database, servers, grudges, window, killBanner, maintenance, diagnostics, vengeance, identity, log
+--- deps: database, servers, grudges, window, killBanner, badges, maintenance, diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
     local killBanner, maintenance, diagnostics = deps.killBanner, deps.maintenance, deps.diagnostics
+    local badges = deps.badges
     local vengeance, identity, log = deps.vengeance, deps.identity, deps.log
 
     local function OpenVengeanceHall()
@@ -37,6 +40,7 @@ function ns.CreateSlashCommands(deps)
         log = diagnostics.Log,
         trace = diagnostics.ToggleTrace,
         banner = killBanner.Preview,
+        badge = badges.Preview,
         vp = vengeance.PrintSummary,
         vh = OpenVengeanceHall,
         vengeance = OpenVengeanceHall,
@@ -60,6 +64,10 @@ function ns.CreateSlashCommands(deps)
 
     for number = 1, #ns.KillMoments.KINDS do
         COMMANDS["banner " .. number] = function() killBanner.Preview(number) end
+    end
+
+    for number = 1, #ns.TargetMarks.KINDS do
+        COMMANDS["badge " .. number] = function() badges.Preview(number) end
     end
 
     local function HandlePanelCommand(message)

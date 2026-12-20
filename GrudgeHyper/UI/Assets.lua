@@ -14,11 +14,11 @@ local _, ns = ...
 local Assets = {}
 ns.Assets = Assets
 
--- Logo of a fantasy game addon about revenge: the letters G and H side by side, the G in jagged, blood-red metal
--- with splashes of blood, the H in burnished bronze. A small skull with ghost-blue fire sits between them, black
--- iron spikes point outward all around. Hand-painted dark fantasy game art in the style of World of Warcraft,
--- light from the top left. Strong shapes and high contrast, readable at 20 x 20 pixels. Centered on a
--- transparent background. No text besides the two letters.
+-- Flat, abstract dark fantasy icon for a revenge addon: the letters G and H side by side, the G in jagged
+-- crimson-red metal, the H in warm amber-bronze. A small skull with ghost-blue flame sits between them over
+-- a muted, desaturated grayish-charcoal badge with subtle chain detail and no protruding spikes or swords.
+-- Bold silhouettes, clean edges, high contrast, readable at 20 x 20 pixels. Centered on a transparent
+-- background. No text besides the two letters.
 -- Dimensions: 64 x 64
 Assets.ADDON_ICON = ns.MEDIA_PATH .. "Icons\\GrudgeHyperIcon"
 
@@ -317,6 +317,84 @@ Assets.KB_SHINE = BANNER .. "Shine"
 -- Transparent background, no objects, no text.
 -- Dimensions: 32 x 32
 Assets.KB_EMBER = BANNER .. "Ember"
+
+-- Target badge ---------------------------------------------------------------------------------------
+
+local TARGET = ns.MEDIA_PATH .. "TargetBadge\\"
+
+-- Small round medallion that marks an enemy player in a fantasy game, front view: a crowned skull with
+-- ghost-blue fire in its eyes. It stands for an arch-enemy, and is the most ornate of its set. Main color ghost
+-- blue. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. Slim
+-- black iron rim, 110 to 116 pixels across. One bold, simple shape in the middle with high contrast, because it
+-- is shown at only 41 x 41 pixels. Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_NEMESIS = TARGET .. "Emblems\\Nemesis"
+
+-- Small round medallion that marks an enemy player in a fantasy game, front view: a skull on a torn wanted
+-- poster, struck through by two red claw marks. It stands for a killer with a price on their head. Main color
+-- blood red. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left.
+-- Slim black iron rim, 110 to 116 pixels across. One bold, simple shape in the middle with high contrast,
+-- because it is shown at only 41 x 41 pixels. Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_WANTED = TARGET .. "Emblems\\Wanted"
+
+-- Small round medallion that marks an enemy player in a fantasy game, front view: two crossed swords with a
+-- drop of blood where they meet. It stands for a rival of equal strength. Main color burning orange.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. Slim black
+-- iron rim, 110 to 116 pixels across. One bold, simple shape in the middle with high contrast, because it is
+-- shown at only 41 x 41 pixels. Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_RIVAL = TARGET .. "Emblems\\Rival"
+
+-- Small round medallion that marks an enemy player in a fantasy game, front view: a clenched iron gauntlet
+-- holding a long gold nail. It stands for a personal grudge. Main color gold. Hand-painted dark fantasy game
+-- art in the style of World of Warcraft, light from the top left. Slim black iron rim, 110 to 116 pixels
+-- across. One bold, simple shape in the middle with high contrast, because it is shown at only 41 x 41 pixels.
+-- Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_GRUDGE = TARGET .. "Emblems\\Grudge"
+
+-- Small round medallion that marks an enemy player in a fantasy game, front view: a broken dagger wrapped in a
+-- laurel wreath. It stands for a debt that has been paid. Main color leaf green. Hand-painted dark fantasy game
+-- art in the style of World of Warcraft, light from the top left. Slim black iron rim, 110 to 116 pixels
+-- across. One bold, simple shape in the middle with high contrast, because it is shown at only 41 x 41 pixels.
+-- Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_AVENGED = TARGET .. "Emblems\\Avenged"
+
+-- Small round medallion that marks an enemy player in a fantasy game, front view: an open iron shackle with a
+-- white feather lying across it. It stands for mercy. Main color pale silver. Hand-painted dark fantasy game
+-- art in the style of World of Warcraft, light from the top left. Slim black iron rim, 110 to 116 pixels
+-- across. One bold, simple shape in the middle with high contrast, because it is shown at only 41 x 41 pixels.
+-- Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_PARDONED = TARGET .. "Emblems\\Pardoned"
+
+-- Small, empty name plate that sits beside a character portrait in a fantasy game: a slim black iron frame
+-- around very dark, worn leather, the right end tapering to a short point with a bronze tip. Hand-painted dark
+-- fantasy game art in the style of World of Warcraft, light from the top left. The leather is calm and low in
+-- contrast, because text lies on it. At the left end, an empty round iron socket holds a medallion; the middle
+-- of the socket is 65 pixels from the left and at half height, and it is 74 pixels across inside and 106 pixels
+-- across with its ring. The rest of the plate is 80 pixels high and centered. Neutral colors, because it is
+-- combined with many accent colors. Leaves about 12 pixels free on the left and right. Transparent around it.
+-- No text.
+-- Dimensions: 512 x 128
+Assets.TB_PLATE = TARGET .. "Plate"
+
+-- Glow layer for a small iron name plate with a round socket at its left end: a thin line of light that follows
+-- only the outer edge of the plate and the socket, with a few faint sparks. The whole middle is empty. Must
+-- match the finished plate image exactly, so it is made from that image. Pure white and light gray only, with
+-- soft transparency, because the game adds the color. Transparent background, no objects, no text.
+-- Dimensions: 512 x 128
+Assets.TB_PLATE_GLOW = TARGET .. "PlateGlow"
+
+-- Tiny round seal that is pinned to the corner of a larger medallion in a fantasy game: a red wax seal with a
+-- gold nail head in the middle. It means that this enemy is on the player's personal grudge list. Hand-painted
+-- dark fantasy game art in the style of World of Warcraft, light from the top left. Very simple shape, thick
+-- dark outline, strong contrast, because it is shown at only 20 x 20 pixels. Fills the image almost to the
+-- edges. Transparent background. No text.
+-- Dimensions: 64 x 64
+Assets.TB_GRUDGE_MARK = TARGET .. "GrudgeMark"
 
 -- Sounds ---------------------------------------------------------------------------------------------
 

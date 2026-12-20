@@ -151,8 +151,8 @@ function ns.CreateMainWindow(deps)
         glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
         local hugeFont = _G.GameFontNormalHuge and "GameFontNormalHuge" or "GameFontNormalLarge"
         local title = widgets.CreateText(frame, hugeFont, "LEFT", frame, "TOPLEFT", 80, -21)
-        -- Blood red and bronze, like the two letters of the emblem.
-        title:SetText((ns.DISPLAY_NAME:gsub("^(%u%l+)(.*)$", "|cffec5540%1|r|cfff2cf86%2|r")))
+        -- Crimson and amber, like the two letters of the emblem.
+        title:SetText((ns.DISPLAY_NAME:gsub("^(%u%l+)(.*)$", "|cffe8304a%1|r|cffffa030%2|r")))
         local version = widgets.CreateText(frame, "GameFontDisableSmall", "BOTTOMLEFT", title, "BOTTOMRIGHT", 7, 2)
         version:SetText("v" .. ns.VERSION)
         rulesetText = widgets.CreateText(frame, "GameFontDisableSmall", "TOPLEFT", frame, "TOPLEFT", 80, -45, 200)

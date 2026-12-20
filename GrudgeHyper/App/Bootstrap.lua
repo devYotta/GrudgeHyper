@@ -68,7 +68,8 @@ Register("widgets", ns.CreateWidgets)
 Register("view", ns.CreateViewState, { "bus" })
 Register("dialogs", ns.CreateDialogs, { "widgets", "grudges", "identity", "settings", "log" })
 Register("badges", ns.CreateTargetBadges,
-    { "widgets", "players", "queries", "rivals", "identity", "units", "settings", "database", "bus" })
+    { "widgets", "players", "queries", "rivals", "identity", "units", "settings", "database",
+      "safeApi", "clock", "bus" })
 Register("toast", ns.CreateToast, { "widgets", "settings", "clock", "bus" })
 Register("killBanner", ns.CreateKillBanner,
     { "widgets", "players", "rivals", "identity", "environment", "settings", "sounds", "clock", "bus", "log" })
@@ -83,7 +84,7 @@ Register("grudgeTab", ns.CreateGrudgeTab,
 Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity" })
 Register("configTab", ns.CreateConfigTab,
-    { "widgets", "dialogs", "settings", "servers", "rulesets", "sounds", "killBanner", "maintenance", "vengeance" })
+    { "widgets", "dialogs", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "maintenance", "vengeance" })
 Register("window", ns.CreateMainWindow,
     { "widgets", "dialogs", "view", "settings", "servers", "log",
       "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "configTab" })
@@ -92,7 +93,7 @@ Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "
 
 -- App ----------------------------------------------------------------------------------------------
 Register("slash", ns.CreateSlashCommands,
-    { "database", "servers", "grudges", "window", "killBanner", "maintenance", "diagnostics",
+    { "database", "servers", "grudges", "window", "killBanner", "badges", "maintenance", "diagnostics",
       "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",

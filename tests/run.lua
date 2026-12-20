@@ -144,7 +144,7 @@ end
 local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
-    ownSounds = true, deathSound = true, killBannerVoice = true }
+    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, ownSounds = true, deathSound = true, killBannerVoice = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
@@ -379,7 +379,7 @@ Test("every tooltip opens without error", function()
         count = count + new:HoverAll(Frame(new))
     end
     Target(new, Enemy("Stabby"))
-    count = count + new:HoverAll(new.env.GrudgeHyperTargetBadge) + new:HoverAll(new.env.GrudgeHyperVengeanceBadge)
+    count = count + new:HoverAll(new.env.GrudgeHyperTargetBadge)
     count = count + new:HoverAll(new.env.GrudgeHyperMinimapButton)
     True(count > 60, "only " .. count .. " tooltips found")
     NoErrors(new)
@@ -781,6 +781,61 @@ Test("death list: six per page, newest first, with age and zone", function()
     list:Run("OnMouseWheel", -1); Page(3, 13, 14); True(not next:Click(), "no page after the last")
     list:Run("OnMouseWheel", 1); Page(2, 7, 12); Click(world, "Killing blow: Foe 9"); Page(2, 7, 12)
     world:HoverAll(Frame(world)); NoErrors(world)
+end)
+
+Test("target badge: the situation decides emblem, words and grudge mark", function()
+    local world = New(function(w) w.HasFile = function(path) return not path:find("TargetBadge", 1, true) end end)
+    local Marks, Assets = world.ns.TargetMarks, world.ns.Assets
+    local function Badge() return world.env.GrudgeHyperTargetBadge end
+    local function Says(heading, line, marked)
+        True(Badge():IsVisible(), "badge for " .. heading); Equal(Badge().heading:GetText(), heading); Equal(Badge().line:GetText(), line); Equal(Badge().mark.shown, marked, "mark")
+    end
+    for _, kind in ipairs(Marks.KINDS) do
+        Equal(Marks.Describe(kind.sample).id, kind.id, "sample"); True(Assets["TB_EMBLEM_" .. kind.id], "emblem of " .. kind.id)
+    end
+    Equal(Marks.Describe({ kills = 1 }), nil, "nothing special"); Equal(Marks.Describe({ title = "ETERNAL", kills = 15 }).line, "15K / 0D against them")
+    local foe = Enemy("Foe"); Target(world, foe); True(not (Badge() and Badge().shown), "stranger")
+    world:Slash("/grudge", "a|b"); Says("GRUDGE", "\"a||b\"", false); Equal(Badge().emblem.texture, Assets.KB_EMBLEM_GRUDGE, "stand-in")
+    Die(world, { { sourceName = "Foe Razor", amount = 9 } }); Says("WANTED", "Bounty: " .. world.ns.VengeanceRules.SCORING.DEBT_VALUE_PER_DEATH .. " VP", true)
+    True(Badge().breathe.playing, "breathes"); world:HoverAll(Badge())
+    local played = world.played; world:Fire("PLAYER_REGEN_ENABLED"); Equal(world.played, played, "appears once only")
+    Target(world, nil); True(not Badge().shown, "no target"); Target(world, foe); True(Badge().shown)
+    DB(world).config.showTargetBadge = false; Target(world, foe); Equal(Badge().mark.shown, false, "grudge half is off")
+    DB(world).config.vhTargetStatus = false; Target(world, foe); True(not Badge().shown, "both off")
+    for number, heading in ipairs({ "ARCH-NEMESIS", "WANTED", "BLOOD RIVAL", "GRUDGE", "AVENGED", "PARDONED" }) do
+        world:Slash("/ghyper", "badge " .. number); Equal(Badge().heading:GetText(), heading); CheckWording(Badge().line:GetText(), "badge"); world:HoverAll(Badge())
+    end
+    world:Slash("/ghyper", "badge"); Equal(Badge().heading:GetText(), "ARCH-NEMESIS", "next one"); world:Advance(7); True(not Badge().shown, "preview ends"); NoErrors(world)
+    -- The user's own frame size is followed; a missing or secret one is ignored.
+    world = New(function(w) w.env.TargetFrame.GetEffectiveScale = function() return Mock.Secret() end end)
+    Target(world, foe); world:Slash("/grudge", "x"); True(Badge().shown); NoErrors(world)
+end)
+
+Test("target badge: size and position follow the settings", function()
+    local place, scale, cvar = nil, nil, false
+    local world = New(function(w) w.env.GetCVarBool = function() return cvar end end)
+    local foe = Enemy("Foe"); Target(world, foe); world:Slash("/grudge", "x")
+    local badge = world.env.GrudgeHyperTargetBadge
+    badge.SetPoint = function(_, ...) place = { ... } end
+    badge.SetScale = function(_, value) scale = value end
+    world:Slash("/ghyper", ""); Bookmark(world, "config")
+    -- Distance from a corner of the target frame to the middle of the socket, in the frame's units.
+    local function At(point, corner, x, y)
+        Equal(place[1], point); Equal(place[3], corner)
+        local socket = place[4] + (point == "LEFT" and 29.5 or -29.5)
+        Equal(string.format("%.1f %.1f", socket * scale, place[5] * scale), string.format("%.1f %.1f", x, y), point .. " of " .. corner)
+    end
+    Click(world, "Position:"); Click(world, "Left"); Equal(scale, 0.8, "default size"); At("RIGHT", "TOPLEFT", 18 - 19.2, -47)
+    Click(world, "Position:"); Click(world, "Above"); At("RIGHT", "TOPRIGHT", -55, 15.2)
+    world.env.TargetFrame.buffsOnTop = true; Target(world, foe); At("RIGHT", "TOPRIGHT", -55, 61.2)
+    Click(world, "Position:"); Click(world, "Below"); At("LEFT", "TOPRIGHT", -19.8, -116.2)
+    cvar = true; Target(world, foe); At("LEFT", "TOPRIGHT", -19.8, -162.2)
+    Click(world, "Position:"); Click(world, "Right"); At("LEFT", "TOPRIGHT", 3.2, -38)
+    world.env.GrudgeHyperBadgeSizeSlider:SetValue(51); Equal(DB(world).config.targetBadgeSize, 50); Equal(scale, 0.5); At("LEFT", "TOPRIGHT", -4, -38)
+    True(Shows(world, "Size: 50%"), "label")
+    -- Nobody targeted: changing a setting shows a preview.
+    Target(world, nil); True(not badge.shown); world.env.GrudgeHyperBadgeSizeSlider:SetValue(100); True(badge.shown, "preview"); world:Advance(7); True(not badge.shown, "preview ends")
+    DB(world).config.targetBadgeSide, DB(world).config.targetBadgeSize = "NOWHERE", "big"; Target(world, foe); At("LEFT", "TOPRIGHT", 3.2, -38); NoErrors(world)
 end)
 
 Test("PvP history: pages, skulls, expired enemies, fights saved earlier", function()

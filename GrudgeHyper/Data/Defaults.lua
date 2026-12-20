@@ -15,6 +15,10 @@ ns.DEFAULTS = {
     alertCooldownSeconds = 30,
     maxAlertSoundSeconds = 3.0,
     showTargetBadge = true,
+    targetBadgeSide = "RIGHT",  -- RIGHT | LEFT | ABOVE | BELOW
+    targetBadgeSize = 80,       -- percent
+    minTargetBadgeSize = 50,
+    maxTargetBadgeSize = 130,
     playTargetSound = true,
     soundPreset = "marked",
     deathSound = true,        -- when a player on the Grudge List took part in killing the user
@@ -30,7 +34,7 @@ ns.DEFAULTS = {
     -- Vengeance Hall
     vhNotifications = true,   -- toast for rank-ups / achievements / challenges / new debts
     vhRankSound = false,      -- short sound on rank-up
-    vhTargetStatus = true,    -- WANTED / NEMESIS / AVENGED beside the target frame
+    vhTargetStatus = true,    -- the target badge also shows Blood Debts and rivalries
     vhShowChallenges = true,  -- daily / weekly challenges on the Overview
     -- Kill banner
     killBannerEnabled = true,

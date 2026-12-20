@@ -61,13 +61,25 @@ local STAND_INS = {
     [Assets.KB_EMBLEM_COMEBACK] = "INV_Sword_27",
     [Assets.KB_EMBLEM_GIANT] = "ability_hunter_snipershot",
     [Assets.KB_EMBLEM_NEMESIS] = "ability_rogue_deadlybrew",
+    [Assets.TB_EMBLEM_NEMESIS] = Assets.KB_EMBLEM_NEMESIS,
+    [Assets.TB_EMBLEM_WANTED] = Assets.KB_EMBLEM_REVENGE,
+    [Assets.TB_EMBLEM_RIVAL] = Assets.KB_EMBLEM_STREAK,
+    [Assets.TB_EMBLEM_GRUDGE] = Assets.KB_EMBLEM_GRUDGE,
+    [Assets.TB_EMBLEM_AVENGED] = Assets.KB_EMBLEM_COMEBACK,
+    [Assets.TB_EMBLEM_PARDONED] = Assets.VH_MEDAL_LOCKED,
+    [Assets.TB_GRUDGE_MARK] = Assets.KB_EMBLEM_GRUDGE,
 }
 for key, path in pairs(Assets) do
     if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
 end
 
 -- Outside the main window
-Icons.TARGET_BADGE = "Ability_Warrior_BattleShout"
+Icons.GRUDGE_MARK = Assets.TB_GRUDGE_MARK
+
+--- Emblem of a kind from Domain/TargetMarks.lua.
+function Icons.TargetEmblem(kindId)
+    return Assets["TB_EMBLEM_" .. kindId]
+end
 
 -- Kill banner emblems, one per kind in Domain/KillMoments.lua: own assets only
 Icons.KILL_EMBLEMS = {

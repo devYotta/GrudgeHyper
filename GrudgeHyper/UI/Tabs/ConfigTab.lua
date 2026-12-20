@@ -3,16 +3,21 @@
 -- SETTING_CHANGED; this file never talks to the features it configures.
 local _, ns = ...
 
-local RETENTION_STEP = 30
+local RETENTION_STEP, BADGE_SIZE_STEP = 30, 5
+local BADGE_SIDES = {
+    { value = "RIGHT", label = "Right" }, { value = "LEFT", label = "Left" },
+    { value = "ABOVE", label = "Above" }, { value = "BELOW", label = "Below" },
+}
 
---- deps: widgets, dialogs, settings, servers, rulesets, sounds, killBanner, maintenance, vengeance
+--- deps: widgets, dialogs, settings, servers, rulesets, sounds, killBanner, badges, maintenance, vengeance
 function ns.CreateConfigTab(deps)
     local widgets, dialogs, settings, servers = deps.widgets, deps.dialogs, deps.settings, deps.servers
-    local rulesets, sounds, killBanner = deps.rulesets, deps.sounds, deps.killBanner
+    local rulesets, sounds, killBanner, badges = deps.rulesets, deps.sounds, deps.killBanner, deps.badges
     local maintenance, vengeance = deps.maintenance, deps.vengeance
     local tab = { id = "config" }
     local panel, rulesetStatus, characterStatus, rulesetField, characterList
     local soundField, lifetimeText, retentionSlider, retentionLabel
+    local sideField, sizeSlider, sizeLabel
     local checkboxes = {}
 
     local function AddCheckbox(parent, x, y, key, label, width)
@@ -25,13 +30,32 @@ function ns.CreateConfigTab(deps)
         checkboxes[key] = box
     end
 
+    -- The name of a slider is also the name of its label: returns the slider and the text above it.
+    local function CreateSlider(parent, name, x, y, width, key, low, high, step, show)
+        name = ns.FRAME_PREFIX .. name
+        local slider = CreateFrame("Slider", name, parent, "OptionsSliderTemplate")
+        slider:SetSize(width, 16)
+        slider:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+        slider:SetMinMaxValues(low, high)
+        slider:SetValueStep(step)
+        if type(slider.SetObeyStepOnDrag) == "function" then slider:SetObeyStepOnDrag(true) end
+        -- Start at the saved value, so creating the slider never overwrites the setting.
+        slider:SetValue(settings.Number(key))
+        slider:SetScript("OnValueChanged", function(_, value)
+            local rounded = ns.Util.Round(value / step) * step
+            settings.Set(key, rounded)
+            show(rounded)
+        end)
+        return slider, _G[name .. "Text"], _G[name .. "Low"], _G[name .. "High"]
+    end
+
     -- Left pane: ruleset and characters ------------------------------------------------------------
 
     local function BuildRulesetPane()
         widgets.CreateSectionHeader(panel, 0, 0, 408, "Ruleset & Characters")
-        local pane = widgets.CreateInset(panel, 0, -28, 408, 266)
-        rulesetStatus = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -14, 380)
-        characterStatus = widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -36, 380)
+        local pane = widgets.CreateInset(panel, 0, -28, 408, 158)
+        rulesetStatus = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -10, 380)
+        characterStatus = widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -26, 380)
 
         local options = {}
         for i, ruleset in ipairs(ns.Rulesets.ALL) do
@@ -41,13 +65,39 @@ function ns.CreateConfigTab(deps)
             width = 184, caption = "Ruleset:", options = options, current = servers.ActiveKey,
             onSelect = function(ruleset) rulesets.Select(ruleset, true) end,
         })
-        rulesetField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -66)
+        rulesetField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -45)
         widgets.CreateButton(pane, 186, "Detect Automatically", rulesets.Redetect)
             :SetPoint("LEFT", rulesetField, "RIGHT", 8, 0)
 
-        widgets.CreateText(pane, "GameFontNormalSmall", "TOPLEFT", pane, "TOPLEFT", 14, -108, 380)
+        widgets.CreateText(pane, "GameFontNormalSmall", "TOPLEFT", pane, "TOPLEFT", 14, -77, 380)
             :SetText("|cfff0d394Your Characters on This Ruleset|r")
-        characterList = widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 14, -130, 380)
+        characterList = widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 14, -92, 380)
+    end
+
+    -- Left pane: target badge ----------------------------------------------------------------------
+
+    local function ShowBadgeSize(percent)
+        if sizeLabel then sizeLabel:SetText(string.format("Size: %d%%", percent)) end
+    end
+
+    local function BuildBadgePane()
+        widgets.CreateSectionHeader(panel, 0, -196, 408, "Badge Beside Your Target")
+        local pane = widgets.CreateInset(panel, 0, -222, 408, 72)
+        AddCheckbox(pane, 12, -5, "showTargetBadge", "For grudges", 90)
+        AddCheckbox(pane, 140, -5, "vhTargetStatus", "For rivals", 90)
+        widgets.CreateButton(pane, 100, "Preview", function() badges.Preview() end)
+            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -5)
+        sideField = widgets.CreateDropdown(pane, {
+            width = 184, caption = "Position:", options = BADGE_SIDES,
+            current = function() return settings.Get("targetBadgeSide") end,
+            onSelect = function(side) settings.Set("targetBadgeSide", side) end,
+        })
+        sideField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -38)
+        local low, high
+        sizeSlider, sizeLabel, low, high = CreateSlider(pane, "BadgeSizeSlider", 216, -48, 178, "targetBadgeSize",
+            settings.Number("minTargetBadgeSize"), settings.Number("maxTargetBadgeSize"), BADGE_SIZE_STEP, ShowBadgeSize)
+        if low then low:SetText("") end
+        if high then high:SetText("") end
     end
 
     -- Right pane: alerts and sound -----------------------------------------------------------------
@@ -55,17 +105,16 @@ function ns.CreateConfigTab(deps)
     local function BuildAlertsPane()
         widgets.CreateSectionHeader(panel, 420, 0, 408, "Alerts & Sounds")
         local pane = widgets.CreateInset(panel, 420, -28, 408, 266)
-        AddCheckbox(pane, 12, -8, "showTargetBadge", "GRUDGE badge next to the target frame")
-        AddCheckbox(pane, 12, -33, "playTargetSound", "Play a sound when you target a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -58, "announceTargetInChat", "Chat message when you target a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -83, "announceMouseoverInChat", "Chat message when you mouse over a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -108, "showMinimapButton", "Minimap button")
-        AddCheckbox(pane, 12, -133, "killBannerEnabled", "Banner for grudge and revenge kills", 250)
-        AddCheckbox(pane, 12, -158, "killBannerSound", "Play a sound with the kill banner", 250)
-        AddCheckbox(pane, 292, -158, "killBannerVoice", "With voice", 80)
-        AddCheckbox(pane, 12, -183, "deathSound", "Play a sound when a grudge kills you")
+        AddCheckbox(pane, 12, -8, "playTargetSound", "Play a sound when you target a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -36, "announceTargetInChat", "Chat message when you target a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -64, "announceMouseoverInChat", "Chat message when you mouse over a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -92, "showMinimapButton", "Minimap button")
+        AddCheckbox(pane, 12, -120, "killBannerEnabled", "Banner for grudge and revenge kills", 250)
+        AddCheckbox(pane, 12, -148, "killBannerSound", "Play a sound with the kill banner", 250)
+        AddCheckbox(pane, 292, -148, "killBannerVoice", "With voice", 80)
+        AddCheckbox(pane, 12, -176, "deathSound", "Play a sound when a grudge kills you")
         widgets.CreateButton(pane, 100, "Preview", killBanner.Preview)
-            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -133)
+            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -120)
 
         local options = {}
         for i, preset in ipairs(ns.SOUND_PRESETS) do
@@ -94,23 +143,11 @@ function ns.CreateConfigTab(deps)
     end
 
     local function BuildRetentionSlider(pane)
-        local name = ns.FRAME_PREFIX .. "RetentionSlider"
-        retentionSlider = CreateFrame("Slider", name, pane, "OptionsSliderTemplate")
-        retentionSlider:SetSize(250, 16)
-        retentionSlider:SetPoint("TOPLEFT", pane, "TOPLEFT", 22, -32)
-        retentionSlider:SetMinMaxValues(60, 1800)
-        retentionSlider:SetValueStep(RETENTION_STEP)
-        if type(retentionSlider.SetObeyStepOnDrag) == "function" then retentionSlider:SetObeyStepOnDrag(true) end
-        if _G[name .. "Low"] then _G[name .. "Low"]:SetText("1 min") end
-        if _G[name .. "High"] then _G[name .. "High"]:SetText("30 min") end
-        retentionLabel = _G[name .. "Text"]
-        -- Start at the saved value, so creating the slider never overwrites the setting.
-        retentionSlider:SetValue(settings.Number("historyRetentionSeconds"))
-        retentionSlider:SetScript("OnValueChanged", function(_, value)
-            local seconds = ns.Util.Round(value / RETENTION_STEP) * RETENTION_STEP
-            settings.Set("historyRetentionSeconds", seconds)
-            ShowRetention(seconds)
-        end)
+        local low, high
+        retentionSlider, retentionLabel, low, high = CreateSlider(pane, "RetentionSlider", 22, -32, 250,
+            "historyRetentionSeconds", 60, 1800, RETENTION_STEP, ShowRetention)
+        if low then low:SetText("1 min") end
+        if high then high:SetText("30 min") end
     end
 
     -- message: %s is the active ruleset
@@ -143,8 +180,7 @@ function ns.CreateConfigTab(deps)
         BuildRetentionSlider(pane)
         AddCheckbox(pane, 316, -8, "vhNotifications", "Pop-ups (ranks, debts, achievements)", 236)
         AddCheckbox(pane, 316, -36, "vhRankSound", "Rank-up sound", 236)
-        AddCheckbox(pane, 580, -8, "vhTargetStatus", "Rival status next to the target frame", 236)
-        AddCheckbox(pane, 580, -36, "vhShowChallenges", "Daily and weekly challenges", 236)
+        AddCheckbox(pane, 580, -8, "vhShowChallenges", "Daily and weekly challenges", 236)
         local x = 14
         for _, action in ipairs(DATA_ACTIONS) do
             widgets.CreateButton(pane, action.width, action.label, function()
@@ -162,6 +198,7 @@ function ns.CreateConfigTab(deps)
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
         BuildRulesetPane()
+        BuildBadgePane()
         BuildAlertsPane()
         BuildDataPane()
         return panel
@@ -187,6 +224,11 @@ function ns.CreateConfigTab(deps)
             box:SetChecked(settings.Get(key) == true)
         end
         soundField.SetLabel(sounds.Preset().label)
+        for _, option in ipairs(BADGE_SIDES) do
+            if option.value == settings.Get("targetBadgeSide") then sideField.SetLabel(option.label) end
+        end
+        sizeSlider:SetValue(settings.Number("targetBadgeSize"))
+        ShowBadgeSize(settings.Number("targetBadgeSize"))
         lifetimeText:SetText(string.format("Lifetime record (%s): %s", ruleset,
             ns.Theme.ColoredRecord(lifetime.totalKills, lifetime.totalDeaths)))
         local retention = settings.Number("historyRetentionSeconds")

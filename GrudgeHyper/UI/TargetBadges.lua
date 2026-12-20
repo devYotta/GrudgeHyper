@@ -1,124 +1,122 @@
 -- GrudgeHyper UI/TargetBadges.lua
--- Two display-only badges beside the target frame: GRUDGE, and the Vengeance status stacked under it.
--- They only ever describe the player the user selected, from local records.
+-- Decides what the badge beside the target frame says. It only ever describes the player the user selected, from
+-- local records. Kinds and texts: Domain/TargetMarks.lua. Look and motion: UI/TargetBadgeView.lua.
 local _, ns = ...
 
 local Theme = ns.Theme
+local PREVIEW_SECONDS = 6
 
---- deps: widgets, players, queries, rivals, identity, units, settings, database, bus
+--- deps: widgets, players, queries, rivals, identity, units, settings, database, safeApi, clock, bus
 function ns.CreateTargetBadges(deps)
-    local widgets, players, queries, rivals = deps.widgets, deps.players, deps.queries, deps.rivals
+    local players, queries, rivals = deps.players, deps.queries, deps.rivals
     local identity, units, settings = deps.identity, deps.units, deps.settings
-    local database, bus = deps.database, deps.bus
-    local grudgeBadge, statusBadge
+    local database, clock, bus = deps.database, deps.clock, deps.bus
+    local view = ns.CreateTargetBadgeView({ widgets = deps.widgets, safeApi = deps.safeApi })
     local badges = {}
+    local current -- what is on screen: { id, mark, key, name, grudge, rival }
+    local previewIndex, previewToken, isPreview = 0, 0, false
 
-    local function AnchorToTarget(badge)
-        badge:ClearAllPoints()
-        if TargetFrame then
-            badge:SetPoint("LEFT", TargetFrame, "RIGHT", 4, 14)
-        else
-            badge:SetPoint("CENTER", UIParent, "CENTER", 140, 120)
+    local function OneLine(text)
+        return (tostring(text or ""):gsub("[%c]", " "):gsub("|", "||"))
+    end
+
+    local function FillTooltip(_, tooltip)
+        if not current then return end
+        local mark, grudge, rival = current.mark, current.grudge, current.rival
+        tooltip:SetText(mark.heading, mark.rgb[1], mark.rgb[2], mark.rgb[3])
+        tooltip:AddLine(current.name, 1, 1, 1)
+        if not current.key then
+            tooltip:AddLine("This is a preview.", 0.7, 0.7, 0.7)
+            return
         end
-    end
-
-    local function CreateBadge(name, height, style)
-        local badge = CreateFrame("Frame", ns.FRAME_PREFIX .. name, UIParent, "BackdropTemplate")
-        badge:SetSize(108, height)
-        badge:SetFrameStrata("HIGH")
-        badge:EnableMouse(true)
-        badge:Hide()
-        widgets.ApplyBackdrop(badge, style)
-        AnchorToTarget(badge)
-        return badge
-    end
-
-    local function CreateGrudgeBadge()
-        local badge = CreateBadge("TargetBadge", 28,
-            { bg = { 0.20, 0.05, 0.05, 0.92 }, border = { 0.85, 0.45, 0.18, 0.95 } })
-        local icon = badge:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(20, 20)
-        icon:SetPoint("LEFT", badge, "LEFT", 5, 0)
-        ns.Icons.Apply(icon, ns.Icons.TARGET_BADGE)
-        widgets.RoundIcon(badge, icon, 20)
-        widgets.CreateText(badge, "GameFontNormalSmall", "LEFT", icon, "RIGHT", 5, 0, 74):SetText("|cffff6655GRUDGE|r")
-        widgets.AddTooltip(badge, "ANCHOR_RIGHT", function(self, tooltip)
-            local entry = self.entry
-            local tier, count = queries.Title(entry.key)
-            local tally = players.Tally(entry.key)
-            tooltip:SetText("|cffff6655On your Grudge List|r")
-            tooltip:AddLine(identity.Display(identity.DisplayKey(entry), entry.name, entry.realm), 1, 1, 1)
-            tooltip:AddLine(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
-            tooltip:AddLine("Your record: " .. ns.Util.Record(tally.kills, tally.deaths), 0.9, 0.78, 0.45)
-            if entry.note and entry.note ~= "" then
-                tooltip:AddLine("Reason: " .. entry.note, 1, 0.85, 0.35, true)
+        local tier, count = queries.Title(current.key)
+        local tally = players.Tally(current.key)
+        tooltip:AddLine(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
+        tooltip:AddLine("Your record: " .. ns.Util.Record(tally.kills, tally.deaths), 0.9, 0.78, 0.45)
+        if rival then
+            if rival.titleId ~= "" then tooltip:AddLine("Rival title: " .. rival.titleLabel, 0.9, 0.9, 0.9) end
+            if rival.activeCount > 0 then
+                tooltip:AddLine(string.format("Bounty: %d VP (%s)", rival.activeValue, ns.Util.CountOf(rival.activeCount, "open Blood Debt")), 1, 0.45, 0.35)
             end
-        end)
-        return badge
+            if rival.lastAt > 0 then tooltip:AddLine("Last fight: " .. Theme.Clock(rival.lastAt), 0.7, 0.7, 0.7) end
+        end
+        if grudge then
+            tooltip:AddLine("On your Grudge List", 1, 0.4, 0.33)
+            if grudge.note and grudge.note ~= "" then
+                tooltip:AddLine("Reason: " .. OneLine(grudge.note), 1, 0.85, 0.35, true)
+            end
+        end
+        tooltip:AddLine("Only you can see this.", 0.55, 0.55, 0.55)
     end
 
-    local function CreateStatusBadge()
-        local badge = CreateBadge("VengeanceBadge", 22,
-            { edge = 10, bg = { 0.16, 0.04, 0.04, 0.92 }, border = { 0.70, 0.22, 0.18, 0.95 } })
-        badge.label = widgets.CreateText(badge, "GameFontNormalSmall", "CENTER", badge, "CENTER", 0, 0, 100)
-        badge.label:SetJustifyH("CENTER")
-        widgets.AddTooltip(badge, "ANCHOR_RIGHT", function(self, tooltip)
-            local item = self.item
-            tooltip:SetText("|cffff6655Vengeance Hall|r")
-            tooltip:AddLine(identity.Display(item.displayKey, item.name, item.realm), 1, 1, 1)
-            tooltip:AddLine(string.format("Status: %s  |  Title: %s", item.status, item.titleLabel), 0.9, 0.9, 0.9)
-            tooltip:AddLine("Your record: " .. ns.Util.Record(item.kills, item.deaths), 0.9, 0.78, 0.45)
-            if item.activeCount > 0 then
-                tooltip:AddLine(string.format("Bounty: %d VP (%s)", item.activeValue, ns.Util.CountOf(item.activeCount, "open Blood Debt")), 1, 0.45, 0.35)
-            end
-            if item.lastAt > 0 then
-                tooltip:AddLine("Last fight: " .. Theme.Clock(item.lastAt), 0.7, 0.7, 0.7)
-            end
-            tooltip:AddLine("Only you can see this.", 0.55, 0.55, 0.55)
-        end)
-        return badge
+    local function Display(next)
+        next.id = (next.key or next.name) .. ":" .. next.mark.id
+        local isNew = not current or current.id ~= next.id
+        current = next
+        local size = ns.Util.Clamp(settings.Number("targetBadgeSize"), settings.Number("minTargetBadgeSize"), settings.Number("maxTargetBadgeSize"))
+        view.Show(next.mark, isNew, settings.Get("targetBadgeSide"), size / 100, FillTooltip)
     end
 
-    --- Re-evaluates both badges for the current target.
+    local function Clear()
+        current = nil
+        view.Hide()
+    end
+
+    -- The badge for the current target, or nil. Each half of the facts has its own setting.
+    local function FromTarget()
+        if not units.IsPlayer("target") then return nil end
+        local key, name, realm = units.PlayerKey("target")
+        if not key then return nil end
+        local grudge = settings.Get("showTargetBadge") and players.FindGrudge(key, name, realm) or nil
+        local rival = settings.Get("vhTargetStatus") and rivals.Find(key, name, realm) or nil
+        if not grudge and not rival then return nil end
+        local tally = players.Tally(key)
+        local mark = ns.TargetMarks.Describe({
+            isGrudge = grudge ~= nil, note = grudge and OneLine(grudge.note),
+            kills = tally.kills, deaths = tally.deaths,
+            title = rival and rival.titleId, debts = rival and rival.activeCount, bounty = rival and rival.activeValue,
+            settled = rival and rival.settled, pardoned = rival and rival.pardoned,
+        })
+        return mark and { mark = mark, key = key, name = identity.Display(key, name, realm), grudge = grudge, rival = rival }
+    end
+
+    --- Re-evaluates the badge for the current target.
     function badges.Refresh()
-        if not database.IsOpen() then
-            return
-        end
-        grudgeBadge = grudgeBadge or CreateGrudgeBadge()
-        statusBadge = statusBadge or CreateStatusBadge()
-        local key, name, realm
-        if units.IsPlayer("target") then
-            key, name, realm = units.PlayerKey("target")
-        end
+        if not database.IsOpen() or isPreview then return end
+        local next = FromTarget()
+        if next then Display(next) else Clear() end
+    end
 
-        local entry = key and players.FindGrudge(key, name, realm) or nil
-        local showGrudge = entry ~= nil and settings.Get("showTargetBadge") == true
-        if showGrudge then grudgeBadge.entry = entry end
-        grudgeBadge:SetShown(showGrudge)
-
-        local item = key and settings.Get("vhTargetStatus") and rivals.Find(key, name, realm)
-        if not item or item.status == "" then
-            statusBadge:Hide()
-            return
-        end
-        statusBadge.item = item
-        statusBadge.label:SetText((Theme.STATUS_COLORS[item.status] or "|cffffffff") .. item.status .. "|r")
-        if showGrudge then
-            statusBadge:ClearAllPoints()
-            statusBadge:SetPoint("TOPLEFT", grudgeBadge, "BOTTOMLEFT", 0, -2)
-        else
-            AnchorToTarget(statusBadge)
-        end
-        statusBadge:Show()
+    --- Settings button or /ghyper badge: shows another kind each time for a few seconds. Ignores the settings.
+    function badges.Preview(number)
+        local kinds = ns.TargetMarks.KINDS
+        previewIndex = type(number) == "number" and kinds[number] and number or previewIndex % #kinds + 1
+        previewToken, isPreview = previewToken + 1, true
+        local token = previewToken
+        Display({ mark = ns.TargetMarks.Describe(kinds[previewIndex].sample), name = "Some Ganker" })
+        clock.After(PREVIEW_SECONDS, function()
+            if token == previewToken and isPreview then
+                isPreview = false
+                badges.Refresh()
+            end
+        end)
     end
 
     local E = ns.Events
+    bus.Subscribe(E.TARGET_CHANGED, function()
+        isPreview = false
+        badges.Refresh()
+    end, 10)
     bus.SubscribeMany({
-        E.TARGET_CHANGED, E.TARGET_STALE, E.GRUDGE_CHANGED, E.VENGEANCE_CHANGED,
-        E.RULESET_CHANGED, E.DATA_RESET, E.WORLD_ENTERED,
+        E.TARGET_STALE, E.GRUDGE_CHANGED, E.VENGEANCE_CHANGED, E.RULESET_CHANGED, E.DATA_RESET, E.WORLD_ENTERED,
     }, badges.Refresh, 10)
     bus.Subscribe(E.SETTING_CHANGED, function(setting)
-        if setting == "showTargetBadge" or setting == "vhTargetStatus" then badges.Refresh() end
+        if setting == "showTargetBadge" or setting == "vhTargetStatus" then
+            badges.Refresh()
+        elseif setting == "targetBadgeSide" or setting == "targetBadgeSize" then
+            -- Without a badge on screen a preview shows the change.
+            if current and not isPreview then badges.Refresh() else badges.Preview(math.max(1, previewIndex)) end
+        end
     end)
 
     return badges
