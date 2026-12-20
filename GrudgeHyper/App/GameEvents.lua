@@ -68,8 +68,8 @@ function ns.CreateEventRouter(deps)
         environment.RefreshZone()
         rulesets.RegisterCharacter()
         bus.Publish(E.TARGET_STALE)
-        log.Printf("Loaded v%s (%s — %s). Use /ghyper or /grudge \"note\".",
-            ns.VERSION, servers.ActiveKey(), servers.OwnCharacterName())
+        log.Printf("Version %s loaded for %s (%s). Type /ghyper to open it, or /grudge \"note\" to mark your target.",
+            ns.VERSION, servers.OwnCharacterName(), servers.ActiveKey())
     end)
 
     on("PLAYER_ENTERING_WORLD", function()

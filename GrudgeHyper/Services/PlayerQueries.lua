@@ -16,12 +16,12 @@ function ns.CreatePlayerQueries(deps)
     end
 
     function queries.Line(playerKey, counts)
-        local tier, count = queries.Title(playerKey, counts)
+        local tier = queries.Title(playerKey, counts)
         local tally = players.Tally(playerKey)
         local grudge = players.FindGrudge(playerKey)
-        return string.format("%s %s[%s]|r (%d recap(s) | %dK / %dD)",
+        return string.format("%s %s[%s]|r  |cffe8b85a%dK / %dD|r",
             grudge and identity.Display(grudge.key, grudge.name, grudge.realm) or identity.Display(playerKey, playerKey),
-            tier.color, tier.label, count, tally.kills, tally.deaths)
+            tier.color, tier.label, tally.kills, tally.deaths)
     end
 
     local function MatchesSearch(item, query, counts)

@@ -23,7 +23,7 @@ function ns.CreateMaintenanceService(deps)
         local imported = database.Open()
         Reinitialize()
         if imported then
-            log.Print("Imported your CamelGrudge data. The original is untouched; disable CamelGrudge so kills are not tracked twice.")
+            log.Print("Imported your CamelGrudge data. The original is untouched. You can disable CamelGrudge now, so the two don't track the same kills.")
         end
     end
 
@@ -33,15 +33,15 @@ function ns.CreateMaintenanceService(deps)
         journal.ClearAll()
         sessions.Clear()
         bus.Publish(ns.Events.LOGS_CLEARED)
-        log.Print("Personal history, PvP kill log, death recaps, and addon combat sessions cleared for "
-            .. servers.ActiveKey() .. " (lifetime tallies preserved).")
+        log.Printf("Cleared your PvP history, kill log, death recaps and fights on %s. Lifetime totals are still there.",
+            servers.ActiveKey())
     end
 
     function maintenance.PurgeAll()
         database.Reset()
         Reinitialize()
         bus.Publish(ns.Events.DATA_RESET)
-        log.Print("Purged all GrudgeHyper cached data, addon combat sessions, logs, characters, Vengeance Hall progression, and settings. Fresh character state recollected.")
+        log.Print("Everything is gone. GrudgeHyper starts from scratch.")
     end
 
     --- Everything except Grudge Lists and Vengeance progression, on every ruleset.
@@ -53,8 +53,8 @@ function ns.CreateMaintenanceService(deps)
         servers.Restore("vengeance", progression)
         Reinitialize()
         bus.Publish(ns.Events.DATA_RESET)
-        log.Printf("Fresh start complete on %s: addon combat sessions, character/log/cache data reset and recollected, preserving %d Grudge List entry(ies) and your Vengeance Hall progression.",
-            servers.ActiveKey(), ns.Util.Count(players.Grudges()))
+        log.Printf("Fresh start done. Your Vengeance Hall and Grudge List were kept (%s on %s).",
+            ns.Util.CountOf(ns.Util.Count(players.Grudges()), "grudge"), servers.ActiveKey())
     end
 
     function maintenance.CanImport()
@@ -69,7 +69,7 @@ function ns.CreateMaintenanceService(deps)
         database.ImportLegacy()
         Reinitialize()
         bus.Publish(ns.Events.DATA_RESET)
-        log.Print("Replaced GrudgeHyper data with a copy of your CamelGrudge data. Disable CamelGrudge so kills are not tracked twice.")
+        log.Print("Replaced everything with a copy of your CamelGrudge data. You can disable CamelGrudge now, so the two don't track the same kills.")
         return true
     end
 

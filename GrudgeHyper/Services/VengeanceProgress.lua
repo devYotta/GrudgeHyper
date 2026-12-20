@@ -34,6 +34,8 @@ function ns.CreateVengeanceProgress(deps)
             return #missing > 0 and ("Still missing: " .. table.concat(missing, ", ")) or nil
         elseif definition.metric == "maxGuildRevenge" then
             return profile.topRevengeGuild and ("Best so far: <" .. profile.topRevengeGuild .. ">") or nil
+        elseif definition.metric == "bestStreak" then
+            return "Dying to a rival who already owes you a Blood Debt breaks the streak."
         end
         return nil
     end
@@ -52,8 +54,8 @@ function ns.CreateVengeanceProgress(deps)
                 record.unlockedAt = clock.Now()
                 state.lastEpithet = definition.epithet
                 repo.AddLedger(state, { type = "ACHIEVEMENT_UNLOCKED", ach = definition.id, name = definition.title })
-                bus.Publish(ns.Events.TOAST, "Vengeance Achievement",
-                    definition.title .. " - " .. definition.desc, ACHIEVEMENT_RGB)
+                bus.Publish(ns.Events.TOAST, "Achievement unlocked: " .. definition.title,
+                    definition.desc, ACHIEVEMENT_RGB)
             end
         end
     end

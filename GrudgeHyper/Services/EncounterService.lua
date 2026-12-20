@@ -93,7 +93,7 @@ function ns.CreateEncounterService(deps)
         if unit == "target" then
             log.Trace("target logged as death candidate: %s (on Grudge List=%s)", key, grudged)
         end
-        bus.Publish(ns.Events.ENCOUNTERS_CHANGED)
+        bus.Publish(ns.Events.ENCOUNTERS_CHANGED, entry)
         return entry
     end
 

@@ -61,6 +61,11 @@ end
 local function New(configure)
     local world = NewWorld(configure)
     world.ns = {}
+    world.HasFile = world.HasFile or function(path)
+        local file = io.open(ROOT .. "/" .. path:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/") .. ".tga", "rb")
+        if file then file:close() end
+        return file ~= nil
+    end
     world:Load(ROOT .. "/GrudgeHyper", NEW_FILES, "GrudgeHyper", world.ns)
     return Start(world, "GrudgeHyper")
 end
@@ -135,14 +140,11 @@ local function PlayEvening(world, slash)
     world:Slash(slash, "stats"); world:Slash(slash, "vp"); world:Slash(slash, "nonsense")
 end
 
-local function Normalize(text)
-    return (text:gsub("CamelGrudge", "GrudgeHyper"):gsub("/cgrudge", "/ghyper"):gsub("1%.8%.0", "1.0.0-alpha"))
-end
-
 -- Optional fields that 1.8.0 did not record.
 local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
-    giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true }
+    giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true,
+    ownSounds = true, deathSound = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
@@ -165,8 +167,11 @@ end
 local expected180, new = LoadExpected(), nil
 Test("same evening, same saved data as 1.8.0", function()
     new = New()
+    local config = DB(new).config -- the sounds 1.8.0 had
+    config.soundPreset, config.killBannerSound, config.deathSound = "horn_queue", false, false
     PlayEvening(new, "/ghyper")
     NoErrors(new)
+    expected180.db.servers.PVP.vengeance.lastEpithet = "the Vengeful" -- reworded since
     local difference = Difference(expected180.db, new.env.GrudgeHyperDB, "db")
     if difference then error(difference) end
     local server = Server(new)
@@ -175,77 +180,79 @@ Test("same evening, same saved data as 1.8.0", function()
     True(server.vengeance.profile.points > 0, "no Vengeance Points were earned")
 end)
 
-Test("same chat output as 1.8.0", function()
-    local expected, actual = {}, {}
-    for _, message in ipairs(expected180.chat) do expected[#expected + 1] = Normalize(message) end
-    for _, message in ipairs(new.chat) do actual[#actual + 1] = message end
-    for i = 1, math.max(#expected, #actual) do
-        if not (expected[i] and expected[i]:find("Commands:", 1, true)) then
-            Equal(actual[i], expected[i], "chat line " .. i)
+Test("same sounds as 1.8.0, and the kill banner", function()
+    Equal(table.concat(new.sounds, ","):gsub("stop%d+,?", ""), (table.concat(expected180.sounds, ","):gsub("stop%d+,?", "")))
+    local banner = new.env.GrudgeHyperKillBanner
+    Equal(banner.titleText:GetText(), "|cffffaa33GRUDGE SETTLED AGAIN|r")
+    True(banner.victimText:GetText():find("Stabby-Razor|r  |cffe2ccaa(2 kills)|r", 1, true), banner.victimText:GetText())
+    True(banner.subText:GetText():find("\"ganked me at the bridge\"", 1, true), banner.subText:GetText())
+end)
+
+-- Wording -------------------------------------------------------------------------------------------
+
+-- Developer terms, machine plurals and raw class tokens that must never reach the player.
+local BANNED = { "(s)", "(ies)", "confirmed", "ebounce", "andidate", "ddon combat", "local midnight", "rogression", "etention",
+    "rimoire", "ROGUE", "MAGE ", "Unknown", "nil", "%d", "%s", " \226\128\148 " }
+local function CheckWording(text, where)
+    for _, word in ipairs(BANNED) do True(not text:find(word, 1, true), where .. " says \"" .. word .. "\": " .. text) end
+    for number, noun in text:gmatch("(%d+) (%a+)") do
+        if number == "1" then
+            for _, plural in ipairs({ "kills", "deaths", "hits", "suspects", "fights", "wins", "losses" }) do
+                True(noun ~= plural, where .. " has a wrong plural: " .. text)
+            end
         end
+    end
+end
+
+Test("wording: chat messages", function()
+    for _, message in ipairs(new.chat) do CheckWording(message, "chat") end
+    for _, text in ipairs({ "Stabby-Razor is now on your Grudge List: \"ganked me at the bridge\"", "Grudge spotted:|r Stabby-Razor",
+        "Lifetime record (PVP): 3 kills, 5 deaths.", "Death logged. 3 suspects, 2 named by the death recap.", "Commands:" }) do
+        True(ChatHas(new, text), "not in chat: " .. text)
     end
 end)
 
-Test("same sounds and kill banner text as 1.8.0", function()
-    Equal(table.concat(new.sounds, ","):gsub("stop%d+,?", ""), (table.concat(expected180.sounds, ","):gsub("stop%d+,?", "")))
-    local banner = new.env.GrudgeHyperKillBanner
-    Equal(banner.titleText:GetText() .. banner.victimText:GetText() .. banner.subText:GetText(), expected180.banner, "banner")
-end)
-
--- Choices that 1.8.0 showed on push buttons are fields now: caption and value are separate labels.
-local FIELDS = { ["Class: All"] = { "All Classes" }, ["Zone: All"] = { "All Zones" }, ["Title: All"] = { "All Titles" } }
-local function ExpectedLabels(text)
-    local caption, value = text:match("^(.-:) (.-)  v$")
-    if not caption then caption, value = text:match("^(Ruleset:) (%u+)$") end
-    return caption and { caption, value } or FIELDS[text] or { text }
-end
-
-local function CompareTab(name, prepare, isNew)
-    Test("same visible text as 1.8.0: " .. name, function()
+-- Opens a page and checks its wording, tooltips included, and some of the values it must show.
+local function CheckPage(name, open, values)
+    Test("wording and values: " .. name, function()
         if not Frame(new) then new:Slash("/ghyper", "vh") end
-        prepare(new)
+        open(new)
         new:Advance(1)
-        local expected, actual = expected180.tabs[name], new:VisibleText(Frame(new))
-        local want, extra, missing = {}, {}, {}
-        for _, old in ipairs(expected) do
-            for _, text in ipairs(ExpectedLabels(Normalize(old))) do want[text] = (want[text] or 0) + 1 end
+        local texts = new:VisibleText(Frame(new))
+        True(#texts > 10, "page looks empty")
+        for _, text in ipairs(texts) do CheckWording(text, name) end
+        for _, value in ipairs(values) do
+            True(Shows(new, value), "not shown: " .. value .. "\n     " .. table.concat(texts, "\n     "))
         end
-        for _, text in ipairs(actual) do
-            if (want[text] or 0) > 0 then want[text] = want[text] - 1 elseif not (isNew and isNew(text)) then extra[#extra + 1] = text end
-        end
-        for text, n in pairs(want) do if n > 0 then missing[#missing + 1] = text end end
-        if #extra + #missing > 0 then
-            error("\n  missing: " .. table.concat(missing, "\n           ") .. "\n  extra:   " .. table.concat(extra, "\n           "))
-        end
-        True(#actual > 10, "tab looks empty")
         NoErrors(new)
     end)
 end
-CompareTab("overview", function(w) Bookmark(w, "vengeance") end)
-local function IsNewAchievement(text)
-    for _, definition in ipairs(new.ns.VengeanceRules.ACHIEVEMENTS) do
-        if ADDED[definition.id] and text:find(definition.title, 1, true) then return true end
-    end
-    return false
-end
-for _, section in ipairs({ "Blood Debts", "Hall of Nemeses", "Achievements", "Chronicle" }) do
-    CompareTab(section, function(w) Bookmark(w, "vengeance"); Click(w, section) end, section == "Achievements" and IsNewAchievement)
-end
-CompareTab("PvP History", function(w) Bookmark(w, "encounters") end)
-CompareTab("Grudge List", function(w) Bookmark(w, "grudge") end)
-CompareTab("Config", function(w) Bookmark(w, "config") end)
+local function Section(label) return function(w) Bookmark(w, "vengeance"); Click(w, label) end end
+CheckPage("Overview", Section("Overview"), { "HONORABLE KILLS", "OPEN BLOOD DEBTS", "Next rank: ", "Frosty-Razor", "0K / 1D", "Settle your first Blood Debt." })
+CheckPage("Blood Debts", Section("Blood Debts"), { "Pardon Rival", "Bounty: |cffff6655", "First fight: " })
+CheckPage("Hall of Nemeses", Section("Hall of Nemeses"), { "Nemesis score: ", "2K / 2D" })
+CheckPage("Achievements", Section("Achievements"), { "Get 100 honorable kills.", "3 / 100" })
+CheckPage("Chronicle", Section("Chronicle"), { "You won your first fight against Stranger", "You settled 2 Blood Debts with Stabby" })
+CheckPage("PvP History", function(w) Bookmark(w, "encounters") end, { "Level 59 Mage", "targeted", "3 kills, 5 deaths" })
+CheckPage("Death Recaps", function(w) Bookmark(w, "deaths") end, { "(3 suspects, 1 named)", "Evidence: death recap (Pyroblast), targeted" })
+CheckPage("Grudge List", function(w) Bookmark(w, "grudge") end, { "Level 60 Rogue", "ganked me at the bridge", "named in 2 death recaps", "Showing 1 of 1 grudges" })
+CheckPage("Settings", function(w) Bookmark(w, "config") end, { "Remember seen players for 10 min", "Playing on |cffe8b85aPVP|r", "Hero, Level 60 Mage" })
 
 -- New addon only ------------------------------------------------------------------------------------
 
 Test("icons: every icon comes from UI/Icons.lua; names, file IDs and the addon icon work", function()
-    local world = New()
+    local world = New(function(w) w.HasFile = function() return true end end)
     local Icons = world.ns.Icons
-    world:Slash("/ghyper", "vh")
+    HonorKill(world, "Foe-Razor"); DB(world).config.vhShowChallenges = true
+    local item = Server(world).vengeance.challenges.daily.items[1]
+    item.done = true
+    world:Slash("/ghyper", "vh"); Click(world, "Achievements")
     local shown = {}
     for _, widget in ipairs(world.widgets) do if widget.texture then shown[widget.texture] = true end end
     local function Check(icon) True(shown[icon:find("\\", 1, true) and icon or "Interface\\Icons\\" .. icon], "not shown: " .. icon) end
-    for _, group in ipairs({ Icons.TABS, Icons.SECTIONS, Icons.CARDS }) do for _, icon in pairs(group) do Check(icon) end end
-    Check(Icons.CREST)
+    for _, group in ipairs({ Icons.TABS, Icons.SECTIONS, Icons.CARDS, Icons.CHALLENGE, Icons.MEDAL, { Icons.CHRONICLE, Icons.Rank("OUTCAST") } }) do
+        for _, icon in pairs(group) do Check(icon) end
+    end
     local texture = world.env.UIParent:CreateTexture()
     Icons.Apply(texture, 132333); Equal(texture.texture, 132333)
     for _, file in ipairs(NEW_FILES) do
@@ -260,23 +267,72 @@ Test("assets: every listed file exists and has the documented size", function()
     for width, height, key in source:gmatch("%-%- Dimensions: (%d+) x (%d+)\nAssets%.([%u_]+) =") do
         count = count + 1
         local path = world.ns.Assets[key]:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/")
-        local file = assert(io.open(ROOT .. "/" .. path .. ".tga", "rb"), "missing file for " .. key)
-        local header = file:read(18)
-        file:close()
-        Equal(header:byte(13) + header:byte(14) * 256, tonumber(width), key .. " width")
-        Equal(header:byte(15) + header:byte(16) * 256, tonumber(height), key .. " height")
+        local file = io.open(ROOT .. "/" .. path .. ".tga", "rb")
+        if file then
+            local header = file:read(18)
+            file:close()
+            Equal(header:byte(13) + header:byte(14) * 256, tonumber(width), key .. " width")
+            Equal(header:byte(15) + header:byte(16) * 256, tonumber(height), key .. " height")
+            True(header:byte(3) == 2 or header:byte(3) == 10, key .. " is a true-color TGA"); Equal(header:byte(17), 32, key .. " bits")
+        else
+            True(key:find("^VH_"), "missing file for " .. key) -- Vengeance Hall art is still being made
+        end
     end
-    Equal(Count(world.ns.Assets), count, "assets with a documented size")
+    for seconds, key in source:gmatch("%-%- Length: ([%d%.]+) seconds\nAssets%.([%u_]+) =") do
+        count = count + 1
+        local file = assert(io.open(ROOT .. "/" .. world.ns.Assets[key]:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/"), "rb"), "missing file for " .. key)
+        local data = file:read("*a"); file:close()
+        local function Number(at) local a, b, c = data:byte(at, at + 2); return a + b * 256 + c * 65536 end
+        local header, page, last = data:find("\1vorbis", 1, true), 0, nil
+        while true do page = data:find("OggS", page + 1, true); if not page then break end last = page end
+        Equal(string.format("%.1f", Number(last + 6) / Number(header + 12)), seconds, key .. " length")
+    end
+    Equal(Count(world.ns.Assets), count, "assets with a documented size or length")
     Equal(ReadFile("GrudgeHyper/GrudgeHyper.toc"):match("## IconTexture: ([^\n]+)"), world.ns.Assets.ADDON_ICON, "icon in the AddOns list")
     for _, file in ipairs(NEW_FILES) do
         True(file == "UI/Assets.lua" or not ReadFile("GrudgeHyper/" .. file):find("MEDIA_PATH .. ", 1, true), file .. " names an asset path")
     end
-    -- The optional banner background appears once its path is set.
-    world.ns.Assets.HERO_BANNER = "Interface\\AddOns\\GrudgeHyper\\UI\\Assets\\Banners\\HeroBanner"
-    world:Slash("/ghyper", "vh")
-    local found = false
-    for _, widget in ipairs(world.widgets) do found = found or widget.texture == world.ns.Assets.HERO_BANNER end
-    True(found, "banner background")
+    for _, rank in ipairs(world.ns.VengeanceRules.RANKS) do True(world.ns.Icons.Rank(rank.id), "emblem of " .. rank.id) end
+    NoErrors(world)
+end)
+
+Test("Vengeance Hall: art is used when its file exists, stand-ins are shown until then", function()
+    local function Visible(hasFile)
+        local world = New(function(w) w.HasFile = function(path) return hasFile or not path:find("VengeanceHall", 1, true) end end)
+        world:Slash("/ghyper", "vh")
+        local shown, missing = {}, nil
+        for _, widget in ipairs(world.widgets) do
+            if widget.texture and widget:IsVisible() then
+                shown[widget.texture] = true
+                if not hasFile and widget.texture:find("VengeanceHall", 1, true) then missing = widget.texture end
+            end
+        end
+        NoErrors(world)
+        return shown, missing, world
+    end
+    local shown, _, world = Visible(true)
+    for _, key in ipairs({ "BANNER", "RANK_GLOW", "RANK_OUTCAST", "BAR_FRAME", "CARD", "PANEL", "DIVIDER", "NAV_IDLE", "NAV_ACTIVE", "STAT_POINTS", "CHALLENGE_OPEN", "MEDAL_LOCKED", "CHRONICLE" }) do
+        True(shown[world.ns.Assets["VH_" .. key]], "not shown: " .. key)
+    end
+    local missing
+    shown, missing, world = Visible(false)
+    Equal(missing, nil, "missing file left on screen")
+    True(shown["Interface\\Icons\\INV_Misc_Coin_01"] and shown[world.ns.Assets.ADDON_ICON], "stand-ins")
+end)
+
+Test("Overview: at most five debt rows, the last one opens the full list", function()
+    local world = New()
+    for i = 1, 7 do
+        local foe = Enemy("Foe" .. string.char(64 + i)); Target(world, foe); world:Advance(20)
+        Die(world, { { sourceName = foe.name .. " Razor", amount = 900 } })
+        if i == 5 then
+            world:Slash("/ghyper", "vh"); world:Advance(1)
+            True(not Shows(world, "View all"), "five fit")
+        end
+    end
+    world:Advance(1); Click(world, "View all 7 Blood Debts")
+    True(Shows(world, "Pardon Rival"), "Blood Debts opened")
+    Click(world, "Overview"); Click(world, "10 VP"); True(Shows(world, "Pardon Rival"), "debt row opens its rival")
     NoErrors(world)
 end)
 
@@ -308,23 +364,23 @@ Test("grudge tab: filters offer real values, search, edit note, remove", functio
         world:Advance(1)
     end
     world:Slash("/ghyper", ""); Bookmark(world, "grudge")
-    Click(world, "All Classes"); Click(world, "MAGE")
+    Click(world, "All classes"); Click(world, "Mage")
     True(Shows(world, "Showing 7 of 15"), "class filter")
-    Click(world, "MAGE"); Click(world, "All Classes")
-    Click(world, "All Zones")
+    Click(world, "Mage"); Click(world, "All classes")
+    Click(world, "All zones")
     True(not world:Button("Zone 9"), "the 15th zone should need scrolling")
     for _, widget in ipairs(world.widgets) do
         if widget.scripts.OnMouseWheel and widget:IsVisible() then widget:Run("OnMouseWheel", -10) end
     end
     Click(world, "Zone 9")
     True(Shows(world, "Showing 1 of 15"), "zone filter after scrolling")
-    Click(world, "Zone 9"); Click(world, "All Zones")
+    Click(world, "Zone 9"); Click(world, "All zones")
     Click(world, "FoeC-Razor"); Click(world, "Edit Note")
     Equal(world.env.GrudgeHyperNoteEditBox:GetText(), "note 3")
     world.env.GrudgeHyperNoteEditBox:SetText("new reason"); Click(world, "Save Grudge")
     Equal(Server(world).grudgeList["foec-razor"].note, "new reason")
     Equal(#Server(world).grudgeList["foec-razor"].notes, 2, "note history")
-    world:Advance(1); Click(world, "Remove Grudge")
+    world:Advance(1); Click(world, "Forgive and Remove")
     Equal(Server(world).grudgeList["foec-razor"], nil)
     NoErrors(world)
 end)
@@ -359,19 +415,20 @@ Test("config: every option is saved and takes effect", function()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
     local boxes = 0
     for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" then boxes = boxes + 1; widget:Click() end end
-    Equal(boxes, 11, "checkboxes")
+    Equal(boxes, 12, "checkboxes")
     local changed, defaults = 0, world.ns.DEFAULTS
     for key, value in pairs(DB(world).config) do if value ~= defaults[key] then changed = changed + 1 end end
-    Equal(changed, 11, "changed settings")
+    Equal(changed, 12, "changed settings")
     True(not world.env.GrudgeHyperTargetBadge.shown, "badge hidden")
     True(not world.env.GrudgeHyperMinimapButton.shown, "minimap button hidden")
     world.env.GrudgeHyperRetentionSlider:SetValue(305)
     Equal(DB(world).config.historyRetentionSeconds, 300)
-    Click(world, "Alert Sound:"); Click(world, "Arena / Duel Bell")
+    Click(world, "Alert sound:"); Click(world, "Arena Bell")
     Equal(DB(world).config.soundPreset, "duel_gong")
+    Bookmark(world, "grudge"); Bookmark(world, "config"); True(Shows(world, "Arena Bell"), "chosen sound shown")
     Click(world, "Ruleset:"); Click(world, world.ns.Rulesets.ALL[2])
     Equal(DB(world).lastServer, world.ns.Rulesets.ALL[2]); Equal(DB(world).manualServerOverride, true)
-    Click(world, "Auto-Detect Ruleset")
+    Click(world, "Detect Automatically")
     Equal(DB(world).lastServer, "PVP"); Equal(DB(world).manualServerOverride, false)
     world.env.GrudgeHyperOpacitySlider:SetValue(0.6)
     Equal(DB(world).uiAlpha, 0.6)
@@ -381,10 +438,10 @@ end)
 Test("data management: clear, fresh start, purge, reset vengeance, pardon", function()
     local world = New()
     PlayEvening(world, "/ghyper")
-    world:Slash("/ghyper", "vengeance"); Click(world, "Blood Debts"); Click(world, "Pardon Blood Debt(s)"); Click(world, "Pardon")
+    world:Slash("/ghyper", "vengeance"); Click(world, "Blood Debts"); Click(world, "Pardon Rival"); Click(world, "Pardon")
     Equal(Server(world).vengeance.profile.stats.pardonedDebts > 0, true, "pardoned")
     world:Slash("/ghyper", "clear"); Equal(#Server(world).kills, 3, "clear needs confirmation")
-    Bookmark(world, "config"); Click(world, "Clear Logs & Sessions"); Click(world, "Clear Logs")
+    Bookmark(world, "config"); Click(world, "Clear History"); Click(world, "Clear It")
     local server = Server(world)
     Equal(#server.kills + #server.deaths + #server.combatSessions + Count(DB(world).manualHistory), 0, "logs left")
     Equal(server.stats.totalKills, 3, "lifetime kills kept")
@@ -392,7 +449,7 @@ Test("data management: clear, fresh start, purge, reset vengeance, pardon", func
     world:Slash("/ghyper", "resetkeep confirm")
     server = Server(world)
     Equal(server.stats.totalKills, 0); Equal(Count(server.grudgeList), 1); Equal(server.vengeance.profile.points, points)
-    world:Advance(1); Click(world, "Reset Vengeance Hall"); Click(world, "Reset Vengeance")
+    world:Advance(1); Click(world, "Reset Vengeance Hall"); Click(world, "Reset It")
     Equal(Server(world).vengeance.profile.points, 0); Equal(Count(Server(world).grudgeList), 1)
     world:Slash("/ghyper", "purgeall confirm")
     Equal(Count(Server(world).grudgeList), 0); Equal(Count(Server(world).characters), 1)
@@ -417,6 +474,9 @@ Test("import: first run, manual, and schema 1", function()
         }
     end
     local newWorld = New(legacy)
+    local config, expectedConfig = DB(newWorld).config, expected180.legacyDb.config
+    Equal(config.soundPreset, "marked"); Equal(config.killBannerSound, true)
+    expectedConfig.soundPreset, expectedConfig.killBannerSound = "marked", true -- new defaults
     local difference = Difference(expected180.legacyDb, newWorld.env.GrudgeHyperDB, "db")
     if difference then error(difference) end
     Equal(Server(newWorld).playerTallies["oldfoe-razor"].deaths, 1)
@@ -465,10 +525,42 @@ end)
 Test("alert sound: an older stop timer does not cut a newer sound", function()
     local world = New()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
+    Click(world, "Alert sound:"); Click(world, "War Horn"); world.sounds, world.handle = {}, 0
     Click(world, "Test Sound"); world:Advance(2); Click(world, "Test Sound"); world:Advance(2)
     Equal(world.sounds[#world.sounds], 8458, "second sound still playing")
     world:Advance(2)
     Equal(world.sounds[#world.sounds], "stop2")
+end)
+
+Test("own sounds: target, kill and death by a grudged player", function()
+    local world = New()
+    for name, path in pairs(world.ns.Assets) do
+        if name:find("^SOUND_") then ReadFile("GrudgeHyper/UI/Assets/" .. path:gsub("\\", "/"):match("UI/Assets/(.+)$")) end
+    end
+    local function Heard(expected, what) Equal(table.concat(world.sounds, ","), expected, what); world.sounds = {} end
+    local foe, stranger = Enemy("Foe"), Enemy("Stranger")
+    Target(world, foe); world:Slash("/grudge", "x"); world:Advance(40)
+    Target(world, stranger); world:Advance(1); Heard("", "stranger targeted")
+    Target(world, foe); Heard("Marked.ogg", "grudge targeted"); world:Advance(10); Heard("", "plays to its end")
+    Die(world, { { sourceName = "Stranger Razor", amount = 900 } }); Heard("", "killed by a stranger while the grudge was near"); world:Advance(20)
+    Die(world, { { sourceName = "Foe Razor", amount = 900 } }); Heard("stop1,BloodDebt.ogg", "killed by the grudge"); world:Advance(20)
+    HonorKill(world, "Stranger-Razor"); world:Advance(20); Heard("", "stranger killed")
+    HonorKill(world, "Foe-Razor"); world:Advance(20); Heard("stop2,DebtPaid.ogg", "grudge killed")
+    for _, key in ipairs({ "playTargetSound", "killBannerSound", "deathSound" }) do DB(world).config[key] = false end
+    Target(world, stranger); world:Advance(60); Target(world, foe)
+    Die(world, { { sourceName = "Foe Razor", amount = 900 } }); HonorKill(world, "Foe-Razor"); world:Advance(20); Heard("", "switched off")
+    NoErrors(world)
+    world = New(function(w) w.env.PlaySoundFile = nil end); world:Slash("/ghyper", "banner"); NoErrors(world)
+end)
+
+Test("own sounds: old defaults are replaced once, choices are kept", function()
+    local function Login(db) return DB(New(function(w) w.env.GrudgeHyperDB = db end)) end
+    local db = DB(New()); db.ownSounds = nil
+    db.config.soundPreset, db.config.killBannerSound, db.config.deathSound = "horn_queue", false, nil
+    db = Login(db); Equal(db.config.soundPreset, "marked"); Equal(db.config.killBannerSound, true); Equal(db.config.deathSound, true)
+    db.config.soundPreset, db.config.killBannerSound = "horn_queue", false
+    db = Login(db); Equal(db.config.soundPreset, "horn_queue"); Equal(db.config.killBannerSound, false)
+    db.ownSounds, db.config.soundPreset = nil, "duel_gong"; Equal(Login(db).config.soundPreset, "duel_gong")
 end)
 
 Test("mouseover: only a settled player is recorded, once", function()
@@ -545,12 +637,12 @@ Test("death recap: killer, damage dealers, guild and layer are recorded and show
     Equal(death.recapEvents[3].secondsBefore, 1.5)
     Equal(death.players[1].guild, "Night Watch"); Equal(death.players[1].layerId, 77); Equal(death.players[1].faction, "Horde")
     world:Slash("/ghyper", ""); Bookmark(world, "deaths")
-    for _, text in ipairs({ "KILLER", "DAMAGED YOU", "SEEN NEARBY", "<Night Watch>", "1,200 dmg (60%)", "500 dmg (25%)", "seen 34s before",
+    for _, text in ipairs({ "KILLER", "DAMAGED YOU", "SEEN NEARBY", "<Night Watch>", "1,200 damage (60%)", "500 damage (25%)", "seen 34s before",
         "Landed the killing blow (Fireball, 1,200, 150 overkill)", "Layer ID: 78 (last seen on 77)", "Also damaged by: Wolf 300" }) do
         True(Shows(world, text), "not shown: " .. text)
     end
-    Click(world, "Helper-Razor"); True(Shows(world, "Last hit 1.5s before death  |  Killing blow: Slayer Razor"), "helper details")
-    Click(world, "Watcher-Razor"); True(Shows(world, "Not named by the death recap"), "watcher details")
+    Click(world, "Helper-Razor"); True(Shows(world, "Last hit 1.5s before you died  |  Killing blow: Slayer Razor"), "helper details")
+    Click(world, "Watcher-Razor"); True(Shows(world, "Not in the death recap, seen"), "watcher details")
     -- An unnamed killing blow (a fall, for example) makes nobody the killer.
     world:Advance(20); Target(world, Enemy("Slayer")); world.units.nameplate3 = nil
     world:Fire("ZONE_CHANGED_NEW_AREA")
@@ -558,9 +650,52 @@ Test("death recap: killer, damage dealers, guild and layer are recorded and show
     world:Advance(1)
     death = Server(world).deaths[2]
     Equal(death.recapEvents[1].killingBlow, nil); Equal(death.recapEvents[1].secondsBefore, 1); Equal(death.layerId, nil, "layer after a zone change")
-    Click(world, "(3 cand, 1 recap)"); True(Shows(world, "DAMAGED YOU"), "second death selected")
+    Click(world, "(3 suspects, 1 named)"); True(Shows(world, "DAMAGED YOU"), "second death selected")
     for _, label in ipairs(world:VisibleText(Frame(world))) do True(not label:find("KILLER", 1, true), "nobody is the killer") end
     NoErrors(world)
+end)
+
+Test("death recap: a killer who was never targeted is still identified", function()
+    local function Killer(world) local death = Server(world).deaths[1]; return death.players[1] and death.players[1].recapConfirmed and death.players[1] end
+    local function Debts(world) local rival = Server(world).vengeance.rivals["sly-shade"]; return rival and rival.deaths or 0 end
+    local function Hit(extra) local hit = { sourceName = "Sly Shade", spellName = "Ambush", amount = 900 }; for k, v in pairs(extra or {}) do hit[k] = v end; return hit end
+    local rat, pet = { sourceName = "Big Rat", spellName = "Bite", amount = 50 }, { sourceName = "Kirk", amount = 20 }
+
+    -- The recap event says so itself.
+    local world = New(); world.byGUID["Player-1-Sly"] = { name = "Sly", class = "ROGUE", race = "Orc" }
+    Die(world, { Hit({ sourceGUID = "Player-1-Sly" }), rat, pet })
+    Equal(#Server(world).deaths[1].players, 1); Equal(Killer(world).displayKey, "Sly-Shade"); Equal(Killer(world).class, "ROGUE"); Equal(Killer(world).faction, "Horde")
+    Equal(Server(world).playerTallies["sly-shade"].deaths, 1); Equal(Debts(world), 1)
+    world:Slash("/ghyper", ""); Bookmark(world, "deaths"); True(Shows(world, "Sly-Shade") and Shows(world, "KILLER"), "shown as the killer"); NoErrors(world)
+    world = New(); Die(world, { Hit({ sourceFlags = 0x548 }), rat }); Equal(Killer(world).displayKey, "Sly-Shade"); Equal(Debts(world), 1)
+    world = New(); world.byGUID["Player-1-Sly"] = { name = "Sly", class = "ROGUE", race = "Human" }
+    Die(world, { Hit({ sourceGUID = "Player-1-Sly" }), { sourceName = "Wolf", sourceGUID = "Creature-0-1", sourceFlags = 0xa48, amount = 5 } })
+    Equal(#Server(world).deaths[1].players, 0, "own faction and NPCs are not suspects")
+
+    -- The damage meter knows, some seconds later.
+    world = New(); world.meter = { { sessionID = 1 } }; Die(world, { Hit(), rat, pet }); Equal(#Server(world).deaths[1].players, 0); Equal(Debts(world), 0)
+    world.damageTaken = { { unitName = "Sly Shade", unitClassFilename = "ROGUE" }, { unitName = "Big Rat", unitClassFilename = "" }, { unitName = "Kirk", unitClassFilename = "HUNTER", isPet = true } }
+    world:Advance(5); Equal(#Server(world).deaths[1].players, 1); Equal(Killer(world).class, "ROGUE"); Equal(Debts(world), 1); NoErrors(world)
+
+    -- The user targets the killer afterwards.
+    world = New(); Die(world, { Hit(), rat }); world:Advance(40); Equal(#Server(world).deaths[1].players, 0)
+    local sly = Enemy("Sly", { realm = "Shade", guild = "Night Watch", level = 44 })
+    Target(world, sly); world:Advance(1); Target(world, nil); Target(world, sly); world:Advance(1)
+    Equal(#Server(world).deaths[1].players, 1); Equal(Killer(world).guild, "Night Watch"); Equal(Killer(world).level, 44)
+    Equal(Server(world).playerTallies["sly-shade"].deaths, 1, "counted once"); Equal(Debts(world), 1); Equal(Server(world).stats.totalDeaths, 1)
+    local vengeance = Server(world).vengeance
+    Equal(vengeance.profile.stats.unresolvedDeaths, 0); Equal(vengeance.profile.stats.deaths, 1)
+    for _, event in ipairs(vengeance.ledger) do True(event.type ~= "UNRESOLVED_DEATH", "still unresolved") end
+    HonorKill(world, "Sly Shade"); Equal(vengeance.rivals["sly-shade"].settled, 1, "the debt can be settled"); NoErrors(world)
+
+    -- After another fight with the same player the old death is named and counted, but opens no debt.
+    world = New(); Die(world, { Hit(), rat }); world:Advance(40); HonorKill(world, "Sly Shade"); world:Advance(5); Target(world, sly)
+    Equal(Killer(world).displayKey, "Sly-Shade"); Equal(Debts(world), 0); Equal(Server(world).playerTallies["sly-shade"].deaths, 1); NoErrors(world)
+
+    -- A death saved earlier is corrected at the next login.
+    world = New(); Die(world, { Hit(), rat }); world:Advance(40)
+    DB(world).manualHistory["sly-shade"] = { key = "sly-shade", displayKey = "Sly-Shade", name = "Sly", realm = "Shade", class = "ROGUE", faction = "Horde", isPlayer = true, lastSeen = world.now }
+    world:Fire("PLAYER_ENTERING_WORLD"); Equal(Killer(world).displayKey, "Sly-Shade"); Equal(Debts(world), 1); NoErrors(world)
 end)
 
 Test("grudge list: only opposing players can be added", function()
@@ -568,11 +703,11 @@ Test("grudge list: only opposing players can be added", function()
     local function Listed() return Count(Server(world).grudgeList) end
     Target(world, { name = "Friend", realm = "Razor", class = "PRIEST", level = 60, faction = "Alliance", guid = "Player-1-F" })
     world:Slash("/grudge", "annoying"); Equal(Listed(), 0, "same faction")
-    True(ChatHas(world, "is in your own faction (Alliance)"), "reason in chat")
+    True(ChatHas(world, "is on your side (Alliance)"), "reason in chat")
     Target(world, Enemy("Duelist", { faction = "Alliance" })); world:Slash("/grudge", "lost a duel"); Equal(Listed(), 0, "hostile but same faction")
     Target(world, Enemy("Panda", { faction = "Neutral" })); world:Slash("/grudge", "x"); Equal(Listed(), 0, "neutral")
     -- The duelist is a known encounter; the window must refuse as well.
-    world:Slash("/ghyper", ""); Bookmark(world, "encounters"); Click(world, "Duelist-Razor"); Click(world, "Add to Grudge")
+    world:Slash("/ghyper", ""); Bookmark(world, "encounters"); Click(world, "Duelist-Razor"); Click(world, "Add to Grudge List")
     True(not (world.env.GrudgeHyperNoteDialog and world.env.GrudgeHyperNoteDialog.shown), "note dialog stays closed")
     Target(world, Enemy("Foe", { guild = "Night Watch" })); world:Slash("/grudge", "ganker"); Equal(Listed(), 1, "opposing")
     Equal(Server(world).grudgeList["foe-razor"].guild, "Night Watch"); Equal(Server(world).grudgeList["foe-razor"].faction, "Horde")
@@ -635,7 +770,7 @@ Test("achievements: guild members and classes", function()
     Server(world).vengeance.profile.revengeClasses = nil
     world = New(function(w) w.env.GrudgeHyperDB = saved end)
     world:Slash("/ghyper", "vh"); Click(world, "Achievements")
-    Equal(Server(world).vengeance.profile.stats.revengeClasses, 9, "repaired classes"); True(Shows(world, "(9/9)"), "shown")
+    Equal(Server(world).vengeance.profile.stats.revengeClasses, 9, "repaired classes"); True(Shows(world, "|cffffc864Class Dismissed|r"), "shown as unlocked")
     NoErrors(world)
 end)
 
@@ -696,7 +831,7 @@ Test("secret values never raise an error and never lose a death", function()
     Equal(#Server(world).deaths, 1); Equal(Server(world).deaths[1].players[1].recapConfirmed, true)
     world.meter = { S(), { sessionID = S(), name = S(), durationSeconds = S() }, { sessionID = 7, name = "Boss", durationSeconds = 30 } }
     world:Slash("/ghyper", ""); Bookmark(world, "encounters")
-    True(Shows(world, "Boss (30s)"), "readable meter session"); True(Shows(world, "Combat Session #?"), "secret meter session")
+    True(Shows(world, "Boss (30s)"), "readable meter session"); True(Shows(world, "Fight #?"), "secret meter session")
     NoErrors(world)
 end)
 

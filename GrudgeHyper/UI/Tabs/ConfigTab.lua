@@ -1,5 +1,5 @@
 -- GrudgeHyper UI/Tabs/ConfigTab.lua
--- "Grimoire Config": ruleset, alerts, retention and data management. Settings take effect through
+-- "Settings": ruleset, alerts, retention and data management. Settings take effect through
 -- SETTING_CHANGED; this file never talks to the features it configures.
 local _, ns = ...
 
@@ -28,7 +28,7 @@ function ns.CreateConfigTab(deps)
     -- Left pane: ruleset and characters ------------------------------------------------------------
 
     local function BuildRulesetPane()
-        widgets.CreateSectionHeader(panel, 0, 0, 408, "Server Ruleset & Character Ledger")
+        widgets.CreateSectionHeader(panel, 0, 0, 408, "Ruleset & Characters")
         local pane = widgets.CreateInset(panel, 0, -28, 408, 266)
         rulesetStatus = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -14, 380)
         characterStatus = widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -36, 380)
@@ -42,35 +42,36 @@ function ns.CreateConfigTab(deps)
             onSelect = function(ruleset) rulesets.Select(ruleset, true) end,
         })
         rulesetField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -66)
-        widgets.CreateButton(pane, 186, "Auto-Detect Ruleset", rulesets.Redetect)
+        widgets.CreateButton(pane, 186, "Detect Automatically", rulesets.Redetect)
             :SetPoint("LEFT", rulesetField, "RIGHT", 8, 0)
 
         widgets.CreateText(pane, "GameFontNormalSmall", "TOPLEFT", pane, "TOPLEFT", 14, -108, 380)
-            :SetText("|cfff0d394Characters on Active Ruleset|r")
+            :SetText("|cfff0d394Your Characters on This Ruleset|r")
         characterList = widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 14, -130, 380)
     end
 
     -- Right pane: alerts and sound -----------------------------------------------------------------
 
     local function BuildAlertsPane()
-        widgets.CreateSectionHeader(panel, 420, 0, 408, "Target Alerts, Sound & UI")
+        widgets.CreateSectionHeader(panel, 420, 0, 408, "Alerts & Sounds")
         local pane = widgets.CreateInset(panel, 420, -28, 408, 266)
-        AddCheckbox(pane, 12, -10, "showTargetBadge", "Show GRUDGE badge next to target frame")
-        AddCheckbox(pane, 12, -38, "playTargetSound", "Play brief alert sound on grudged target (<= 3s)")
-        AddCheckbox(pane, 12, -66, "announceTargetInChat", "Announce grudged target in chat (30s cooldown)")
-        AddCheckbox(pane, 12, -94, "announceMouseoverInChat", "Announce grudged mouseover in chat (30s cooldown)")
-        AddCheckbox(pane, 12, -122, "showMinimapButton", "Show minimap rim button")
-        AddCheckbox(pane, 12, -150, "killBannerEnabled", "Kill banner when a Grudge player dies", 250)
-        AddCheckbox(pane, 12, -178, "killBannerSound", "Kill banner sound (uses alert sound preset)")
+        AddCheckbox(pane, 12, -8, "showTargetBadge", "GRUDGE badge next to the target frame")
+        AddCheckbox(pane, 12, -33, "playTargetSound", "Play a sound when you target a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -58, "announceTargetInChat", "Chat message when you target a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -83, "announceMouseoverInChat", "Chat message when you mouse over a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -108, "showMinimapButton", "Minimap button")
+        AddCheckbox(pane, 12, -133, "killBannerEnabled", "Banner when you kill a grudge", 250)
+        AddCheckbox(pane, 12, -158, "killBannerSound", "Play a sound with the kill banner")
+        AddCheckbox(pane, 12, -183, "deathSound", "Play a sound when a grudge kills you")
         widgets.CreateButton(pane, 100, "Preview", killBanner.Preview)
-            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -150)
+            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -133)
 
         local options = {}
         for i, preset in ipairs(ns.SOUND_PRESETS) do
             options[i] = { value = preset.id, label = preset.label }
         end
         soundField = widgets.CreateDropdown(pane, {
-            width = 256, caption = "Alert Sound:", options = options,
+            width = 256, caption = "Alert sound:", options = options,
             current = function() return sounds.Preset().id end,
             onSelect = function(presetId)
                 settings.Set("soundPreset", presetId)
@@ -87,7 +88,7 @@ function ns.CreateConfigTab(deps)
 
     local function ShowRetention(seconds)
         if retentionLabel then
-            retentionLabel:SetText(string.format("Candidate History Retention: %d min (%ds)", math.floor(seconds / 60), seconds))
+            retentionLabel:SetText(string.format("Remember seen players for %g min", seconds / 60))
         end
     end
 
@@ -99,8 +100,8 @@ function ns.CreateConfigTab(deps)
         retentionSlider:SetMinMaxValues(60, 1800)
         retentionSlider:SetValueStep(RETENTION_STEP)
         if type(retentionSlider.SetObeyStepOnDrag) == "function" then retentionSlider:SetObeyStepOnDrag(true) end
-        if _G[name .. "Low"] then _G[name .. "Low"]:SetText("1m") end
-        if _G[name .. "High"] then _G[name .. "High"]:SetText("30m") end
+        if _G[name .. "Low"] then _G[name .. "Low"]:SetText("1 min") end
+        if _G[name .. "High"] then _G[name .. "High"]:SetText("30 min") end
         retentionLabel = _G[name .. "Text"]
         -- Start at the saved value, so creating the slider never overwrites the setting.
         retentionSlider:SetValue(settings.Number("historyRetentionSeconds"))
@@ -114,35 +115,35 @@ function ns.CreateConfigTab(deps)
     -- message: %s is the active ruleset
     local DATA_ACTIONS = {
         {
-            label = "Clear Logs & Sessions", width = 188, run = maintenance.ClearLogs,
-            title = "Clear Logs & Addon Combat Sessions", confirmLabel = "Clear Logs",
-            message = "Clear inspected history, PvP kill log, death recaps, and GrudgeHyper combat sessions on %s? Lifetime tallies, Grudge List entries and Vengeance Hall progression are kept (Blizzard's damage meter is not reset).",
+            label = "Clear History", width = 188, run = maintenance.ClearLogs,
+            title = "Clear your history?", confirmLabel = "Clear It",
+            message = "This clears your PvP history, kill log, death recaps and fights on %s. Lifetime totals, your Grudge List and the Vengeance Hall stay.",
         },
         {
-            label = "Fresh Start (Keep Grudge List)", width = 218, run = maintenance.FreshStart,
-            title = "Fresh Start (Keep Grudge List)", confirmLabel = "Fresh Start",
-            message = "Reset characters, logs, tallies, addon combat sessions, and settings on every ruleset (active: %s) while preserving your Grudge List entries and Vengeance Hall progression? (Blizzard's damage meter is not reset.)",
+            label = "Fresh Start (Keep Grudges)", width = 218, run = maintenance.FreshStart,
+            title = "Make a fresh start?", confirmLabel = "Start Over",
+            message = "This deletes logs, totals, characters and settings on every ruleset, not just %s. Your Grudge List and Vengeance Hall stay.",
         },
         {
-            label = "Purge All Data", width = 166, run = maintenance.PurgeAll,
-            title = "Purge ALL GrudgeHyper Data", confirmLabel = "Purge Everything",
-            message = "WARNING: This permanently deletes ALL GrudgeHyper Grudge List entries, Vengeance Hall progression, logs, tallies, addon combat sessions, characters, minimap angle, and settings across all rulesets (active: %s).",
+            label = "Delete Everything", width = 166, run = maintenance.PurgeAll,
+            title = "Delete everything?", confirmLabel = "Delete It All",
+            message = "This deletes your Grudge List, Vengeance Hall, logs, totals and settings on every ruleset, not just %s. You can't undo this.",
         },
         {
             label = "Reset Vengeance Hall", width = 190, run = vengeance.Reset,
-            title = "Reset Vengeance Hall Progression", confirmLabel = "Reset Vengeance",
-            message = "Permanently reset Vengeance Points, ranks, Blood Debts, rivals, achievements, challenges and the Chronicle on %s? Grudge List, kill/death logs and tallies are NOT affected. Other rulesets are untouched.",
+            title = "Reset the Vengeance Hall?", confirmLabel = "Reset It",
+            message = "This deletes your points, rank, Blood Debts, rivals, achievements, challenges and Chronicle on %s. Your Grudge List, logs and totals stay. You can't undo this.",
         },
     }
 
     local function BuildDataPane()
-        widgets.CreateSectionHeader(panel, 0, -306, 828, "Retention, Vengeance Hall & Data Management")
+        widgets.CreateSectionHeader(panel, 0, -306, 828, "History, Vengeance Hall & Saved Data")
         local pane = widgets.CreateInset(panel, 0, -334, 828, 128)
         BuildRetentionSlider(pane)
-        AddCheckbox(pane, 316, -8, "vhNotifications", "Vengeance toasts (rank-ups, achievements)", 236)
-        AddCheckbox(pane, 316, -36, "vhRankSound", "Rank-up sound (uses alert sound preset)", 236)
-        AddCheckbox(pane, 580, -8, "vhTargetStatus", "Vengeance status beside target frame", 236)
-        AddCheckbox(pane, 580, -36, "vhShowChallenges", "Show daily / weekly challenges", 236)
+        AddCheckbox(pane, 316, -8, "vhNotifications", "Pop-ups (ranks, debts, achievements)", 236)
+        AddCheckbox(pane, 316, -36, "vhRankSound", "Rank-up sound", 236)
+        AddCheckbox(pane, 580, -8, "vhTargetStatus", "Rival status next to the target frame", 236)
+        AddCheckbox(pane, 580, -36, "vhShowChallenges", "Daily and weekly challenges", 236)
         local x = 14
         for _, action in ipairs(DATA_ACTIONS) do
             widgets.CreateButton(pane, action.width, action.label, function()
@@ -154,7 +155,7 @@ function ns.CreateConfigTab(deps)
             x = x + action.width + 12
         end
         widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -108, 796)
-            :SetText("Only GrudgeHyper data is affected; Blizzard's damage meter is never reset. Clear Logs keeps Vengeance progression.")
+            :SetText("These buttons only touch GrudgeHyper. Blizzard's damage meter keeps its own data.")
     end
 
     function tab.Build(parent)
@@ -169,28 +170,28 @@ function ns.CreateConfigTab(deps)
         local characters, lines = servers.Characters(), {}
         for i = 1, math.min(#characters, 5) do
             local character = characters[i]
-            lines[i] = string.format("- %s (Lv %s %s)", character.name, tostring(character.level), tostring(character.class))
+            lines[i] = string.format("%s, %s", character.name, ns.Theme.LevelAndClass(character.level, character.class))
         end
-        return #lines > 0 and table.concat(lines, "\n") or ("No characters recorded yet on " .. ruleset .. ".")
+        return #lines > 0 and table.concat(lines, "\n") or ("No characters on " .. ruleset .. " yet.")
     end
 
     function tab.Refresh()
         local ruleset, lifetime = servers.ActiveKey(), servers.Stats()
-        rulesetStatus:SetText(string.format("Active Ruleset: |cffe8b85a%s|r  (%s)", ruleset,
-            rulesets.IsManual() and "Manual Override" or "Detected / Saved"))
-        characterStatus:SetText("Current Character: " .. servers.OwnCharacterName())
+        rulesetStatus:SetText(string.format("Playing on |cffe8b85a%s|r (%s)", ruleset,
+            rulesets.IsManual() and "your choice" or "detected"))
+        characterStatus:SetText("Current character: " .. servers.OwnCharacterName())
         rulesetField.SetLabel(ruleset)
         characterList:SetText(CharacterLines(ruleset))
         for key, box in pairs(checkboxes) do
             box:SetChecked(settings.Get(key) == true)
         end
         soundField.SetLabel(sounds.Preset().label)
-        lifetimeText:SetText(string.format("Lifetime (%s): |cffa3e635%d PvP Kill(s)|r / |cffff6655%d Death(s)|r",
-            ruleset, lifetime.totalKills, lifetime.totalDeaths))
+        lifetimeText:SetText(string.format("Lifetime record (%s): %s", ruleset,
+            ns.Theme.ColoredRecord(lifetime.totalKills, lifetime.totalDeaths)))
         local retention = settings.Number("historyRetentionSeconds")
         retentionSlider:SetValue(retention)
         ShowRetention(retention)
-        panel.statusText:SetText(string.format("Ruleset: %s | Version: %s", ruleset, ns.VERSION))
+        panel.statusText:SetText(string.format("Ruleset: %s  |  Version %s", ruleset, ns.VERSION))
     end
 
     return tab

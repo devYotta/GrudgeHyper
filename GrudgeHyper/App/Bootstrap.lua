@@ -21,7 +21,7 @@ end, { "safeApi" })
 Register("units", ns.CreateUnitInspector, { "safeApi", "identity" })
 Register("layers", ns.CreateLayerTracker, { "units", "clock", "bus" })
 Register("environment", ns.CreatePvPEnvironment, { "safeApi" })
-Register("deathRecap", ns.CreateDeathRecap, { "safeApi", "identity" })
+Register("deathRecap", ns.CreateDeathRecap, { "safeApi", "identity", "units" })
 Register("meter", ns.CreateDamageMeter, { "safeApi", "identity", "units" })
 Register("gameEvents", ns.CreateGameEvents, { "log" })
 
@@ -41,14 +41,14 @@ Register("queries", ns.CreatePlayerQueries, { "players", "identity" })
 Register("encounters", ns.CreateEncounterService,
     { "players", "identity", "units", "layers", "environment", "settings", "clock", "bus", "log" })
 Register("grudges", ns.CreateGrudgeService,
-    { "database", "players", "servers", "identity", "units", "environment", "encounters", "settings",
+    { "database", "players", "identity", "units", "environment", "encounters", "settings",
       "safeApi", "clock", "bus", "log" })
 Register("kills", ns.CreateKillService,
     { "database", "journal", "servers", "players", "identity", "units", "environment", "encounters",
       "rulesets", "safeApi", "clock", "bus", "log" })
 Register("deaths", ns.CreateDeathService,
     { "database", "journal", "servers", "players", "identity", "environment", "layers", "deathRecap", "rulesets",
-      "settings", "clock", "bus", "log" })
+      "units", "meter", "settings", "clock", "bus", "log" })
 Register("sessions", ns.CreateCombatSessionService,
     { "database", "journal", "meter", "environment", "settings", "clock", "bus" })
 Register("progress", ns.CreateVengeanceProgress, { "vengeanceRepo", "clock", "bus" })

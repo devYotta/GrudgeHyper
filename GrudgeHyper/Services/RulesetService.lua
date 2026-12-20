@@ -62,7 +62,7 @@ function ns.CreateRulesetService(deps)
         rulesets.RegisterCharacter()
         bus.Publish(ns.Events.RULESET_CHANGED, servers.ActiveKey())
         if manual then
-            log.Print("Active server ruleset set to " .. servers.ActiveKey() .. ".")
+            log.Print("Ruleset set to " .. servers.ActiveKey() .. ".")
         end
     end
 
@@ -74,7 +74,7 @@ function ns.CreateRulesetService(deps)
         end
         db.lastServer = nil
         rulesets.Select(rulesets.Detect(), false)
-        log.Print("Re-detected server ruleset: " .. servers.ActiveKey() .. ".")
+        log.Print("Detected ruleset: " .. servers.ActiveKey() .. ".")
     end
 
     function rulesets.IsManual()

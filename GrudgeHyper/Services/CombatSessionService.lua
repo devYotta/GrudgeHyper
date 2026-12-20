@@ -50,7 +50,7 @@ function ns.CreateCombatSessionService(deps)
             if type(session) == "table" then
                 Add({
                     sessionId = session.sessionId,
-                    name = session.name or ("Combat Session (" .. tostring(session.sessionId or "?") .. ")"),
+                    name = session.name or ("Fight #" .. tostring(session.sessionId or "?")),
                     duration = session.duration, sourceCount = session.sourceCount or 0,
                 })
             end

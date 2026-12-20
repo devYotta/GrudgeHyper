@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: GrudgeHyper
-## Notes: Local PvP encounter ledger, death recap review, personal Grudge List, and Vengeance Hall (Blood Debts, ranks, nemeses) for WoW Forever.
+## Notes: Remembers who killed you in world PvP, and keeps score until you get even. Grudge List, death recaps, Blood Debts and ranks for WoW Forever.
 ## Author: Yotta
 ## Version: 1.0.0-alpha
 ## IconTexture: Interface\AddOns\GrudgeHyper\UI\Assets\Icons\GrudgeHyperIcon

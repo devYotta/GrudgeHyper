@@ -46,10 +46,10 @@ function ns.CreateTargetBadges(deps)
             local entry = self.entry
             local tier, count = queries.Title(entry.key)
             local tally = players.Tally(entry.key)
-            tooltip:SetText("|cffff6655On Grudge List|r")
+            tooltip:SetText("|cffff6655On your Grudge List|r")
             tooltip:AddLine(identity.Display(identity.DisplayKey(entry), entry.name, entry.realm), 1, 1, 1)
-            tooltip:AddLine(string.format("Title: %s%s|r (%d death recap(s))", tier.color, tier.label, count), 0.9, 0.9, 0.9)
-            tooltip:AddLine(string.format("Record: %d kill(s) / %d death(s)", tally.kills, tally.deaths), 0.9, 0.78, 0.45)
+            tooltip:AddLine(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
+            tooltip:AddLine("Your record: " .. ns.Util.Record(tally.kills, tally.deaths), 0.9, 0.78, 0.45)
             if entry.note and entry.note ~= "" then
                 tooltip:AddLine("Reason: " .. entry.note, 1, 0.85, 0.35, true)
             end
@@ -67,14 +67,14 @@ function ns.CreateTargetBadges(deps)
             tooltip:SetText("|cffff6655Vengeance Hall|r")
             tooltip:AddLine(identity.Display(item.displayKey, item.name, item.realm), 1, 1, 1)
             tooltip:AddLine(string.format("Status: %s  |  Title: %s", item.status, item.titleLabel), 0.9, 0.9, 0.9)
-            tooltip:AddLine(string.format("Confirmed deaths to them: %d  |  Your kills: %d", item.deaths, item.kills), 0.9, 0.78, 0.45)
+            tooltip:AddLine("Your record: " .. ns.Util.Record(item.kills, item.deaths), 0.9, 0.78, 0.45)
             if item.activeCount > 0 then
-                tooltip:AddLine(string.format("Outstanding Blood Debt: %d VP (%d record(s))", item.activeValue, item.activeCount), 1, 0.45, 0.35)
+                tooltip:AddLine(string.format("Bounty: %d VP (%s)", item.activeValue, ns.Util.CountOf(item.activeCount, "open Blood Debt")), 1, 0.45, 0.35)
             end
             if item.lastAt > 0 then
-                tooltip:AddLine("Last encounter: " .. Theme.Clock(item.lastAt), 0.7, 0.7, 0.7)
+                tooltip:AddLine("Last fight: " .. Theme.Clock(item.lastAt), 0.7, 0.7, 0.7)
             end
-            tooltip:AddLine("Local record only - visible to you alone.", 0.55, 0.55, 0.55)
+            tooltip:AddLine("Only you can see this.", 0.55, 0.55, 0.55)
         end)
         return badge
     end

@@ -54,6 +54,16 @@ function Util.Plural(n, one, many)
     return n == 1 and one or many
 end
 
+--- "1 kill", "3 kills". many: optional irregular plural.
+function Util.CountOf(n, one, many)
+    return string.format("%d %s", n, Util.Plural(n, one, many or one .. "s"))
+end
+
+--- "1 kill, 2 deaths"
+function Util.Record(kills, deaths)
+    return Util.CountOf(kills, "kill") .. ", " .. Util.CountOf(deaths, "death")
+end
+
 --- Shortens without splitting a UTF-8 character.
 function Util.Truncate(text, maxLength)
     text = tostring(text or "")

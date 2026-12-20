@@ -13,11 +13,23 @@ local function EnsureTable(owner, key)
     return owner[key]
 end
 
+-- Once: data saved before the addon had its own sounds moves from the old sound defaults to the new ones.
+-- A preset picked by the user is kept.
+local function AdoptOwnSounds(db, config)
+    if db.ownSounds then
+        return
+    end
+    db.ownSounds = true
+    if config.soundPreset == "horn_queue" then config.soundPreset = nil end
+    if config.killBannerSound == false then config.killBannerSound = nil end
+end
+
 --- Fills in anything missing or malformed at the root. Idempotent.
 function Schema.EnsureRoot(db)
     EnsureTable(db, "manualHistory")
     EnsureTable(db, "servers")
     local config = EnsureTable(db, "config")
+    AdoptOwnSounds(db, config)
     for key, default in pairs(ns.DEFAULTS) do
         if config[key] == nil then
             config[key] = default

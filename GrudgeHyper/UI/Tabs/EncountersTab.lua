@@ -1,5 +1,5 @@
 -- GrudgeHyper UI/Tabs/EncountersTab.lua
--- "PvP History": inspected players, recorded kills and combat sessions.
+-- "PvP History": players seen, recorded kills and fights.
 local _, ns = ...
 
 local Theme = ns.Theme
@@ -24,11 +24,11 @@ function ns.CreateEncountersTab(deps)
         local tier, count = queries.Title(key)
         local tally = players.Tally(key)
         tooltip:SetText(identity.Display(key, entry.name, entry.realm))
-        tooltip:AddLine(string.format("Level %s %s", tostring(entry.level or "?"), entry.class or "Unknown"), 1, 1, 1)
-        tooltip:AddLine(string.format("Title: %s%s|r (%d death recap(s))", tier.color, tier.label, count), 0.9, 0.9, 0.9)
-        tooltip:AddLine(string.format("Record vs You: %d PvP Kill(s) / %d Death(s)", tally.kills, tally.deaths), 0.92, 0.76, 0.36)
-        tooltip:AddLine("Interaction: " .. (entry.lastSource or "Manual"), 0.55, 0.85, 1.0)
-        tooltip:AddLine("Zone: " .. (entry.zone or "Unknown zone"), 0.8, 0.8, 0.8)
+        tooltip:AddLine(Theme.LevelAndClass(entry.level, entry.class), 1, 1, 1)
+        tooltip:AddLine(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
+        tooltip:AddLine("Your record: " .. ns.Util.Record(tally.kills, tally.deaths), 0.92, 0.76, 0.36)
+        tooltip:AddLine("How you noticed them: " .. Theme.Source(entry.lastSource), 0.55, 0.85, 1.0)
+        tooltip:AddLine("Zone: " .. Theme.ZoneName(entry.zone), 0.8, 0.8, 0.8)
         if entry.guild then tooltip:AddLine("Guild: <" .. entry.guild .. ">", 0.25, 0.9, 0.35) end
         if entry.layerId then tooltip:AddLine("Layer ID: " .. entry.layerId, 0.8, 0.8, 0.8) end
         tooltip:AddLine("Last seen: " .. Theme.Clock(entry.lastSeen), 0.7, 0.7, 0.7)
@@ -47,25 +47,25 @@ function ns.CreateEncountersTab(deps)
         icon:SetVertexColor(1.0, 0.45, 0.35, 0.95)
         button:SetScript("OnClick", sessions.Clear)
         widgets.AddTooltip(button, "ANCHOR_TOP", function(_, tooltip)
-            tooltip:SetText("Clear Addon Combat Sessions")
-            tooltip:AddLine("Remove listed addon combat sessions", 0.9, 0.85, 0.75)
+            tooltip:SetText("Clear this list")
+            tooltip:AddLine("Blizzard's damage meter keeps its own data.", 0.9, 0.85, 0.75)
         end)
     end
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
         -- Headers end 12px before the button on their row, so the rule never runs underneath it.
-        widgets.CreateSectionHeader(panel, 0, 0, 682, "Manually Inspected Players (Target & Debounced Mouseover)")
-        addButton = widgets.CreateButton(panel, 134, "Add to Grudge", function()
+        widgets.CreateSectionHeader(panel, 0, 0, 682, "Enemies You've Come Across")
+        addButton = widgets.CreateButton(panel, 134, "Add to Grudge List", function()
             local entry = view.encounterKey and players.Encounters()[view.encounterKey]
             if entry then dialogs.GrudgeNote(entry) end
         end)
         addButton:SetPoint("TOPRIGHT", panel, "TOPLEFT", 828, 0)
         encounterList = widgets.CreateList(panel, "EncounterScroll", 0, -30, 828, 210, 24, SelectEncounter, FillEncounterTooltip)
 
-        widgets.CreateSectionHeader(panel, 0, -252, 408, "Recorded PvP Kills (Honor Gain / PvP Kills)")
+        widgets.CreateSectionHeader(panel, 0, -252, 408, "Your PvP Kills")
         killList = widgets.CreateList(panel, "KillScroll", 0, -280, 408, 182, 24)
-        widgets.CreateSectionHeader(panel, 420, -252, 378, "Combat Sessions (PvE & PvP, Read-Only)")
+        widgets.CreateSectionHeader(panel, 420, -252, 378, "Recent Fights")
         CreateClearSessionsButton()
         sessionList = widgets.CreateList(panel, "SessionScroll", 420, -280, 408, 182, 24)
         return panel
@@ -102,12 +102,12 @@ function ns.CreateEncountersTab(deps)
             local tier, tally = queries.Title(key, counts), players.Tally(key)
             row:SetSelected(view.encounterKey == item.storageKey)
             row.text:SetText(string.format(
-                "%s%s %s[%s]|r |cffe8b85a[%dK/%dD]|r  |cffc4b28eLv %s  %s  (%s)  %s  %ds ago|r",
+                "%s%s %s[%s]|r  |cffe8b85a%dK / %dD|r  |cffc4b28e%s  |  %s  |  %s %s|r",
                 identity.Display(key, entry.name, entry.realm),
                 grudges.Find(key, entry.name, entry.realm) and " |cffff6655[GRUDGE]|r" or "",
                 tier.color, tier.label, tally.kills, tally.deaths,
-                tostring(entry.level or "?"), entry.class or "Unknown", entry.lastSource or "Manual",
-                entry.zone or "Unknown zone", math.max(0, now - (entry.lastSeen or now))))
+                Theme.LevelAndClass(entry.level, entry.class), Theme.ZoneName(entry.zone),
+                Theme.Source(entry.lastSource), Theme.Ago(now - (entry.lastSeen or now))))
         end)
         addButton:SetEnabled(view.encounterKey ~= nil and players.Encounters()[view.encounterKey] ~= nil)
 
@@ -117,22 +117,23 @@ function ns.CreateEncountersTab(deps)
             local count = players.Tally(victim).kills
             row.text:SetText(string.format("|cffa3e635%s|r%s  |cffc4b28e(%s)  %s|r",
                 victim, count > 1 and string.format(" (x%d)", count) or "",
-                tostring(kill.zone or "?"), Theme.ClockShort(kill.timestamp)))
+                Theme.ZoneName(kill.zone), Theme.ClockShort(kill.timestamp)))
         end)
 
         local combats, supported = sessions.List()
         sessionList.Set(combats, function(row, session)
             local sources = session.sourceCount or 0
-            row.text:SetText(tostring(session.name)
+            row.text:SetText(tostring(session.name):gsub("^Combat %((.+)%)$", "Fight in %1")
                 .. (session.duration and string.format(" (%.0fs)", session.duration) or "")
-                .. (sources > 0 and string.format("  |cffc4b28e[%d sources]|r", sources) or ""))
+                .. (sources > 0 and "  |cffc4b28e" .. ns.Util.CountOf(sources, "fighter") .. "|r" or ""))
         end)
 
         local lifetime, paused = servers.Stats(), environment.PauseReason()
-        panel.statusText:SetText((paused and ("|cffff8844Logging paused (" .. paused .. ")|r  ") or "") .. string.format(
-            "Server: %s | Lifetime: %d PvP Kills / %d Deaths | Inspected: %d | PvP Kills: %d | Sessions: %d",
-            servers.ActiveKey(), lifetime.totalKills, lifetime.totalDeaths, #encounters, #kills,
-            supported and #combats or 0))
+        panel.statusText:SetText((paused and ("|cffff8844Tracking paused (" .. paused .. ")|r  ") or "") .. string.format(
+            "Ruleset: %s  |  Lifetime record: %s  |  Listed: %s, %s, %s",
+            servers.ActiveKey(), ns.Util.Record(lifetime.totalKills, lifetime.totalDeaths),
+            ns.Util.CountOf(#encounters, "enemy", "enemies"), ns.Util.CountOf(#kills, "kill"),
+            ns.Util.CountOf(supported and #combats or 0, "fight")))
     end
 
     return tab

@@ -18,7 +18,8 @@ ns.DEFAULTS = {
     maxAlertSoundSeconds = 3.0,
     showTargetBadge = true,
     playTargetSound = true,
-    soundPreset = "horn_queue",
+    soundPreset = "marked",
+    deathSound = true,        -- when a player on the Grudge List took part in killing the user
     announceTargetInChat = true,
     announceMouseoverInChat = false,
     -- Window and minimap
@@ -35,5 +36,5 @@ ns.DEFAULTS = {
     vhShowChallenges = true,  -- daily / weekly challenges on the Overview
     -- Kill banner
     killBannerEnabled = true,
-    killBannerSound = false,
+    killBannerSound = true,
 }

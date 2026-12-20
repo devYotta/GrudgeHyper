@@ -2,9 +2,11 @@
 -- Gateway to C_DeathRecap. Converts raw recap events into plain tables.
 local _, ns = ...
 
---- deps: safeApi, identity
+local PLAYER_FLAG = 0x400 -- "controlled as a player character" in combat log unit flags
+
+--- deps: safeApi, identity, units
 function ns.CreateDeathRecap(deps)
-    local api, identity = deps.safeApi, deps.identity
+    local api, identity, units = deps.safeApi, deps.identity, deps.units
     local recap = {}
 
     -- The documented API takes an OPTIONAL recap ID; the client's default is the latest recap.
@@ -45,14 +47,28 @@ function ns.CreateDeathRecap(deps)
         return events ~= nil and #events > 0
     end
 
+    -- { class, faction } when the event itself shows that its source is a player, else nil. Neither field is
+    -- documented, so both are optional.
+    local function PlayerInfo(ev)
+        if units.IsPlayerGUID(ev.sourceGUID) then
+            local class, faction = units.MetadataFromGUID(ev.sourceGUID)
+            return { class = class, faction = faction }
+        end
+        local flags = api.ToNumber(ev.sourceFlags)
+        if flags and math.floor(flags / PLAYER_FLAG) % 2 == 1 then
+            return {}
+        end
+        return nil
+    end
+
     --- Returns the named events, newest first, as { sourceName, spellName, amount, event, killingBlow,
     --- overkill, secondsBefore }, plus a
-    --- summary for diagnostics. Each field is read on its own, so one secret field (an amount, for
+    --- summary for diagnostics and the sources that are players (name -> { class, faction }). Each field is read on its own, so one secret field (an amount, for
     --- example) never loses the rest of the event.
     function recap.Read()
         local recapId = LatestId()
         local raw = RawEvents(recapId)
-        local events, diedAt = {}, nil
+        local events, sources, identified, diedAt = {}, {}, 0, nil
         for index, ev in ipairs(raw or {}) do
             if api.IsReadable(ev) and type(ev) == "table" then
                 local timestamp = api.ToNumber(ev.timestamp)
@@ -60,6 +76,10 @@ function ns.CreateDeathRecap(deps)
                 local overkill = api.ToNumber(ev.overkill)
                 local source = identity.Clean(api.FirstReadable(ev.sourceName, ev.casterName, ev.source))
                 if source ~= "" then
+                    if not sources[source] then
+                        sources[source] = PlayerInfo(ev)
+                        if sources[source] then identified = identified + 1 end
+                    end
                     local spell = identity.Clean(ev.spellName)
                     events[#events + 1] = {
                         sourceName = source,
@@ -77,7 +97,8 @@ function ns.CreateDeathRecap(deps)
         return events, {
             recapId = recapId, tableReturned = raw ~= nil,
             rawEvents = raw and #raw or 0, namedEvents = #events,
-        }
+            identified = identified,
+        }, sources
     end
 
     return recap

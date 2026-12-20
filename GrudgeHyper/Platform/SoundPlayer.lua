@@ -1,12 +1,17 @@
 -- GrudgeHyper Platform/SoundPlayer.lua
--- Plays one short preset at a time and stops it after a fixed maximum duration.
+-- Plays one short preset at a time. Built-in WoW sounds are stopped after a fixed maximum duration; the
+-- addon's own files are short enough to play to their end.
 local _, ns = ...
 
+-- asset: name of the path in UI/Assets.lua. kitKey, fallbackId: built-in WoW sound.
 ns.SOUND_PRESETS = {
-    { id = "horn_queue",  label = "War Horn (PvP Queue)", kitKey = "PVP_ENTERQUEUE",                   fallbackId = 8458 },
-    { id = "battle_drum", label = "Battleground Timer",   kitKey = "UI_BATTLEGROUND_COUNTDOWN_TIMER", fallbackId = 8995 },
-    { id = "raid_alert",  label = "Ready / Rally Call",   kitKey = "READY_CHECK",                      fallbackId = 8960 },
-    { id = "duel_gong",   label = "Arena / Duel Bell",    kitKey = "PVP_THROUGHPUT_INDICATOR",         fallbackId = 10788 },
+    { id = "marked",      label = "Marked",               asset = "SOUND_MARKED" },
+    { id = "debt_paid",   label = "Debt Paid",            asset = "SOUND_DEBT_PAID" },
+    { id = "blood_debt",  label = "Blood Debt",           asset = "SOUND_BLOOD_DEBT" },
+    { id = "horn_queue",  label = "War Horn",             kitKey = "PVP_ENTERQUEUE",                   fallbackId = 8458 },
+    { id = "battle_drum", label = "Battle Countdown",     kitKey = "UI_BATTLEGROUND_COUNTDOWN_TIMER", fallbackId = 8995 },
+    { id = "raid_alert",  label = "Ready Check",          kitKey = "READY_CHECK",                      fallbackId = 8960 },
+    { id = "duel_gong",   label = "Arena Bell",           kitKey = "PVP_THROUGHPUT_INDICATOR",         fallbackId = 10788 },
 }
 
 --- deps: safeApi, clock, settings
@@ -15,7 +20,9 @@ function ns.CreateSoundPlayer(deps)
     local activeHandle, stopTimer
     local sounds = {}
 
+    --- The given preset, or the user's configured one.
     function sounds.Preset(presetId)
+        presetId = presetId or settings.Get("soundPreset")
         for _, preset in ipairs(ns.SOUND_PRESETS) do
             if preset.id == presetId then
                 return preset
@@ -37,11 +44,18 @@ function ns.CreateSoundPlayer(deps)
 
     --- Plays the given preset, or the user's configured one.
     function sounds.Play(presetId)
+        sounds.Stop()
+        local preset = sounds.Preset(presetId)
+        if preset.asset then
+            if type(PlaySoundFile) == "function" then
+                local ok, willPlay, handle = api.Call(PlaySoundFile, ns.Assets[preset.asset], "SFX")
+                activeHandle = ok and willPlay and handle or nil
+            end
+            return
+        end
         if type(PlaySound) ~= "function" then
             return
         end
-        sounds.Stop()
-        local preset = sounds.Preset(presetId or settings.Get("soundPreset"))
         local soundId = (type(SOUNDKIT) == "table" and SOUNDKIT[preset.kitKey]) or preset.fallbackId
         local ok, willPlay, handle = api.Call(PlaySound, soundId, "SFX")
         if not ok or not willPlay then

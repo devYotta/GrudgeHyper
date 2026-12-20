@@ -2,6 +2,11 @@
 -- Read-only, secret-safe questions about a unit token. Returns plain Lua values or nil.
 local _, ns = ...
 
+-- Second result of UnitRace and GetPlayerInfoByGUID.
+local RACE_FACTION = {
+    Human = "Alliance", Dwarf = "Alliance", NightElf = "Alliance", Gnome = "Alliance",
+    Orc = "Horde", Scourge = "Horde", Tauren = "Horde", Troll = "Horde",
+}
 local OPPOSITE = { Alliance = "Horde", Horde = "Alliance" }
 
 --- deps: safeApi, identity
@@ -87,6 +92,22 @@ function ns.CreateUnitInspector(deps)
             return name .. "-" .. realm
         end
         return name
+    end
+
+    --- True for the GUID of a player character (not an NPC, pet or totem).
+    function units.IsPlayerGUID(value)
+        local guid = units.ReadableGUID(value)
+        return guid ~= nil and guid:find("^Player%-") ~= nil
+    end
+
+    --- classFile, faction of a player GUID; nil for what the client does not know.
+    function units.MetadataFromGUID(guid)
+        local ok, _, rawClass, _, rawRace = api.Call(GetPlayerInfoByGUID, guid)
+        if not ok then
+            return nil, nil
+        end
+        local class = api.ToString(rawClass)
+        return class ~= "" and class or nil, RACE_FACTION[api.ToString(rawRace) or ""]
     end
 
     function units.RefreshPlayerFaction()

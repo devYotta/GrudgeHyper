@@ -28,14 +28,37 @@ Icons.SECTIONS = {
     chronicle = "INV_Misc_Book_11",
 }
 
--- Vengeance Hall overview page
-Icons.CREST = Assets.ADDON_ICON
+-- Vengeance Hall pages: own assets only
 Icons.CARDS = {
-    points = "INV_Misc_Coin_01",
-    kills = "Ability_Warrior_Revenge",
-    debts = "INV_Misc_Note_01",
-    nemeses = "INV_Sword_27",
+    points = Assets.VH_STAT_POINTS,
+    kills = Assets.VH_STAT_VICTORIES,
+    debts = Assets.VH_STAT_DEBTS,
+    nemeses = Assets.VH_STAT_NEMESES,
 }
+Icons.CHALLENGE = { open = Assets.VH_CHALLENGE_OPEN, done = Assets.VH_CHALLENGE_DONE }
+Icons.MEDAL = { unlocked = Assets.VH_MEDAL_UNLOCKED, locked = Assets.VH_MEDAL_LOCKED }
+Icons.CHRONICLE = Assets.VH_CHRONICLE
+
+--- Emblem of a rank from VengeanceRules.RANKS.
+function Icons.Rank(rankId)
+    return Assets["VH_RANK_" .. rankId]
+end
+
+-- Shown while an asset's file does not exist yet.
+local STAND_INS = {
+    [Assets.VH_STAT_POINTS] = "INV_Misc_Coin_01",
+    [Assets.VH_STAT_VICTORIES] = "Ability_Warrior_Revenge",
+    [Assets.VH_STAT_DEBTS] = "INV_Misc_Note_01",
+    [Assets.VH_STAT_NEMESES] = "INV_Sword_27",
+    [Assets.VH_CHALLENGE_OPEN] = "Interface\\Buttons\\UI-CheckBox-Up",
+    [Assets.VH_CHALLENGE_DONE] = "Interface\\Buttons\\UI-CheckBox-Check",
+    [Assets.VH_MEDAL_UNLOCKED] = "INV_Jewelry_Talisman_07",
+    [Assets.VH_MEDAL_LOCKED] = "INV_Misc_Key_03",
+    [Assets.VH_CHRONICLE] = "INV_Misc_Book_11",
+}
+for key, path in pairs(Assets) do
+    if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
+end
 
 -- Outside the main window
 Icons.TARGET_BADGE = "Ability_Warrior_BattleShout"
@@ -48,12 +71,20 @@ local function Resolve(icon)
     return "Interface\\Icons\\" .. icon
 end
 
---- Shows an icon on a texture. The built-in border of WoW icons is cropped; own assets are shown whole.
+-- False when the client rejects the icon or its file does not exist.
+local function TrySet(texture, icon)
+    local ok, loaded = pcall(texture.SetTexture, texture, Resolve(icon))
+    return ok and loaded ~= false
+end
+
+--- Shows an icon on a texture, or its stand-in. The built-in border of WoW icons is cropped; images given by
+--- path are shown whole.
 function Icons.Apply(texture, icon)
-    if not pcall(texture.SetTexture, texture, Resolve(icon)) then
-        texture:SetTexture(Resolve(Icons.FALLBACK))
+    if not TrySet(texture, icon) then
+        icon = STAND_INS[icon] or Icons.FALLBACK
+        TrySet(texture, icon)
     end
-    if type(icon) == "string" and icon:find(ns.MEDIA_PATH, 1, true) == 1 then
+    if type(icon) == "string" and icon:find("\\", 1, true) then
         texture:SetTexCoord(0, 1, 0, 1)
     else
         texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)

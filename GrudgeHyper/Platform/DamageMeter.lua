@@ -67,7 +67,8 @@ function ns.CreateDamageMeter(deps)
             and not (api.IsReadable(details.isPet) and details.isPet == true)
     end
 
-    --- Names of the players who damaged `ownGuid` in a session, or nil while the data is unavailable or secret.
+    --- Names and classes (name -> class file) of the players who damaged `ownGuid` in a session, or nil while the
+    --- data is unavailable or secret.
     function meter.PlayerAttackers(sessionId, ownGuid)
         local kind = type(Enum) == "table" and type(Enum.DamageMeterType) == "table" and Enum.DamageMeterType.DamageTaken
         if not kind or not ownGuid or not api.Has(C_DamageMeter, "GetCombatSessionSourceFromID") then
@@ -78,7 +79,7 @@ function ns.CreateDamageMeter(deps)
             or not api.IsReadable(source.combatSpells) or type(source.combatSpells) ~= "table" then
             return nil
         end
-        local names, seen = {}, {}
+        local names, classes = {}, {}
         local ownName = identity.Canonical((units.PlayerKey("player")))
         for _, spell in ipairs(source.combatSpells) do
             if not api.IsReadable(spell) or type(spell) ~= "table" then
@@ -93,13 +94,13 @@ function ns.CreateDamageMeter(deps)
                     return nil
                 end
                 local name = identity.Clean(details.unitName)
-                if name ~= "" and not seen[name] and IsPlayerSource(details) and identity.Canonical(name) ~= ownName then
-                    seen[name] = true
+                if name ~= "" and not classes[name] and IsPlayerSource(details) and identity.Canonical(name) ~= ownName then
+                    classes[name] = api.ToString(details.unitClassFilename)
                     names[#names + 1] = name
                 end
             end
         end
-        return names
+        return names, classes
     end
 
     function meter.Sessions()
@@ -109,7 +110,7 @@ function ns.CreateDamageMeter(deps)
             local name = identity.Clean(info.name)
             sessions[#sessions + 1] = {
                 sessionId = id,
-                name = name ~= "" and name or ("Combat Session #" .. tostring(id or "?")),
+                name = name ~= "" and name or ("Fight #" .. tostring(id or "?")),
                 duration = api.ToNumber(api.FirstReadable(info.durationSeconds, info.duration)),
                 sourceCount = SourceCount(id),
             }

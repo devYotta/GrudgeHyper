@@ -26,12 +26,12 @@ function ns.Theme.Number(value)
     return text
 end
 
---- "2026-01-31 18:05:09"
+--- "2026-01-31 18:05"
 function ns.Theme.Clock(timestamp)
     if type(timestamp) ~= "number" then
-        return "Unknown time"
+        return "unknown time"
     end
-    return date("%Y-%m-%d %H:%M:%S", timestamp)
+    return date("%Y-%m-%d %H:%M", timestamp)
 end
 
 --- "01-31 18:05", for narrow rows
@@ -40,6 +40,47 @@ function ns.Theme.ClockShort(timestamp)
         return "unknown"
     end
     return date("%m-%d %H:%M", timestamp)
+end
+
+--- "12s ago", "5m ago"
+function ns.Theme.Ago(seconds)
+    seconds = math.max(0, math.floor(seconds))
+    return seconds < 60 and seconds .. "s ago" or math.floor(seconds / 60) .. "m ago"
+end
+
+--- "ROGUE" -> "Rogue", in the client's language when it offers the name.
+function ns.Theme.ClassName(class)
+    if type(class) ~= "string" or class == "" or class == "Unknown" then
+        return nil
+    end
+    local localized = type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[class]
+    return localized or class:sub(1, 1) .. class:sub(2):lower()
+end
+
+--- "Level 60 Rogue", leaving out what is not known.
+function ns.Theme.LevelAndClass(level, class)
+    return "Level " .. tostring(level or "?") .. " " .. (ns.Theme.ClassName(class) or "(class unknown)")
+end
+
+function ns.Theme.ZoneName(zone)
+    return type(zone) == "string" and zone ~= "" and zone ~= "Unknown zone" and zone or "unknown zone"
+end
+
+--- "1 kill, 2 deaths", kills in green and deaths in red.
+function ns.Theme.ColoredRecord(kills, deaths)
+    return "|cffa3e635" .. ns.Util.CountOf(kills, "kill") .. "|r, |cffff6655" .. ns.Util.CountOf(deaths, "death") .. "|r"
+end
+
+-- Stored source names and how they read on screen.
+local SOURCES = {
+    ["Manual Target"] = "targeted", ["Manual Interaction"] = "targeted", ["Manual"] = "targeted",
+    ["Mouseover"] = "moused over", ["Recap"] = "death recap",
+}
+
+--- "Manual Target (Possible)" -> "targeted", "Death Recap (Ambush, Grudge List)" -> "death recap (Ambush)"
+function ns.Theme.Source(source)
+    local text = tostring(source or "Manual"):gsub(" %(Possible%)$", ""):gsub(", Grudge List%)$", ")")
+    return SOURCES[text] or (text:gsub("^Death Recap", "death recap"))
 end
 
 function ns.Theme.StatusTag(status)

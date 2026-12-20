@@ -1,20 +1,36 @@
 -- GrudgeHyper UI/Tabs/VengeanceOverview.lua
--- Vengeance Hall landing page: hero, rank progress, metric cards, debts, challenges, latest events.
+-- Vengeance Hall landing page: banner with rank and progress, number cards, debts, challenges, latest events.
+-- The page is taller than the window and scrolls.
 local _, ns = ...
 
 local Theme, Rules, Shared = ns.Theme, ns.VengeanceRules, ns.VengeanceUI
-local Icons = ns.Icons
+local Icons, Assets = ns.Icons, ns.Assets
 local ACCENTS = {
     gold = { 1.0, 0.76, 0.30 }, green = { 0.48, 0.88, 0.52 }, red = { 1.0, 0.34, 0.25 }, blue = { 0.58, 0.72, 1.0 },
 }
 local CHALLENGE_LINES = 8 -- two headings and six objectives
+local DEBT_ROWS = 5       -- with more debts, the last row leads to the full list
+
+-- Layout: two columns on an 800 wide page.
+local WIDTH, GAP = 800, 16
+local COLUMN = (WIDTH - GAP) / 2
+local RIGHT = COLUMN + GAP
+local HERO_HEIGHT = 190
+local CARD_WIDTH, CARD_HEIGHT = (WIDTH - 3 * GAP) / 4, 108
+local CARDS_Y = -(HERO_HEIGHT + GAP)
+local LISTS_Y = CARDS_Y - CARD_HEIGHT - 24
+local LIST_HEIGHT = 204
+local LATEST_Y = LISTS_Y - 32 - LIST_HEIGHT - 24
+local LATEST_HEIGHT = 96
+local PAGE_HEIGHT = -LATEST_Y + 32 + LATEST_HEIGHT + 8
 
 --- deps: widgets, rivals, progress, settings, identity. nav: { ShowSection(id), SelectDebt(rivalKey) }
 function ns.CreateVengeanceOverview(deps, nav)
     local widgets, rivals, progress = deps.widgets, deps.rivals, deps.progress
     local settings, identity = deps.settings, deps.identity
-    local hero, rankBar, cards, debtList, debtEmpty, challengeLines, achievementText, chronicleText
+    local hero, rankBar, cards, debtRows, debtEmpty, challengeRows, achievement, chronicleText
     local latestChronicle
+    local hugeFont = _G.GameFontNormalHuge and "GameFontNormalHuge" or "GameFontNormalLarge"
     local overview = {}
 
     -- Interactive panes --------------------------------------------------------------------------
@@ -49,163 +65,218 @@ function ns.CreateVengeanceOverview(deps, nav)
 
     -- Building blocks ------------------------------------------------------------------------------
 
-    local function BuildCrest(parent)
-        local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-        frame:SetSize(70, 70)
-        frame:SetPoint("LEFT", parent, "LEFT", 18, 0)
-        local glow = parent:CreateTexture(nil, "ARTWORK", nil, 1)
-        glow:SetSize(118, 118)
-        glow:SetPoint("CENTER", frame, "CENTER", 0, 0)
-        glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    -- The rank emblem with a slowly pulsing light in the rank's color.
+    local function BuildEmblem(frame)
+        local glow = frame:CreateTexture(nil, "ARTWORK", nil, 1)
+        glow:SetSize(230, 230)
+        glow:SetPoint("CENTER", frame, "TOPLEFT", 104, -74)
+        if glow:SetTexture(Assets.VH_RANK_GLOW) == false then
+            glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        end
         glow:SetBlendMode("ADD")
-        glow:SetVertexColor(1.0, 0.55, 0.18)
         glow:SetAlpha(0.35)
-        widgets.ApplyBackdrop(frame, { edge = 14, border = { 0.96, 0.68, 0.22, 0.95 } })
-        local crest = frame:CreateTexture(nil, "ARTWORK")
-        crest:SetPoint("TOPLEFT", frame, "TOPLEFT", 7, -7)
-        crest:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -7, 7)
-        Icons.Apply(crest, Icons.CREST)
+        local pulse = glow:CreateAnimationGroup()
+        pulse:SetLooping("BOUNCE")
+        local fade = pulse:CreateAnimation("Alpha")
+        fade:SetFromAlpha(0.25)
+        fade:SetToAlpha(0.55)
+        fade:SetDuration(2.4)
+        fade:SetSmoothing("IN_OUT")
+        pulse:Play()
+        local emblem = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+        emblem:SetSize(128, 128)
+        emblem:SetPoint("CENTER", frame, "TOPLEFT", 104, -74)
+        return emblem, glow
     end
 
-    local function BuildHero(parent)
-        local frame = widgets.CreateInset(parent, 0, 0, 828, 88)
-        local background = ns.Assets.HERO_BANNER
-        if background then
-            local art = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-            art:SetAllPoints(frame)
-            art:SetTexture(background)
-            art:SetAlpha(0.72)
+    local function BuildRankBar(frame)
+        local area = CreateFrame("Frame", nil, frame)
+        area:SetSize(592, 56)
+        area:SetPoint("TOPLEFT", frame, "TOPLEFT", 192, -120)
+        widgets.CreateText(area, "GameFontNormalSmall", "TOPLEFT", area, "TOPLEFT", 2, 0, 200):SetText("RANK PROGRESS")
+        local bar = Shared.CreateBar(area, 520, 18)
+        bar:SetPoint("TOPLEFT", area, "TOPLEFT", 36, -25)
+        -- The frame lies above the bar, and the text above the frame.
+        local border = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+        border:SetPoint("CENTER", bar, "CENTER", 0, 0)
+        local art = border:CreateTexture(nil, "ARTWORK")
+        if art:SetTexture(Assets.VH_BAR_FRAME) == false then
+            art:Hide()
+            border:SetSize(528, 26)
+            widgets.ApplyBackdrop(border, { edge = 12, border = { 0.78, 0.58, 0.22, 0.95 } })
+        else
+            border:SetSize(609, 46) -- its opening is slightly smaller than the bar
+            art:SetAllPoints()
         end
-        local base = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-        base:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
-        base:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
-        base:SetColorTexture(0.10, 0.035, 0.025, background and 0.48 or 0.80)
-        -- Ember glow along the bottom edge: three additive strips of { height, strength }.
-        for _, strip in ipairs({ { 26, 0.10 }, { 16, 0.12 }, { 7, 0.14 } }) do
-            local ember = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
-            ember:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3)
-            ember:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
-            ember:SetHeight(strip[1])
-            ember:SetBlendMode("ADD")
-            ember:SetColorTexture(0.85, 0.30, 0.08, strip[2])
-        end
-        BuildCrest(frame)
-
-        local titleFont = _G.GameFontNormalHuge and "GameFontNormalHuge" or "GameFontNormalLarge"
-        widgets.CreateText(frame, "GameFontNormalSmall", "TOPLEFT", frame, "TOPLEFT", 104, -12, 520)
-            :SetText("|cffffc45eTHE CHRONICLE OF CONFLICT|r")
-        widgets.CreateText(frame, titleFont, "TOPLEFT", frame, "TOPLEFT", 102, -28, 520)
-            :SetText("|cffffe2a0VENGEANCE HALL|r")
-        widgets.CreateText(frame, "GameFontHighlightSmall", "TOPLEFT", frame, "TOPLEFT", 106, -64, 520)
-            :SetText("Your victories. Your debts. Your legend.")
-        hero = {
-            rank = widgets.CreateText(frame, "GameFontNormalLarge", "TOPRIGHT", frame, "TOPRIGHT", -18, -16, 200),
-            epithet = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -18, -38, 200),
-        }
-        hero.rank:SetJustifyH("RIGHT")
-        hero.epithet:SetJustifyH("RIGHT")
-        local help = widgets.CreateButton(frame, 24, "?", nil, 22)
-        help:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 8)
-        widgets.AddTooltip(help, "ANCHOR_LEFT", function(_, tooltip) Shared.FillHelpTooltip(tooltip) end)
-    end
-
-    local function BuildRankBar(parent)
-        local frame = widgets.CreateInset(parent, 0, -96, 828, 38)
-        widgets.CreateText(frame, "GameFontNormalSmall", "LEFT", frame, "LEFT", 12, 0, 100):SetText("RANK PROGRESS")
-        local bar = CreateFrame("StatusBar", nil, frame)
-        bar:SetSize(560, 14)
-        bar:SetPoint("LEFT", frame, "LEFT", 118, 0)
-        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-        bar:SetMinMaxValues(0, 1)
-        bar:SetValue(0)
-        local background = bar:CreateTexture(nil, "BACKGROUND")
-        background:SetAllPoints()
-        background:SetColorTexture(0.025, 0.018, 0.015, 0.95)
         rankBar = {
             bar = bar, tip = {},
-            text = widgets.CreateText(bar, "GameFontHighlightSmall", "CENTER", bar, "CENTER", 0, 0, 550),
-            next = widgets.CreateText(frame, "GameFontDisableSmall", "RIGHT", frame, "RIGHT", -12, 0, 135),
+            text = widgets.CreateText(border, "GameFontHighlightSmall", "CENTER", bar, "CENTER", 0, 0, 500),
+            next = widgets.CreateText(area, "GameFontHighlightSmall", "TOPRIGHT", area, "TOPRIGHT", -2, 0, 240),
         }
         rankBar.text:SetJustifyH("CENTER")
         rankBar.next:SetJustifyH("RIGHT")
-        MakeInteractive(frame, "Rank progress", function() return rankBar.tip end)
+        MakeInteractive(area, "Rank progress", function() return rankBar.tip end)
     end
 
-    --- Returns the card's value text.
+    local function BuildHero(parent)
+        local frame = widgets.CreateInset(parent, 0, 0, WIDTH, HERO_HEIGHT)
+        local hasArt = Shared.AddArt(frame, Assets.VH_BANNER, { 0, 1, 6 / 256, 250 / 256 }) ~= nil
+        local shade = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+        shade:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
+        shade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
+        shade:SetColorTexture(0.10, 0.035, 0.025, hasArt and 0.25 or 0.80)
+        if not hasArt then
+            -- Ember glow along the bottom edge: three additive strips of { height, strength }.
+            for _, strip in ipairs({ { 44, 0.08 }, { 26, 0.10 }, { 10, 0.12 } }) do
+                local ember = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
+                ember:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3)
+                ember:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
+                ember:SetHeight(strip[1])
+                ember:SetBlendMode("ADD")
+                ember:SetColorTexture(0.85, 0.30, 0.08, strip[2])
+            end
+        end
+
+        local emblem, glow = BuildEmblem(frame)
+        hero = {
+            emblem = emblem, glow = glow,
+            rank = widgets.CreateText(frame, "GameFontNormalLarge", "TOP", frame, "TOPLEFT", 104, -143, 176),
+            epithet = widgets.CreateText(frame, "GameFontHighlightSmall", "TOP", frame, "TOPLEFT", 104, -165, 176),
+        }
+        hero.rank:SetJustifyH("CENTER")
+        hero.epithet:SetJustifyH("CENTER")
+        widgets.CreateText(frame, hugeFont, "TOPLEFT", frame, "TOPLEFT", 193, -30, 480)
+            :SetText("|cffffe2a0VENGEANCE HALL|r")
+        widgets.CreateText(frame, "GameFontHighlight", "TOPLEFT", frame, "TOPLEFT", 194, -66, 480)
+            :SetText("They had their fun. Now it's your turn.")
+        BuildRankBar(frame)
+        local help = widgets.CreateButton(frame, 26, "?", nil, 24)
+        help:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -14)
+        widgets.AddTooltip(help, "ANCHOR_LEFT", function(_, tooltip) Shared.FillHelpTooltip(tooltip) end)
+    end
+
+    --- Icon and large number, caption below. Returns the number's text.
     local function BuildCard(parent, index, icon, accent, caption, title, lines, clickHint, onClick)
-        local width = 198
-        local card = widgets.CreateInset(parent, (index - 1) * (width + 12), -142, width, 58)
-        local glow = card:CreateTexture(nil, "BACKGROUND", nil, 1)
-        glow:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -4)
-        glow:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -4, 4)
-        glow:SetColorTexture(accent[1], accent[2], accent[3], 0.10)
+        local card = widgets.CreateInset(parent, (index - 1) * (CARD_WIDTH + GAP), CARDS_Y, CARD_WIDTH, CARD_HEIGHT)
+        if not Shared.AddArt(card, Assets.VH_CARD, { 16 / 256, 240 / 256, 0, 1 }) then
+            local tint = card:CreateTexture(nil, "BACKGROUND", nil, 1)
+            tint:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -4)
+            tint:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -4, 4)
+            tint:SetColorTexture(accent[1], accent[2], accent[3], 0.08)
+        end
         local image = card:CreateTexture(nil, "ARTWORK")
-        image:SetSize(32, 32)
-        image:SetPoint("LEFT", card, "LEFT", 10, 0)
+        image:SetSize(56, 56)
+        image:SetPoint("TOPLEFT", card, "TOPLEFT", 18, -14)
         Icons.Apply(image, icon)
-        local value = widgets.CreateText(card, "GameFontNormalLarge", "TOPLEFT", card, "TOPLEFT", 52, -10, width - 60)
+        local value = widgets.CreateText(card, hugeFont, "LEFT", image, "RIGHT", 16, 0, CARD_WIDTH - 102)
         value:SetTextColor(accent[1], accent[2], accent[3])
-        widgets.CreateText(card, "GameFontDisableSmall", "TOPLEFT", card, "TOPLEFT", 52, -34, width - 60):SetText(caption)
+        local label = widgets.CreateText(card, "GameFontHighlightSmall", "BOTTOM", card, "BOTTOM", 0, 14, CARD_WIDTH - 16)
+        label:SetJustifyH("CENTER")
+        label:SetTextColor(0.77, 0.70, 0.56)
+        label:SetText(caption)
         MakeInteractive(card, title, lines, clickHint, onClick)
         return value
     end
 
     local function BuildCards(parent)
         cards = {
-            points = BuildCard(parent, 1, Icons.CARDS.points, ACCENTS.gold, "VENGEANCE POINTS", "Vengeance Points", {
-                "Your local progression score. It is not Blizzard Honor, currency, reputation or an achievement.",
-                "Hover the help button in the banner for the full scoring rules.",
+            points = BuildCard(parent, 1, Icons.CARDS.points, ACCENTS.gold, "VENGEANCE POINTS", "Vengeance Points (VP)", {
+                "Your score. Kills raise it, deaths lower it, and it decides your rank.",
+                "Hover over the ? in the banner for the full rules.",
             }),
-            kills = BuildCard(parent, 2, Icons.CARDS.kills, ACCENTS.green, "CONFIRMED VICTORIES", "Confirmed victories", {
-                "Open-world honorable kills recorded by " .. ns.DISPLAY_NAME .. ".",
-                "Battleground and arena activity is excluded.",
+            kills = BuildCard(parent, 2, Icons.CARDS.kills, ACCENTS.green, "HONORABLE KILLS", "Honorable kills", {
+                "Your kills out in the open world.",
+                "Battlegrounds and arenas don't count.",
             }),
-            debts = BuildCard(parent, 3, Icons.CARDS.debts, ACCENTS.red, "ACTIVE BLOOD DEBTS", "Active Blood Debts", {
-                "A debt is created only when a death recap clearly attributes your death to an opposing player.",
-                "Possible candidates never create debts or penalties.",
-            }, "Click to open Blood Debts.", OpenSection("debts")),
-            nemeses = BuildCard(parent, 4, Icons.CARDS.nemeses, ACCENTS.blue, "RECORDED NEMESES", "Recorded nemeses", {
-                "Rivals with confirmed kills, recap-attributed deaths, or existing Grudge List tallies.",
-                "Nearby enemies are never added automatically.",
-            }, "Click to open the Hall of Nemeses.", OpenSection("nemeses")),
+            debts = BuildCard(parent, 3, Icons.CARDS.debts, ACCENTS.red, "OPEN BLOOD DEBTS", "Open Blood Debts", {
+                "Deaths you haven't avenged yet.",
+                "Kill the player who did it to settle the debt.",
+            }, "Click to see who owes you.", OpenSection("debts")),
+            nemeses = BuildCard(parent, 4, Icons.CARDS.nemeses, ACCENTS.blue, "NEMESES", "Nemeses", {
+                "Everyone you've killed, or who has killed you.",
+                "Just being nearby doesn't count.",
+            }, "Click to see them ranked.", OpenSection("nemeses")),
         }
     end
 
-    function overview.Build(parent)
-        BuildHero(parent)
-        BuildRankBar(parent)
-        BuildCards(parent)
-
-        widgets.CreateSectionHeader(parent, 0, -210, 408, "ACTIVE BLOOD DEBTS")
-        debtList = widgets.CreateList(parent, "OverviewDebtScroll", 0, -236, 408, 114, 24,
-            function(row) nav.SelectDebt(row.item.key) end, Shared.CreateRivalTooltip(identity))
-        debtEmpty = widgets.CreateWrappedText(debtList.inset, "GameFontDisableSmall", 14, -14, 370, 90)
-        debtEmpty:SetText("No active Blood Debts.\n\nA confirmed attacker appears here when your death recap identifies them as the clear primary source.")
-
-        widgets.CreateSectionHeader(parent, 420, -210, 408, "DAILY & WEEKLY CHALLENGES")
-        local challenges = widgets.CreateInset(parent, 420, -236, 408, 114)
-        challengeLines = {}
-        for i = 1, CHALLENGE_LINES do
-            challengeLines[i] = widgets.CreateText(challenges, "GameFontHighlightSmall", "TOPLEFT", challenges, "TOPLEFT", 12, -7 - (i - 1) * 13, 384)
+    local function BuildDebts(page)
+        Shared.CreateHeading(widgets, page, 0, LISTS_Y, COLUMN, "OPEN BLOOD DEBTS")
+        local panel = Shared.CreatePanel(widgets, page, 0, LISTS_Y - 32, COLUMN, LIST_HEIGHT)
+        local fillTooltip = Shared.CreateRivalTooltip(identity)
+        debtRows = {}
+        for i = 1, DEBT_ROWS do
+            debtRows[i] = widgets.CreateSelectButton(panel, COLUMN - 16, 34, function(row)
+                if row.item then nav.SelectDebt(row.item.key) else nav.ShowSection("debts") end
+            end, function(row, tooltip)
+                if row.item then
+                    fillTooltip(row, tooltip)
+                else
+                    tooltip:SetText("Blood Debts")
+                    tooltip:AddLine("Click to see them all.", 0.55, 0.85, 1.0, true)
+                end
+            end)
+            debtRows[i]:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -10 - (i - 1) * 37)
         end
-        MakeInteractive(challenges, "Challenges", {
-            "Optional local objectives. Daily ones reset at local midnight, weekly ones on Monday.",
-            "Completing one grants the Vengeance Points shown beside it.",
-            "Visibility can be changed in Grimoire Config.",
+        debtEmpty = widgets.CreateWrappedText(panel, "GameFontDisableSmall", 20, -20, COLUMN - 40, 120)
+        debtEmpty:SetText("Nobody owes you blood right now.\n\nWhen a player kills you, they end up here until you return the favor.")
+    end
+
+    local function BuildChallenges(page)
+        Shared.CreateHeading(widgets, page, RIGHT, LISTS_Y, COLUMN, "CHALLENGES")
+        local panel = Shared.CreatePanel(widgets, page, RIGHT, LISTS_Y - 32, COLUMN, LIST_HEIGHT)
+        challengeRows = {}
+        for i = 1, CHALLENGE_LINES do
+            local y = -14 - (i - 1) * 23
+            local row = {
+                heading = widgets.CreateText(panel, "GameFontNormalSmall", "TOPLEFT", panel, "TOPLEFT", 18, y, COLUMN - 36),
+                title = widgets.CreateText(panel, "GameFontHighlightSmall", "TOPLEFT", panel, "TOPLEFT", 44, y, 218),
+                reward = widgets.CreateText(panel, "GameFontHighlightSmall", "TOPRIGHT", panel, "TOPRIGHT", -18, y, 110),
+                icon = panel:CreateTexture(nil, "ARTWORK"),
+            }
+            row.reward:SetJustifyH("RIGHT")
+            row.icon:SetSize(18, 18)
+            row.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, y + 3)
+            challengeRows[i] = row
+        end
+        MakeInteractive(panel, "Challenges", {
+            "Small goals for a few extra Vengeance Points. Daily ones reset at midnight, weekly ones on Monday.",
+            "You can hide them in Settings.",
         })
+    end
 
-        widgets.CreateSectionHeader(parent, 0, -358, 408, "LATEST ACHIEVEMENT")
-        local achievement = widgets.CreateInset(parent, 0, -384, 408, 40)
-        achievementText = widgets.CreateWrappedText(achievement, "GameFontHighlightSmall", 12, -7, 384, 28)
-        MakeInteractive(achievement, "Achievements", { "Local, cosmetic milestones. Each unlock grants an epithet." },
-            "Click to open Achievements.", OpenSection("achievements"))
+    --- Panel with a large icon and text beside it. Returns panel, text, icon.
+    local function BuildLatest(page, x, title)
+        Shared.CreateHeading(widgets, page, x, LATEST_Y, COLUMN, title)
+        local panel = Shared.CreatePanel(widgets, page, x, LATEST_Y - 32, COLUMN, LATEST_HEIGHT)
+        local icon = panel:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(64, 64)
+        icon:SetPoint("LEFT", panel, "LEFT", 16, 0)
+        return panel, widgets.CreateWrappedText(panel, "GameFontHighlightSmall", 96, -18, COLUMN - 114, 64), icon
+    end
 
-        widgets.CreateSectionHeader(parent, 420, -358, 408, "LATEST CHRONICLE ENTRY")
-        local chronicle = widgets.CreateInset(parent, 420, -384, 408, 40)
-        chronicleText = widgets.CreateWrappedText(chronicle, "GameFontHighlightSmall", 12, -7, 384, 28)
-        MakeInteractive(chronicle, "Latest Chronicle entry", function()
-            return { latestChronicle or "Confirmed events will be recorded here." }
-        end, "Click to open the Chronicle.", OpenSection("chronicle"), "ANCHOR_LEFT")
+    function overview.Build(parent)
+        local scroll = CreateFrame("ScrollFrame", ns.FRAME_PREFIX .. "OverviewScroll", parent, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+        scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -26, 0)
+        local page = CreateFrame("Frame", nil, scroll)
+        page:SetSize(WIDTH, PAGE_HEIGHT)
+        scroll:SetScrollChild(page)
+
+        BuildHero(page)
+        BuildCards(page)
+        BuildDebts(page)
+        BuildChallenges(page)
+
+        local panel, text, icon = BuildLatest(page, 0, "LATEST ACHIEVEMENT")
+        achievement = { text = text, icon = icon }
+        MakeInteractive(panel, "Achievements", { "The latest one gives you the epithet under your rank." },
+            "Click to see them all.", OpenSection("achievements"))
+
+        panel, chronicleText, icon = BuildLatest(page, RIGHT, "FROM THE CHRONICLE")
+        Icons.Apply(icon, Icons.CHRONICLE)
+        MakeInteractive(panel, "The Chronicle", function()
+            return { latestChronicle or "Your kills and deaths will be written down here." }
+        end, "Click to read the whole story.", OpenSection("chronicle"), "ANCHOR_LEFT")
     end
 
     -- Refresh --------------------------------------------------------------------------------------
@@ -213,50 +284,85 @@ function ns.CreateVengeanceOverview(deps, nav)
     local function RefreshRank(points)
         local rank, _, nextRank = Rules.RankFor(points)
         hero.rank:SetText(rank.color .. rank.label .. "|r")
+        Icons.Apply(hero.emblem, Icons.Rank(rank.id))
+        hero.glow:SetVertexColor(rank.rgb[1], rank.rgb[2], rank.rgb[3])
         rankBar.bar:SetStatusBarColor(rank.rgb[1], rank.rgb[2], rank.rgb[3], 1)
         if not nextRank then
             rankBar.bar:SetValue(1)
-            rankBar.text:SetText("MAXIMUM RANK REACHED")
-            rankBar.next:SetText("Highest rank")
-            rankBar.tip = { "You have reached the highest Vengeance rank.", "Current seal: " .. rank.seal .. "." }
+            rankBar.text:SetText("HIGHEST RANK REACHED")
+            rankBar.next:SetText("Nothing left to prove")
+            rankBar.tip = { "No rank stands above yours.", "You carry the " .. rank.seal .. "." }
             return
         end
         local fraction = ns.Util.Clamp((points - rank.min) / math.max(1, nextRank.min - rank.min), 0, 1)
         rankBar.bar:SetValue(fraction)
-        rankBar.text:SetText(string.format("%d / %d VP  -  %d%%", points, nextRank.min, math.floor(fraction * 100)))
-        rankBar.next:SetText("Next seal: " .. nextRank.label)
+        rankBar.text:SetText(string.format("%d / %d VP  (%d%%)", points, nextRank.min, math.floor(fraction * 100)))
+        rankBar.next:SetText("Next rank: " .. nextRank.label)
         rankBar.tip = {
-            string.format("%d VP to reach %s (%d VP).", math.max(0, nextRank.min - points), nextRank.label, nextRank.min),
-            "Current seal: " .. rank.seal .. ".",
+            string.format("%d VP to go until you're ranked %s (%d VP).", math.max(0, nextRank.min - points), nextRank.label, nextRank.min),
+            "You carry the " .. rank.seal .. ".",
         }
     end
 
-    local function ChallengeRows(challenges)
+    -- List of { heading } and { title, reward, done }.
+    local function ChallengeItems(challenges)
         if not settings.Get("vhShowChallenges") then
-            return { "|cff9ca3afChallenges are hidden (Grimoire Config).|r" }
+            return { { heading = "|cff9ca3afChallenges are hidden. You can bring them back in Settings.|r" } }
         end
-        local rows = {}
+        local items = {}
         for _, group in ipairs({ { "DAILY", challenges.daily }, { "WEEKLY", challenges.weekly } }) do
             local period = group[2]
-            rows[#rows + 1] = "|cffffc45e" .. group[1] .. "|r"
+            items[#items + 1] = { heading = "|cffffc45e" .. group[1] .. "|r" }
             for _, item in ipairs(period.items) do
                 local definition = progress.Definition(item.id)
                 if definition then
-                    rows[#rows + 1] = string.format("%s %s  %d/%d  |cffc4b28e+%d VP|r",
-                        item.done and "|cff8fe08f[Done]|r" or "|cff8c806e[    ]|r", definition.title,
-                        math.min(definition.target, progress.ChallengeValue(period, definition.metric)),
-                        definition.target, definition.reward)
+                    items[#items + 1] = {
+                        title = item.done and ("|cff8fe08f" .. definition.title .. "|r") or definition.title, done = item.done,
+                        reward = string.format("%d/%d  |cffc4b28e+%d VP|r",
+                            math.min(definition.target, progress.ChallengeValue(period, definition.metric)),
+                            definition.target, definition.reward),
+                    }
                 end
             end
         end
-        return rows
+        return items
+    end
+
+    local function RefreshChallenges(challenges)
+        local items = ChallengeItems(challenges)
+        for i, row in ipairs(challengeRows) do
+            local item = items[i] or {}
+            row.heading:SetText(item.heading or "")
+            row.title:SetText(item.title or "")
+            row.reward:SetText(item.reward or "")
+            row.icon:SetShown(item.title ~= nil)
+            if item.title then Icons.Apply(row.icon, item.done and Icons.CHALLENGE.done or Icons.CHALLENGE.open) end
+        end
+    end
+
+    local function RefreshDebts()
+        local debts = rivals.Debts("ACTIVE", "")
+        local shown = #debts > DEBT_ROWS and DEBT_ROWS - 1 or #debts
+        for i, row in ipairs(debtRows) do
+            local item = i <= shown and debts[i] or nil
+            row.item = item
+            if item then
+                row.text:SetText(string.format("%s%s  |cffff765c%d VP|r  |cffc4b28e%dK / %dD|r",
+                    identity.Display(item.displayKey, item.name, item.realm), Theme.StatusTag(item.status),
+                    item.activeValue, item.kills, item.deaths))
+            elseif #debts > shown then
+                row.text:SetText(string.format("|cffffc45eView all %d Blood Debts|r", #debts))
+            end
+            row:SetShown(item ~= nil or (i == DEBT_ROWS and #debts > shown))
+        end
+        debtEmpty:SetShown(#debts == 0)
     end
 
     local function LatestAchievement(state)
         local latest, latestAt
         for _, definition in ipairs(Rules.ACHIEVEMENTS) do
             local record = state.achievements[definition.id]
-            if record and record.unlocked and (not latest or (record.unlockedAt or 0) > latestAt) then
+            if record and record.unlocked and (not latest or (record.unlockedAt or 0) >= latestAt) then
                 latest, latestAt = definition, record.unlockedAt or 0
             end
         end
@@ -266,33 +372,26 @@ function ns.CreateVengeanceOverview(deps, nav)
     function overview.Refresh(state)
         local profile = state.profile
         RefreshRank(profile.points)
-        hero.epithet:SetText(state.lastEpithet and ("|cffffd98a" .. state.lastEpithet .. "|r") or "|cffb9a58cNo epithet earned yet|r")
         cards.points:SetText(tostring(profile.points))
         cards.kills:SetText(tostring(profile.stats.kills))
         cards.debts:SetText(tostring(rivals.CountActiveDebts()))
         cards.nemeses:SetText(tostring(#rivals.Nemeses("SCORE", "")))
 
-        local debts = rivals.Debts("ACTIVE", "")
-        debtList.Set(debts, function(row, item)
-            row.text:SetText(string.format("%s%s  |cffff765c%d VP|r  |cffc4b28e%dD / %dR|r",
-                identity.Display(item.displayKey, item.name, item.realm), Theme.StatusTag(item.status),
-                item.activeValue, item.deaths, item.revengeKills))
-        end)
-        debtEmpty:SetShown(#debts == 0)
+        RefreshDebts()
+        RefreshChallenges(state.challenges)
 
-        local rows = ChallengeRows(state.challenges)
-        for i, line in ipairs(challengeLines) do line:SetText(rows[i] or "") end
-
-        local achievement, unlockedAt = LatestAchievement(state)
-        achievementText:SetText(achievement and string.format("|cffffd16b%s|r\n|cffc4b28e%s  -  %s|r",
-                achievement.title, achievement.epithet or "Achievement unlocked", Shared.ClockOrNever(unlockedAt))
-            or "|cff9ca3afNo achievements unlocked yet. Your first milestone awaits.|r")
+        local latest, unlockedAt = LatestAchievement(state)
+        hero.epithet:SetText(latest and ("|cffffd98a" .. latest.epithet .. "|r") or "|cffb9a58cNo epithet yet|r")
+        Icons.Apply(achievement.icon, latest and Icons.MEDAL.unlocked or Icons.MEDAL.locked)
+        achievement.text:SetText(latest and string.format("|cffffd16b%s|r\n|cffc4b28e%s|r\n|cff9c907a%s|r",
+                latest.title, latest.desc, Shared.ClockOrNever(unlockedAt))
+            or "|cff9ca3afNone yet. Your first honorable kill will change that.|r")
 
         local entry = rivals.Chronicle(1)[1]
         latestChronicle = entry and entry.text
         chronicleText:SetText(entry
-            and ("|cffffd16b" .. Shared.ClockOrNever(entry.t) .. "|r\n" .. ns.Util.Truncate(entry.text, 62))
-            or "|cff9ca3afNo entries yet. Confirmed events will be recorded here.|r")
+            and ("|cffffd16b" .. Shared.ClockOrNever(entry.t) .. "|r\n" .. ns.Util.Truncate(entry.text, 150))
+            or "|cff9ca3afNothing written yet. Go make some history.|r")
     end
 
     return overview

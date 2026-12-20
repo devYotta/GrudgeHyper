@@ -61,7 +61,7 @@ Rules.CLASSES = { "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAM
 -- ----------------------------------------------------------------------------
 Rules.RANKS = {
     { id = "OUTCAST",       label = "Outcast",       min = 0,    color = "|cff9ca3af", rgb = { 0.61, 0.64, 0.69 }, seal = "Ashen Mark" },
-    { id = "BLOODIED",      label = "Bloodied",      min = 50,   color = "|cffe07a5f", rgb = { 0.88, 0.48, 0.37 }, seal = "Crimson Smear" },
+    { id = "BLOODIED",      label = "Bloodied",      min = 50,   color = "|cffe07a5f", rgb = { 0.88, 0.48, 0.37 }, seal = "Crimson Mark" },
     { id = "AVENGER",       label = "Avenger",       min = 150,  color = "|cffd9534f", rgb = { 0.85, 0.33, 0.31 }, seal = "Iron Sigil" },
     { id = "RAVAGER",       label = "Ravager",       min = 350,  color = "|cffcd7f32", rgb = { 0.80, 0.50, 0.20 }, seal = "Bronze Sigil" },
     { id = "WARLORD",       label = "Warlord",       min = 700,  color = "|cffc0c7d1", rgb = { 0.75, 0.78, 0.82 }, seal = "Silver Sigil" },
@@ -74,24 +74,24 @@ Rules.RANKS = {
 -- metric names are resolved in Services/VengeanceProgress.lua
 -- ----------------------------------------------------------------------------
 Rules.ACHIEVEMENTS = {
-    { id = "FIRST_BLOOD",         title = "First Blood",         desc = "Your first confirmed victory.",                 metric = "kills",         target = 1,   epithet = "the Blooded" },
-    { id = "PAYBACK",             title = "Payback",             desc = "A debt has been repaid.",                       metric = "settledDebts",  target = 1,   epithet = "the Repaid" },
-    { id = "UNFINISHED_BUSINESS", title = "Unfinished Business", desc = "Five debts settled.",                           metric = "settledDebts",  target = 5,   epithet = "Debt-Collector" },
-    { id = "NEMESIS_HUNTER",      title = "Nemesis Hunter",      desc = "A familiar rival, repeatedly defeated.",        metric = "maxRivalKills", target = 5,   epithet = "Nemesis Hunter" },
-    { id = "PERSISTENT_GRUDGE",   title = "Persistent Grudge",   desc = "Some rivalries refuse to fade.",                metric = "maxRivalDays",  target = 5,   epithet = "the Unforgiving" },
-    { id = "NO_MERCY",            title = "No Mercy",            desc = "You do not leave debts unpaid.",                metric = "revengeKills",  target = 10,  epithet = "No-Mercy" },
-    { id = "THE_REAPER",          title = "The Reaper",          desc = "A long record of victories.",                   metric = "kills",         target = 100, epithet = "the Reaper" },
-    { id = "DOUBLE_PAYBACK",      title = "Double Payback",      desc = "The first answer was not enough.",              metric = "bestStreak",    target = 2,   epithet = "Twice-Avenged" },
-    { id = "RELENTLESS",          title = "Relentless",          desc = "You keep coming back.",                         metric = "bestStreak",    target = 3,   epithet = "the Relentless" },
-    { id = "NEMESIS_BREAKER",     title = "Nemesis Breaker",     desc = "The rivalry turns in your favor.",              metric = "bestStreak",    target = 5,   epithet = "Nemesis-Breaker" },
-    { id = "THE_MERCIFUL",        title = "The Merciful",        desc = "Not every debt must end in blood.",             metric = "pardonedDebts", target = Rules.MERCIFUL_COUNT, epithet = "the Merciful" },
-    { id = "GIANT_SLAYER",        title = "Giant Slayer",        desc = "Take revenge on a player at least " .. Rules.GIANT_LEVEL_GAP .. " levels above you.", metric = "giantRevenges", target = 1, epithet = "Giant Slayer" },
-    { id = "GUILD_GRIEVANCE",     title = "Guild Grievance",     desc = "Take revenge on 3 members of the same guild.",  metric = "maxGuildRevenge", target = 3,  epithet = "Guild-Hunter" },
+    { id = "FIRST_BLOOD",         title = "First Blood",         desc = "Get your first honorable kill.",                metric = "kills",         target = 1,   epithet = "the Blooded" },
+    { id = "PAYBACK",             title = "Payback",             desc = "Settle your first Blood Debt.",                 metric = "settledDebts",  target = 1,   epithet = "the Vengeful" },
+    { id = "UNFINISHED_BUSINESS", title = "Unfinished Business", desc = "Settle 5 Blood Debts.",                         metric = "settledDebts",  target = 5,   epithet = "Debt Collector" },
+    { id = "NEMESIS_HUNTER",      title = "Nemesis Hunter",      desc = "Kill the same rival 5 times.",                  metric = "maxRivalKills", target = 5,   epithet = "Nemesis Hunter" },
+    { id = "PERSISTENT_GRUDGE",   title = "Persistent Grudge",   desc = "Fight the same rival on 5 different days.",     metric = "maxRivalDays",  target = 5,   epithet = "the Unforgiving" },
+    { id = "NO_MERCY",            title = "No Mercy",            desc = "Get 10 revenge kills.",                         metric = "revengeKills",  target = 10,  epithet = "the Merciless" },
+    { id = "THE_REAPER",          title = "The Reaper",          desc = "Get 100 honorable kills.",                      metric = "kills",         target = 100, epithet = "the Reaper" },
+    { id = "DOUBLE_PAYBACK",      title = "Double Payback",      desc = "Get 2 revenge kills in a row.",                 metric = "bestStreak",    target = 2,   epithet = "Twice-Avenged" },
+    { id = "RELENTLESS",          title = "Relentless",          desc = "Get 3 revenge kills in a row.",                 metric = "bestStreak",    target = 3,   epithet = "the Relentless" },
+    { id = "NEMESIS_BREAKER",     title = "Nemesis Breaker",     desc = "Get 5 revenge kills in a row.",                 metric = "bestStreak",    target = 5,   epithet = "Nemesis Breaker" },
+    { id = "THE_MERCIFUL",        title = "The Merciful",        desc = "Pardon " .. Rules.MERCIFUL_COUNT .. " Blood Debts.", metric = "pardonedDebts", target = Rules.MERCIFUL_COUNT, epithet = "the Merciful" },
+    { id = "GIANT_SLAYER",        title = "Giant Slayer",        desc = "Take revenge on a player " .. Rules.GIANT_LEVEL_GAP .. " or more levels above you.", metric = "giantRevenges", target = 1, epithet = "Giant Slayer" },
+    { id = "GUILD_GRIEVANCE",     title = "Guild Grievance",     desc = "Take revenge on 3 members of the same guild.",  metric = "maxGuildRevenge", target = 3,  epithet = "Guild Hunter" },
     { id = "GUILD_WAR",           title = "Guild War",           desc = "Take revenge on 5 members of the same guild.",  metric = "maxGuildRevenge", target = 5,  epithet = "the Warbringer" },
-    { id = "GUILD_BREAKER",       title = "Guild Breaker",       desc = "Take revenge on 10 members of the same guild.", metric = "maxGuildRevenge", target = 10, epithet = "Guild-Breaker" },
-    { id = "AGAINST_ALL_ODDS",    title = "Against All Odds",    desc = "Take revenge in a fight where 3 or more players damaged you.", metric = "maxRevengeAttackers", target = 3, epithet = "the Unbowed" },
-    { id = "CLASS_DISMISSED",     title = "Class Dismissed",     desc = "Take revenge on every class.",                  metric = "revengeClasses",  target = #Rules.CLASSES, epithet = "Bane of All Classes" },
-    { id = "EVEN_SCORE",          title = "Even the Score",      desc = "Draw level with a rival who was at least " .. Rules.COMEBACK_DEFICIT .. " kills ahead of you.", metric = "comebacks", target = 1, epithet = "the Equalizer" },
+    { id = "GUILD_BREAKER",       title = "Guild Breaker",       desc = "Take revenge on 10 members of the same guild.", metric = "maxGuildRevenge", target = 10, epithet = "Guild Breaker" },
+    { id = "AGAINST_ALL_ODDS",    title = "Against All Odds",    desc = "Take revenge while 3 or more players are attacking you.", metric = "maxRevengeAttackers", target = 3, epithet = "the Unbowed" },
+    { id = "CLASS_DISMISSED",     title = "Class Dismissed",     desc = "Take revenge on every class.",                  metric = "revengeClasses",  target = #Rules.CLASSES, epithet = "Bane of All" },
+    { id = "EVEN_SCORE",          title = "Even the Score",      desc = "Catch up with a rival who was " .. Rules.COMEBACK_DEFICIT .. " or more kills ahead.", metric = "comebacks", target = 1, epithet = "the Undaunted" },
 }
 
 -- ----------------------------------------------------------------------------
@@ -99,19 +99,19 @@ Rules.ACHIEVEMENTS = {
 -- A deterministic rotation picks 3 of each pool per period.
 -- ----------------------------------------------------------------------------
 Rules.DAILY_POOL = {
-    { id = "D_KILLS3",    title = "Three Honorable Kills",    metric = "kills",          target = 3, reward = 5 },
+    { id = "D_KILLS3",    title = "Get 3 honorable kills",    metric = "kills",          target = 3, reward = 5 },
     { id = "D_SETTLE1",   title = "Settle a Blood Debt",      metric = "settled",        target = 1, reward = 5 },
-    { id = "D_DISTINCT3", title = "Defeat Three Distinct Foes", metric = "distinctRivals", target = 3, reward = 5 },
-    { id = "D_KNOWN1",    title = "Defeat a Known Rival",     metric = "knownKills",     target = 1, reward = 5 },
-    { id = "D_KILLS5",    title = "Five Honorable Kills",     metric = "kills",          target = 5, reward = 8 },
+    { id = "D_DISTINCT3", title = "Kill 3 different players", metric = "distinctRivals", target = 3, reward = 5 },
+    { id = "D_KNOWN1",    title = "Kill a known rival",       metric = "knownKills",     target = 1, reward = 5 },
+    { id = "D_KILLS5",    title = "Get 5 honorable kills",    metric = "kills",          target = 5, reward = 8 },
 }
 
 Rules.WEEKLY_POOL = {
-    { id = "W_SETTLE3",   title = "Settle Three Blood Debts",  metric = "settled",        target = 3,   reward = 15 },
+    { id = "W_SETTLE3",   title = "Settle 3 Blood Debts",      metric = "settled",        target = 3,   reward = 15 },
     { id = "W_VP100",     title = "Earn 100 Vengeance Points", metric = "vp",             target = 100, reward = 15 },
-    { id = "W_DISTINCT5", title = "Defeat Five Distinct Foes", metric = "distinctRivals", target = 5,   reward = 15 },
-    { id = "W_REVENGE3",  title = "Three Revenge Kills",       metric = "revengeKills",   target = 3,   reward = 15 },
-    { id = "W_DAYS3",     title = "Rival Clashes on 3 Days",   metric = "days",           target = 3,   reward = 10 },
+    { id = "W_DISTINCT5", title = "Kill 5 different players", metric = "distinctRivals", target = 5,   reward = 15 },
+    { id = "W_REVENGE3",  title = "Get 3 revenge kills",       metric = "revengeKills",   target = 3,   reward = 15 },
+    { id = "W_DAYS3",     title = "Fight on 3 different days", metric = "days",           target = 3,   reward = 10 },
 }
 
 -- ----------------------------------------------------------------------------
@@ -166,7 +166,7 @@ function Rules.NemesisTitle(kills, deaths, activeDebts)
     elseif interactions >= N.BLOOD_RIVAL_INTERACTIONS then
         return "BLOOD", "Blood Rival"
     elseif activeDebts > 0 then
-        return "WANTED", "Wanted"
+        return "WANTED", "New Rival"
     end
     return "", "Unranked"
 end

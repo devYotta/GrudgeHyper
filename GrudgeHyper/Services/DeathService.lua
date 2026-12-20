@@ -1,19 +1,22 @@
 -- GrudgeHyper Services/DeathService.lua
--- Records each death together with the players who may have caused it. A player counts as "confirmed"
--- only when the death recap names them AND they are already known (recent encounter or Grudge List);
--- everyone else seen recently is listed as merely possible.
+-- Records each death together with the players who may have caused it. The recap gives names, but not always
+-- whether a name is a player. A player counts as "confirmed" when the recap names them AND something shows that
+-- the name is an opposing player: a recent encounter, the Grudge List, the recap event itself, or - after the
+-- death was stored - the damage meter or a later encounter. Everyone else seen recently is merely possible.
 local _, ns = ...
 
 local RECAP_ATTEMPTS = 3          -- first try plus two one-second waits
 local RECAP_RETRY_SECONDS = 1.0
+local METER_CHECK_SECONDS, MAX_METER_CHECKS, MAX_METER_READS = 2, 15, 3 -- the meter becomes readable after combat
 local STUCK_WAIT_SECONDS = 10     -- a wait older than this is abandoned so later deaths still record
 
---- deps: database, journal, servers, players, identity, environment, layers, deathRecap, rulesets, settings, clock, bus, log
+--- deps: database, journal, servers, players, identity, environment, layers, deathRecap, rulesets, units, meter,
+--- settings, clock, bus, log
 function ns.CreateDeathService(deps)
     local database, journal, servers, players = deps.database, deps.journal, deps.servers, deps.players
     local identity, environment, recap = deps.identity, deps.environment, deps.deathRecap
     local layers, rulesets, settings, clock = deps.layers, deps.rulesets, deps.settings, deps.clock
-    local bus, log = deps.bus, deps.log
+    local units, meter, bus, log = deps.units, deps.meter, deps.bus, deps.log
     local waitingSince, lastRecordedAt = nil, 0
     local lastRecap
     local deaths = {}
@@ -23,13 +26,22 @@ function ns.CreateDeathService(deps)
         return lastRecap
     end
 
+    local function IsOwnName(canonical)
+        return canonical == identity.Canonical((units.PlayerKey("player")))
+    end
+
     -- Returns the known player behind a recap source and where they are known from.
-    local function MatchSource(event)
+    local function MatchSource(event, sources)
         local entry = players.FindEncounter(event.sourceName)
         if entry then
             return entry.isPlayer ~= false and entry or nil, "candidate history"
         end
-        return players.FindGrudge(event.sourceName), "Grudge List"
+        local grudge = players.FindGrudge(event.sourceName)
+        local info = sources[event.sourceName]
+        if grudge or not info or units.Allegiance(info.faction) == "own" or IsOwnName(identity.Canonical(event.sourceName)) then
+            return grudge, "Grudge List"
+        end
+        return { class = info.class, faction = info.faction }, "recap event"
     end
 
     local function NewCandidateList(now)
@@ -83,10 +95,10 @@ function ns.CreateDeathService(deps)
         return list
     end
 
-    local function CollectCandidates(events, now)
+    local function CollectCandidates(events, sources, now)
         local list, traced = NewCandidateList(now), {}
         for _, event in ipairs(events) do
-            local known, matchedBy = MatchSource(event)
+            local known, matchedBy = MatchSource(event, sources)
             if not traced[event.sourceName] then
                 traced[event.sourceName] = true
                 log.Trace("recap source '%s': %s", event.sourceName,
@@ -123,6 +135,92 @@ function ns.CreateDeathService(deps)
         return count
     end
 
+    -- Attackers that become known after the death was stored -------------------------------------------
+
+    -- canonical name -> the recap event, for each source that is not a confirmed player of the death.
+    local function UnidentifiedSources(death)
+        local open = {}
+        for _, event in ipairs(type(death.recapEvents) == "table" and death.recapEvents or {}) do
+            open[identity.Canonical(event.sourceName)] = event
+        end
+        for _, player in ipairs(type(death.players) == "table" and death.players or {}) do
+            if player.recapConfirmed then
+                open[identity.Canonical(player.displayKey or player.key, player.name, player.realm)] = nil
+            end
+        end
+        return open
+    end
+
+    -- Confirms the player behind an unidentified source. info: { class, level, guild, faction, layerId }.
+    local function Identify(death, event, info)
+        local fullKey, name, realm = identity.Split(event.sourceName)
+        local canonical = string.lower(fullKey)
+        if not identity.IsUsable(canonical) or IsOwnName(canonical) then
+            return
+        end
+        local known
+        for index, player in ipairs(death.players) do
+            if identity.Canonical(player.displayKey or player.key, player.name, player.realm) == canonical then
+                known = table.remove(death.players, index)
+                break
+            end
+        end
+        known = known or {
+            key = canonical, displayKey = fullKey, name = name, realm = realm, zone = death.zone,
+            lastSeen = death.timestamp, class = info.class or "Unknown", level = info.level or "?",
+            guild = info.guild, faction = info.faction, sources = {},
+        }
+        known.recapConfirmed = true
+        known.sources = type(known.sources) == "table" and known.sources or {}
+        table.insert(known.sources, 1, "Death Recap (" .. tostring(event.spellName or "Attack") .. ")")
+        known.source = table.concat(known.sources, ", ")
+        table.insert(death.players, 1, known)
+        players.CountTally("deaths", known.displayKey, known.name, known.realm, death.timestamp)
+        log.Printf("Death Recaps updated: %s is one of the players who attacked you.",
+            identity.Display(known.displayKey, known.name, known.realm))
+        bus.Publish(ns.Events.DEATH_IDENTIFIED, death)
+    end
+
+    -- Asks the damage meter which of the remaining sources are players.
+    local function WatchMeter(death)
+        local reads = 0
+        local function Check(attempt)
+            local open = UnidentifiedSources(death)
+            local sessionId = next(open) and meter.LatestSessionId()
+            local names, classes = nil, nil
+            if sessionId then names, classes = meter.PlayerAttackers(sessionId, units.GUID("player")) end
+            for _, name in ipairs(names or {}) do
+                for canonical, event in pairs(open) do
+                    if identity.LooselySame(canonical, identity.Canonical(name)) then
+                        Identify(death, event, { class = classes[name] })
+                        open[canonical] = nil
+                        break
+                    end
+                end
+            end
+            if names then reads = reads + 1 end
+            if next(open) and reads < MAX_METER_READS and attempt < MAX_METER_CHECKS then
+                clock.After(METER_CHECK_SECONDS, function() Check(attempt + 1) end)
+            end
+        end
+        if clock.HasTimers() and meter.IsAvailable() and next(UnidentifiedSources(death)) then
+            clock.After(METER_CHECK_SECONDS, function() Check(1) end)
+        end
+    end
+
+    -- An NPC or pet can share a single name with a player, so only a name with a surname is proof.
+    local function IdentifyFromEncounter(entry)
+        if type(entry) ~= "table" or entry.isPlayer == false or (entry.realm or "") == ""
+            or units.Allegiance(entry.faction) == "own" then
+            return
+        end
+        local canonical = identity.Canonical(entry.displayKey or entry.key, entry.name, entry.realm)
+        for _, death in ipairs(journal.Deaths()) do
+            local event = type(death) == "table" and type(death.players) == "table" and UnidentifiedSources(death)[canonical]
+            if event then Identify(death, event, entry) end
+        end
+    end
+
     --- Stores the death that just happened, with or without an identified attacker.
     function deaths.Record()
         if not database.IsOpen() then
@@ -140,11 +238,11 @@ function ns.CreateDeathService(deps)
             return nil
         end
 
-        local events, summary = recap.Read()
+        local events, summary, sources = recap.Read()
         lastRecap = summary
-        log.Trace("death recap read: id=%s table=%s rawEvents=%s namedSources=%s",
-            summary.recapId or "default", summary.tableReturned, summary.rawEvents, summary.namedEvents)
-        local candidates = CollectCandidates(events, now)
+        log.Trace("death recap read: id=%s table=%s rawEvents=%s namedSources=%s identified=%s",
+            summary.recapId or "default", summary.tableReturned, summary.rawEvents, summary.namedEvents, summary.identified)
+        local candidates = CollectCandidates(events, sources, now)
 
         lastRecordedAt = now
         rulesets.RegisterCharacter()
@@ -161,12 +259,13 @@ function ns.CreateDeathService(deps)
         journal.AddDeath(record)
         log.Trace("death recorded: candidates=%d recapConfirmed=%d", #candidates, confirmed)
         bus.Publish(ns.Events.DEATH_RECORDED, record)
+        WatchMeter(record)
 
         if #candidates == 0 then
-            log.Printf("Death saved for %s (attacker unresolved | Lifetime deaths: %d).", character, lifetime)
+            log.Printf("Death logged. No known player to blame. Lifetime deaths: %d.", lifetime)
         else
-            log.Printf("Death review saved for %s (%d candidate(s), %d recap-confirmed | Lifetime deaths: %d).",
-                character, #candidates, confirmed, lifetime)
+            log.Printf("Death logged. %s, %d named by the death recap. Lifetime deaths: %d.",
+                ns.Util.CountOf(#candidates, "suspect"), confirmed, lifetime)
         end
         return record
     end
@@ -175,7 +274,7 @@ function ns.CreateDeathService(deps)
         local ok, err = pcall(deaths.Record)
         if not ok then
             log.ReportError("Death recording", err)
-            log.Print("|cffff6655Death recording error:|r " .. tostring(err))
+            log.Print("|cffff6655Couldn't log that death:|r " .. tostring(err))
         end
     end
 
@@ -205,6 +304,13 @@ function ns.CreateDeathService(deps)
         end
         Try(1)
     end
+
+    bus.Subscribe(ns.Events.ENCOUNTERS_CHANGED, IdentifyFromEncounter)
+    bus.Subscribe(ns.Events.WORLD_ENTERED, function()
+        if database.IsOpen() and not environment.IsPaused() then
+            for _, entry in pairs(players.Encounters()) do IdentifyFromEncounter(entry) end
+        end
+    end)
 
     return deaths
 end

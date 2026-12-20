@@ -1,5 +1,5 @@
 -- GrudgeHyper UI/Tabs/DeathsTab.lua
--- "Death Recaps": recorded deaths, the player candidates of the selected death, and their details.
+-- "Death Recaps": recorded deaths, the suspects (player candidates) of the selected death, and their details.
 local _, ns = ...
 
 local Theme = ns.Theme
@@ -29,15 +29,15 @@ function ns.CreateDeathsTab(deps)
 
     local function OpenBlizzardRecap()
         if type(OpenDeathRecapUI) ~= "function" then
-            log.Print("Death Recap UI is not available in this client build.")
+            log.Print("This version of the game has no Death Recap window.")
         elseif not pcall(OpenDeathRecapUI) then
-            log.Print("Death Recap UI could not be opened for this death.")
+            log.Print("The game couldn't open its Death Recap window.")
         end
     end
 
     -- One fact per row, each inside the pane's width.
     local function BuildDetails()
-        widgets.CreateSectionHeader(panel, 352, -248, 476, "Selected Candidate & Recap Details")
+        widgets.CreateSectionHeader(panel, 352, -248, 476, "Details")
         local inset = widgets.CreateInset(panel, 352, -276, 476, 186)
         local function Line(index, template)
             return widgets.CreateText(inset, template, "TOPLEFT", inset, "TOPLEFT", 14, 7 - index * 18, 448)
@@ -51,11 +51,11 @@ function ns.CreateDeathsTab(deps)
             others = Line(6, "GameFontDisableSmall"),
             origin = Line(7, "GameFontDisableSmall"),
         }
-        addButton = widgets.CreateButton(inset, 160, "Add Selected to Grudge", function()
+        addButton = widgets.CreateButton(inset, 160, "Add to Grudge List", function()
             if selectedCandidate then dialogs.GrudgeNote(selectedCandidate) end
         end)
         addButton:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 14, 12)
-        widgets.CreateButton(inset, 148, "Open Death Recap", OpenBlizzardRecap)
+        widgets.CreateButton(inset, 148, "Blizzard's Recap", OpenBlizzardRecap)
             :SetPoint("LEFT", addButton, "RIGHT", 12, 0)
     end
 
@@ -78,11 +78,11 @@ function ns.CreateDeathsTab(deps)
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
-        widgets.CreateSectionHeader(panel, 0, 0, 340, "Death Chronicles")
+        widgets.CreateSectionHeader(panel, 0, 0, 340, "Your Deaths")
         characterField = widgets.CreateDropdown(panel, {
             width = 340, caption = "Character:",
             options = function()
-                local options = { { value = "ALL", label = "All Characters" } }
+                local options = { { value = "ALL", label = "All characters" } }
                 for _, character in ipairs(servers.Characters()) do
                     options[#options + 1] = { value = character.fullName, label = character.fullName }
                 end
@@ -97,7 +97,7 @@ function ns.CreateDeathsTab(deps)
             tab.Refresh()
         end)
 
-        widgets.CreateSectionHeader(panel, 352, 0, 476, "Candidate Players in Selected Death")
+        widgets.CreateSectionHeader(panel, 352, 0, 476, "Suspects")
         candidateList = widgets.CreateList(panel, "DeathCandidateScroll", 352, -28, 476, 208, 38, function(row)
             view.candidateIndex = row.index
             tab.Refresh()
@@ -138,9 +138,17 @@ function ns.CreateDeathsTab(deps)
 
     local function DescribeSources(candidate)
         if type(candidate.sources) == "table" and #candidate.sources > 0 then
-            return table.concat(candidate.sources, ", ")
+            local labels, seen = {}, {}
+            for _, source in ipairs(candidate.sources) do
+                local label = Theme.Source(source)
+                if not seen[label] then
+                    seen[label] = true
+                    labels[#labels + 1] = label
+                end
+            end
+            return table.concat(labels, ", ")
         end
-        return tostring(candidate.source or "Recap")
+        return Theme.Source(candidate.source or "Recap")
     end
 
     -- Killer first, then by damage dealt, then the most recently seen.
@@ -168,9 +176,9 @@ function ns.CreateDeathsTab(deps)
 
     local function DescribeDamage(stats, total)
         if stats.damage <= 0 then
-            return string.format("%d %s", stats.hits, ns.Util.Plural(stats.hits, "hit", "hits"))
+            return ns.Util.CountOf(stats.hits, "hit")
         end
-        return string.format("%s dmg (%d%%)", Theme.Number(stats.damage), ns.Util.Round(stats.damage / total * 100))
+        return string.format("%s damage (%d%%)", Theme.Number(stats.damage), ns.Util.Round(stats.damage / total * 100))
     end
 
     local function DescribeSeen(candidate, death)
@@ -184,8 +192,8 @@ function ns.CreateDeathsTab(deps)
     end
 
     local function DescribeProfile(candidate)
-        return string.format("Lv %s %s%s|r%s", tostring(candidate.level or "?"), Theme.ClassColor(candidate.class),
-            candidate.class or "Unknown", candidate.guild and ("  |cff40e659<" .. candidate.guild .. ">|r") or "")
+        return string.format("Level %s %s%s|r%s", tostring(candidate.level or "?"), Theme.ClassColor(candidate.class),
+            Theme.ClassName(candidate.class) or "(class unknown)", candidate.guild and ("  |cff40e659<" .. candidate.guild .. ">|r") or "")
     end
 
     local function DescribeBlow(event)
@@ -199,10 +207,10 @@ function ns.CreateDeathsTab(deps)
         if item.role == ROLES.KILLER then
             return "Landed the killing blow (" .. DescribeBlow(stats.killingBlow) .. ")"
         end
-        local text = "Not named by the death recap, " .. DescribeSeen(item.candidate, death)
+        local text = "Not in the death recap, " .. DescribeSeen(item.candidate, death)
         if item.role == ROLES.DAMAGE then
-            text = stats and stats.lastHit and string.format("Last hit %.1fs before death", stats.lastHit)
-                or "Damaged you just before death"
+            text = stats and stats.lastHit and string.format("Last hit %.1fs before you died", stats.lastHit)
+                or "Hit you just before you died"
         end
         return text .. (blow and ("  |  Killing blow: " .. tostring(blow.sourceName)) or "")
     end
@@ -237,12 +245,12 @@ function ns.CreateDeathsTab(deps)
         addButton:SetEnabled(item ~= nil)
         if not item then
             for _, line in pairs(detail) do line:SetText("") end
-            detail.title:SetText("No candidate selected")
+            detail.title:SetText(death and "No suspects" or "Nobody selected")
             if death then
-                detail.role:SetText("No known player was near this death.")
+                detail.role:SetText("No known player was around when you died.")
                 detail.others:SetText(#summary.others > 0 and ("Damage from: " .. Names(summary.others)) or "")
             else
-                detail.role:SetText("Select a death event on the left and a player candidate above.")
+                detail.role:SetText("You haven't died yet. Keep it up.")
             end
             return
         end
@@ -250,27 +258,27 @@ function ns.CreateDeathsTab(deps)
         detail.title:SetText(queries.Line(identity.DisplayKey(candidate), counts))
         detail.role:SetText(item.role.color .. item.role.label .. "|r  " .. DescribeRole(item, death, summary))
         detail.profile:SetText(DescribeProfile(candidate) .. DescribeFaction(candidate))
-        detail.damage:SetText(stats and string.format("Damage: %s in %d %s - %s", DescribeDamage(stats, summary.total),
-            stats.hits, ns.Util.Plural(stats.hits, "hit", "hits"), Names(stats.spells)) or "Damage: none in the death recap")
+        detail.damage:SetText(stats and string.format("Hit you with: %s  |  %s%s", Names(stats.spells), DescribeDamage(stats, summary.total),
+            stats.damage > 0 and " in " .. ns.Util.CountOf(stats.hits, "hit") or "") or "No damage from them in the death recap")
         detail.place:SetText(string.format("Zone: %s  |  Layer ID: %s",
-            candidate.zone or death.zone or "Unknown zone", DescribeLayer(candidate, death)))
+            Theme.ZoneName(candidate.zone or death.zone), DescribeLayer(candidate, death)))
         detail.others:SetText(#summary.others > 0 and ("Also damaged by: " .. Names(summary.others)) or "")
-        detail.origin:SetText(string.format("Your character: %s  |  Source: %s",
-            tostring(death.characterFullName or "Unknown"), DescribeSources(candidate)))
+        detail.origin:SetText(string.format("Your character: %s  |  Evidence: %s",
+            tostring(death.characterFullName or "unknown"), DescribeSources(candidate)))
     end
 
     function tab.Refresh()
         local deaths, counts = CollectDeaths(), players.DeathCounts()
-        local characterLabel = view.deathCharacter == "ALL" and "All" or view.deathCharacter
-        characterField.SetLabel(view.deathCharacter == "ALL" and "All Characters" or view.deathCharacter)
+        local characterLabel = view.deathCharacter == "ALL" and "all characters" or view.deathCharacter
+        characterField.SetLabel(view.deathCharacter == "ALL" and "All characters" or view.deathCharacter)
 
         local selectedDeath = ResolveSelectedDeath(deaths)
         deathList.Set(deaths, function(row, death)
             local candidates = death.players or {}
             row:SetSelected(death == selectedDeath)
-            row.text:SetText(string.format("[%s] %s  |cffc4b28e(%d cand, %d recap)|r",
+            row.text:SetText(string.format("[%s] %s  |cffc4b28e(%s, %d named)|r",
                 death.characterFullName and death.characterFullName:match("^[^%-]+") or "?",
-                Theme.ClockShort(death.timestamp), #candidates, CountConfirmed(candidates)))
+                Theme.ClockShort(death.timestamp), ns.Util.CountOf(#candidates, "suspect"), CountConfirmed(candidates)))
         end)
 
         local summary = ns.RecapSummary.Build(selectedDeath or {}, identity)
@@ -299,7 +307,7 @@ function ns.CreateDeathsTab(deps)
         ShowDetails(selected, selectedDeath, summary, counts)
 
         panel.statusText:SetText(string.format(
-            "Server: %s | Deaths Shown: %d (Char: %s) | Candidates in Selected Death: %d",
+            "Ruleset: %s  |  Deaths: %d (%s)  |  Suspects in this death: %d",
             servers.ActiveKey(), #deaths, characterLabel, #candidates))
     end
 

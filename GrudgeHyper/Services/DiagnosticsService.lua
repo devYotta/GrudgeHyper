@@ -34,7 +34,7 @@ function ns.CreateDiagnosticsService(deps)
 
     function diagnostics.Stats()
         local stats = servers.Stats()
-        log.Printf("Lifetime stats (%s): %d PvP Kill(s) / %d Death(s).", servers.ActiveKey(), stats.totalKills, stats.totalDeaths)
+        log.Printf("Lifetime record (%s): %s.", servers.ActiveKey(), ns.Util.Record(stats.totalKills, stats.totalDeaths))
     end
 
     function diagnostics.Debug()
@@ -55,7 +55,8 @@ function ns.CreateDiagnosticsService(deps)
         log.Printf("Debug (recap API): GetRecapEvents=%s HasRecapEvents=%s GetRecapIDs(legacy)=%s | last read: %s",
             tostring(Has(C_DeathRecap, "GetRecapEvents")), tostring(Has(C_DeathRecap, "HasRecapEvents")),
             tostring(Has(C_DeathRecap, "GetRecapIDs")),
-            last and string.format("table=%s raw=%d named=%d", tostring(last.tableReturned), last.rawEvents, last.namedEvents)
+            last and string.format("table=%s raw=%d named=%d identified=%d", tostring(last.tableReturned), last.rawEvents,
+                last.namedEvents, last.identified)
                 or "no death read yet")
         log.Print("Debug (last revenge fight): " .. deps.fights.LastResult())
         log.Printf("Debug (restrictions): logging=%s | secretRestrictions=%s | C_RestrictedActions=%s | C_PvP=%s | canDisplayHonorableKills=%s",
@@ -94,7 +95,7 @@ function ns.CreateDiagnosticsService(deps)
     function diagnostics.Log()
         local lines = log.Lines()
         if #lines == 0 then
-            log.Print("Event log is empty: no kill, honor, target or death event has reached GrudgeHyper this session.")
+            log.Print("Nothing logged yet this session: no kills, honor, targets or deaths.")
             return
         end
         local first = math.max(1, #lines - 24)
@@ -106,8 +107,8 @@ function ns.CreateDiagnosticsService(deps)
 
     function diagnostics.ToggleTrace()
         log.SetLive(not log.IsLive())
-        log.Print("Kill trace " .. (log.IsLive()
-            and "ON - kill, honor and recap detection will be printed here. Run /ghyper trace again to stop." or "OFF."))
+        log.Print("Live log " .. (log.IsLive()
+            and "on. Kills, honor and death recaps are reported here as they come in. Type /ghyper trace again to stop." or "off."))
     end
 
     return diagnostics

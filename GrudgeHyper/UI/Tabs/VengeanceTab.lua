@@ -2,17 +2,19 @@
 -- The Vengeance Hall tab: section navigation bar, the five sections, and the status line.
 local _, ns = ...
 
+local Shared = ns.VengeanceUI
+
 local SECTIONS = {
-    { id = "overview", label = "Overview", width = 120,
-      tip = "Your rank, progress, debts, challenges and latest events at a glance." },
-    { id = "debts", label = "Blood Debts", width = 130,
-      tip = "Players who defeated you (recap-confirmed) and what you owe each other." },
-    { id = "nemeses", label = "Hall of Nemeses", width = 150,
-      tip = "Your personal rival rankings and dossiers." },
-    { id = "achievements", label = "Achievements", width = 136,
-      tip = "Local, cosmetic milestones and their epithets." },
-    { id = "chronicle", label = "Chronicle", width = 118,
-      tip = "The story of your rivalries, written from confirmed events only." },
+    { id = "overview", label = "Overview",
+      tip = "Where you stand right now." },
+    { id = "debts", label = "Blood Debts",
+      tip = "Players who killed you and still have it coming." },
+    { id = "nemeses", label = "Hall of Nemeses",
+      tip = "Your worst enemies, ranked." },
+    { id = "achievements", label = "Achievements",
+      tip = "What you've pulled off so far, and what's left." },
+    { id = "chronicle", label = "Chronicle",
+      tip = "The story of your feuds, written as it happens." },
 }
 local ACTIVE = {
     bg = { 0.30, 0.16, 0.045, 1 }, border = { 1.0, 0.72, 0.25, 1 },
@@ -22,6 +24,7 @@ local IDLE = {
     bg = { 0.08, 0.045, 0.025, 0.96 }, border = { 0.48, 0.32, 0.14, 0.9 },
     text = { 0.78, 0.72, 0.62 }, icon = { 0.72, 0.66, 0.56, 0.9 },
 }
+local BUTTON_WIDTH, BUTTON_HEIGHT, BUTTON_GAP = 156, 38, 8
 local HOVER_BORDER = { 0.95, 0.70, 0.28, 1 }
 
 --- deps: widgets, dialogs, view, vengeance, progress, rivals, settings, servers, identity
@@ -50,6 +53,8 @@ function ns.CreateVengeanceTab(deps)
             widgets.ApplyBackdrop(button, { edge = 10, bg = style.bg, border = style.border })
             button.label:SetTextColor(unpack(style.text))
             button.icon:SetVertexColor(unpack(style.icon))
+            if button.activeArt then button.activeArt:SetShown(isActive) end
+            if button.idleArt then button.idleArt:SetShown(not isActive) end
         end
     end
 
@@ -66,13 +71,15 @@ function ns.CreateVengeanceTab(deps)
 
     local function CreateSectionButton(bar, section, x)
         local button = CreateFrame("Button", nil, bar, "BackdropTemplate")
-        button:SetSize(section.width, 26)
+        button:SetSize(BUTTON_WIDTH, BUTTON_HEIGHT)
+        button.idleArt = Shared.AddArt(button, ns.Assets.VH_NAV_IDLE)
+        button.activeArt = Shared.AddArt(button, ns.Assets.VH_NAV_ACTIVE)
         button:SetPoint("LEFT", bar, "LEFT", x, 0)
         button.icon = button:CreateTexture(nil, "ARTWORK")
-        button.icon:SetSize(18, 18)
-        button.icon:SetPoint("LEFT", button, "LEFT", 7, 0)
+        button.icon:SetSize(24, 24)
+        button.icon:SetPoint("LEFT", button, "LEFT", 9, 0)
         ns.Icons.Apply(button.icon, ns.Icons.SECTIONS[section.id])
-        button.label = widgets.CreateText(button, "GameFontNormalSmall", "LEFT", button.icon, "RIGHT", 5, 0, section.width - 34)
+        button.label = widgets.CreateText(button, "GameFontNormal", "LEFT", button.icon, "RIGHT", 7, 0, BUTTON_WIDTH - 46)
         button.label:SetText(section.label)
         button:SetScript("OnClick", function() nav.ShowSection(section.id) end)
         widgets.AddTooltip(button, "ANCHOR_TOP", function(self, tooltip)
@@ -87,20 +94,17 @@ function ns.CreateVengeanceTab(deps)
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
-        local bar = widgets.CreateInset(panel, 0, 0, 828, 34)
+        local bar = Shared.CreatePanel(widgets, panel, 0, 0, 828, 48)
         local x = 8
         for _, section in ipairs(SECTIONS) do
             buttons[section.id] = CreateSectionButton(bar, section, x)
-            x = x + section.width + 8
+            x = x + BUTTON_WIDTH + BUTTON_GAP
             local page = CreateFrame("Frame", nil, panel)
-            page:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -42)
-            page:SetSize(828, 424)
+            page:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -56)
+            page:SetSize(828, 410)
             pages[section.id] = page
             sections[section.id].Build(page)
         end
-        local note = widgets.CreateText(bar, "GameFontDisableSmall", "RIGHT", bar, "RIGHT", -12, 0, 118)
-        note:SetJustifyH("RIGHT")
-        note:SetText("|cffc4a66aLocal progression|r")
         ApplySection()
         return panel
     end
@@ -114,7 +118,7 @@ function ns.CreateVengeanceTab(deps)
         sections[view.vengeanceSection].Refresh(state)
         local points = state.profile.points
         panel.statusText:SetText(string.format(
-            "Ruleset: %s | Rank: %s | %d VP | Active Blood Debts: %d | Local addon progression - not Blizzard honor, rewards or achievements.",
+            "Ruleset: %s  |  Rank: %s, %d VP  |  Open Blood Debts: %d  |  Ranks and points only exist in GrudgeHyper.",
             servers.ActiveKey(), ns.VengeanceRules.RankFor(points).label, points, rivals.CountActiveDebts()))
     end
     nav.Refresh = tab.Refresh

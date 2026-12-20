@@ -3,7 +3,7 @@
 local Mock = {}
 
 local NOOP_METHODS = [[ClearAllPoints ClearFocus CreateMaskTexture EnableMouse EnableMouseWheel HighlightText RegisterForClicks
-RegisterForDrag SetAllPoints SetAutoFocus SetBlendMode SetClampedToScreen SetColorTexture SetFocus SetFontObject
+RegisterForDrag SetAllPoints SetAutoFocus SetBlendMode SetClampedToScreen SetFocus SetFontObject
 SetFrameLevel SetFrameStrata SetJustifyH SetJustifyV SetMaxLetters SetMovable SetObeyStepOnDrag SetScrollChild
 SetStatusBarColor SetStatusBarTexture SetTexCoord SetTextColor SetTextInsets SetValueStep SetVertexColor SetWordWrap
 StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetScale SetPoint
@@ -65,8 +65,14 @@ function W:GetCenter() return 100, 100 end
 function W:GetEffectiveScale() return 1 end
 function W:GetFrameLevel() return 1 end
 function W:SetBackdrop(backdrop) assert(self.template and self.template:find("BackdropTemplate"), "SetBackdrop needs BackdropTemplate"); self.backdrop = backdrop end
+function W:SetColorTexture() self.texture = nil end
 function W:SetButtonState(state) self.state = state end
-function W:SetTexture(path) self.texture = path end
+-- Returns false for a missing file, like the client. world.HasFile(path) knows the addon's own files.
+function W:SetTexture(path)
+    self.texture = path
+    if type(path) == "string" and path:find("^Interface\\AddOns\\") and self.world.HasFile then return self.world.HasFile(path) end
+    return true
+end
 function W:SetText(text)
     assert(type(text) == "string" or type(text) == "number", "SetText got " .. type(text))
     local changed = self.shownText ~= tostring(text)
@@ -197,7 +203,7 @@ function Mock.NewWorld(start)
     env.UnitCanAttack = env.UnitIsEnemy
     env.GetPlayerInfoByGUID = function(guid)
         local p = world.byGUID[guid]
-        if p then return "Class", "CLASS", "Race", "RACE", 2, p.name, p.realm end
+        if p then return "Class", p.class or "CLASS", "Race", p.race or "RACE", 2, p.name, p.realm end
     end
     env.GetRealZoneText = function() return world.zone or "Duskwood" end
     env.GetSubZoneText = function() return "" end
@@ -229,6 +235,10 @@ function Mock.NewWorld(start)
     }
     env.C_AddOns = { GetAddOnMetadata = function() return "1.8.0" end }
     env.PlaySound = function(id) table.insert(world.sounds, id); world.handle = (world.handle or 0) + 1; return true, world.handle end
+    env.PlaySoundFile = function(path, channel)
+        assert(channel == "SFX", "wrong sound channel")
+        table.insert(world.sounds, path:match("([^\\]+)$")); world.handle = (world.handle or 0) + 1; return true, world.handle
+    end
     env.StopSound = function(handle) table.insert(world.sounds, "stop" .. handle) end
     env.C_Timer = {
         After = function(delay, fn) table.insert(world.timers, { at = world.now + delay, fn = fn }) end,

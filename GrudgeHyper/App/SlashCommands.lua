@@ -2,6 +2,16 @@
 -- /ghyper <command> and /grudge "message". Destructive commands need a trailing "confirm".
 local _, ns = ...
 
+local HELP = {
+    "Commands:",
+    "/grudge \"note\" puts your target on the Grudge List",
+    "/ghyper opens or closes the window, /ghyper vh goes straight to the Vengeance Hall",
+    "/ghyper stats and /ghyper vp show your record and your rank",
+    "/ghyper banner previews the kill banner",
+    "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
+    "/ghyper debug, probe, log and trace help with troubleshooting",
+}
+
 --- deps: database, servers, grudges, window, killBanner, maintenance, diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
@@ -14,9 +24,9 @@ function ns.CreateSlashCommands(deps)
 
     local function Import()
         if not maintenance.CanImport() then
-            log.Print("No CamelGrudge data found. Enable CamelGrudge for one login (or copy its SavedVariables file), then try again.")
+            log.Print("No CamelGrudge data found. Log in once with CamelGrudge enabled (or copy over its SavedVariables file), then try again.")
         else
-            log.Print("|cffff6655Warning:|r This replaces ALL GrudgeHyper data with a copy of your CamelGrudge data. Type /ghyper import confirm to proceed.")
+            log.Print("|cffff6655Warning:|r This replaces everything in GrudgeHyper with a copy of your CamelGrudge data. Type /ghyper import confirm if you're sure.")
         end
     end
 
@@ -30,15 +40,15 @@ function ns.CreateSlashCommands(deps)
         vh = OpenVengeanceHall,
         vengeance = OpenVengeanceHall,
         clear = function()
-            log.Print("To clear GrudgeHyper logs & addon combat sessions (while keeping lifetime tallies) on " .. servers.ActiveKey() .. ", type /ghyper clear confirm.")
+            log.Print("This clears your PvP history, kill log, death recaps and fights on " .. servers.ActiveKey() .. ". Lifetime totals stay. Type /ghyper clear confirm to go ahead.")
         end,
         ["clear confirm"] = maintenance.ClearLogs,
         purgeall = function()
-            log.Print("|cffff6655Warning:|r This purges ALL GrudgeHyper cached data, addon combat sessions, characters, logs, tallies, and settings. Type /ghyper purgeall confirm to proceed.")
+            log.Print("|cffff6655Warning:|r This deletes everything on every ruleset: Grudge List, Vengeance Hall, logs, totals and settings. Type /ghyper purgeall confirm if you're sure.")
         end,
         ["purgeall confirm"] = maintenance.PurgeAll,
         resetkeep = function()
-            log.Print("This resets addon combat sessions, character data, logs, tallies, and settings for a fresh start while keeping your Grudge List. Type /ghyper resetkeep confirm to proceed.")
+            log.Print("This deletes logs, totals, characters and settings on every ruleset, but keeps your Grudge List and Vengeance Hall. Type /ghyper resetkeep confirm to go ahead.")
         end,
         ["resetkeep confirm"] = maintenance.FreshStart,
         import = Import,
@@ -52,13 +62,13 @@ function ns.CreateSlashCommands(deps)
         if command == "debug" then
             diagnostics.Debug() -- works even when the database failed to open
         elseif not database.IsOpen() then
-            log.Print("GrudgeHyper database is not ready yet.")
+            log.Print("Still loading. Try again in a moment.")
         elseif command == "" then
             window.Toggle()
         elseif COMMANDS[command] then
             COMMANDS[command]()
         else
-            log.Print("Commands: /ghyper, /ghyper stats, /ghyper vp, /ghyper vh, /ghyper banner, /ghyper probe, /ghyper log, /ghyper trace, /ghyper debug, /ghyper import, /ghyper clear confirm, /ghyper resetkeep confirm, /ghyper purgeall confirm | Add target: /grudge \"message\"")
+            for _, line in ipairs(HELP) do log.Print(line) end
         end
     end
 

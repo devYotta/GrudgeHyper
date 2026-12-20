@@ -71,6 +71,19 @@ function ns.CreateVengeanceRepository(deps)
         return PushCapped(state.ledger, event, LIMITS.LEDGER)
     end
 
+    --- Puts an event that was added late in its place. Events with the same time keep their order.
+    function vengeance.SortLedger(state)
+        local ledger = state.ledger
+        for i = 2, #ledger do
+            local event, position = ledger[i], i - 1
+            while position >= 1 and ledger[position].t > event.t do
+                ledger[position + 1] = ledger[position]
+                position = position - 1
+            end
+            ledger[position + 1] = event
+        end
+    end
+
     function vengeance.ActiveDebts(state, rival)
         local active = {}
         for _, id in ipairs(rival.debtIds) do

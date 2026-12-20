@@ -1,21 +1,22 @@
 -- GrudgeHyper UI/MainWindow.lua
--- The grimoire window: frame, title bar, opacity slider and bookmark tabs. Built on first open.
+-- The main window: frame, title bar, opacity slider and bookmark tabs. Built on first open.
 local _, ns = ...
 
 -- Top to bottom. Titles appear as tooltips only.
 local BOOKMARKS = {
     { id = "vengeance", title = "Vengeance Hall",
-      desc = "Blood Debts, revenge ranks, nemeses, achievements, and your PvP chronicle" },
+      desc = "Your rank, Blood Debts, rivals and achievements." },
     { id = "encounters", title = "PvP History",
-      desc = "Inspected players, verified PvP kills, and combat sessions" },
+      desc = "Enemies you've come across, your kills and your recent fights." },
     { id = "deaths", title = "Death Recaps",
-      desc = "Death chronicles and deduplicated player candidate review" },
+      desc = "Who killed you, who helped, and who was lurking nearby." },
     { id = "grudge", title = "Grudge List",
-      desc = "Tracked players, grudge notes, titles, and filters" },
-    { id = "config", title = "Grimoire Config",
-      desc = "Server ruleset, alerts, retention, and reset/purge options" },
+      desc = "The players you haven't forgiven, and why." },
+    { id = "config", title = "Settings",
+      desc = "Alerts, sounds, ruleset and your saved data." },
 }
-local GOLD, BRONZE = { 0.98, 0.78, 0.34, 1.0 }, { 0.66, 0.48, 0.20, 0.85 }
+local GOLD, BRONZE = { 0.98, 0.78, 0.34, 1.0 }, { 0.66, 0.48, 0.20, 1.0 }
+local TAB_OVERLAP = 6 -- how far the side tabs reach over the window's edge
 
 --- deps: widgets, dialogs, view, settings, servers, log, vengeanceTab, encountersTab, deathsTab, grudgeTab, configTab
 function ns.CreateMainWindow(deps)
@@ -34,7 +35,7 @@ function ns.CreateMainWindow(deps)
     end
 
     function window.RefreshTitle()
-        title:SetText(string.format("|cfff2d597%s Grimoire|r |cffb59b6d v%s|r |cffe8b85a[%s]|r",
+        title:SetText(string.format("|cfff2d597%s|r |cffb59b6d v%s|r |cffe8b85a[%s]|r",
             ns.DISPLAY_NAME, ns.VERSION, servers.ActiveKey()))
     end
 
@@ -59,13 +60,12 @@ function ns.CreateMainWindow(deps)
     local function StyleBookmark(id)
         local button, isSelected = bookmarks[id], id == view.tab
         button.selected:SetShown(isSelected)
-        button.bar:SetShown(isSelected)
         if isSelected then
             button.icon:SetVertexColor(1, 1, 1, 1)
         else
             button.icon:SetVertexColor(0.78, 0.74, 0.66, 0.95)
         end
-        widgets.SetBorderColor(button, isSelected and GOLD or BRONZE)
+        button.border:SetVertexColor(unpack(isSelected and GOLD or BRONZE))
     end
 
     local function ApplyTab()
@@ -77,31 +77,30 @@ function ns.CreateMainWindow(deps)
     end
 
     local function CreateBookmark(index, bookmark)
-        local button = CreateFrame("Button", ns.FRAME_PREFIX .. "Bookmark_" .. bookmark.id, frame, "BackdropTemplate")
-        button:SetSize(44, 44)
-        button:SetPoint("TOPLEFT", frame, "TOPRIGHT", -2, -52 - (index - 1) * 50)
+        local button = CreateFrame("Button", ns.FRAME_PREFIX .. "Bookmark_" .. bookmark.id, frame)
+        button:SetSize(48, 44)
+        -- The open left side covers the window's border, so tab and window look like one piece.
+        button:SetPoint("TOPLEFT", frame, "TOPRIGHT", -TAB_OVERLAP, -52 - (index - 1) * 50)
         button:RegisterForClicks("LeftButtonUp")
-        widgets.ApplyBackdrop(button, { bg = { 0.10, 0.07, 0.04, 0.94 }, border = BRONZE })
-        local function Fill(layer, r, g, b, a)
-            local texture = button:CreateTexture(nil, layer)
-            texture:SetPoint("TOPLEFT", button, "TOPLEFT", 3, -3)
-            texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, 3)
-            texture:SetColorTexture(r, g, b, a)
+        local function AddShape(layer, subLevel, path, r, g, b, a)
+            local texture = button:CreateTexture(nil, layer, nil, subLevel)
+            texture:SetAllPoints()
+            texture:SetTexture(path)
+            texture:SetTexCoord(0, 96 / 128, 0, 88 / 128)
+            texture:SetVertexColor(r, g, b, a)
             return texture
         end
-        button.selected = Fill("BACKGROUND", 0.78, 0.56, 0.18, 0.28)
-        Fill("HIGHLIGHT", 0.95, 0.76, 0.34, 0.16)
-        button.bar = button:CreateTexture(nil, "OVERLAY")
-        button.bar:SetSize(3, 30)
-        button.bar:SetPoint("LEFT", button, "LEFT", 3, 0)
-        button.bar:SetColorTexture(0.98, 0.78, 0.34, 0.98)
+        AddShape("BACKGROUND", 0, ns.Assets.TAB_FILL, 0.11, 0.08, 0.05, 1)
+        button.selected = AddShape("BACKGROUND", 1, ns.Assets.TAB_FILL, 0.78, 0.56, 0.18, 0.30)
+        AddShape("HIGHLIGHT", 0, ns.Assets.TAB_FILL, 0.95, 0.76, 0.34, 0.16)
+        button.border = AddShape("BORDER", 0, ns.Assets.TAB_BORDER, unpack(BRONZE))
         button.icon = button:CreateTexture(nil, "ARTWORK")
         button.icon:SetSize(28, 28)
-        button.icon:SetPoint("CENTER", button, "CENTER", 1, 0)
+        button.icon:SetPoint("CENTER", button, "CENTER", 1, 0) -- the middle between the window's edge and the border
         ns.Icons.Apply(button.icon, ns.Icons.TABS[bookmark.id])
         button:SetScript("OnClick", function() window.ShowTab(bookmark.id) end)
         widgets.AddTooltip(button, "ANCHOR_RIGHT", function(self, tooltip)
-            widgets.SetBorderColor(self, GOLD)
+            self.border:SetVertexColor(unpack(GOLD))
             tooltip:SetText("|cfff0d394" .. bookmark.title .. "|r")
             tooltip:AddLine(bookmark.desc, 0.88, 0.84, 0.76, true)
         end, function() StyleBookmark(bookmark.id) end)
@@ -114,7 +113,7 @@ function ns.CreateMainWindow(deps)
         local name = ns.FRAME_PREFIX .. "OpacitySlider"
         local label = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -208, -17, 55)
         label:SetJustifyH("RIGHT")
-        label:SetText("Vellum")
+        label:SetText("Opacity")
         local slider = CreateFrame("Slider", name, frame, "OptionsSliderTemplate")
         slider:SetSize(130, 16)
         slider:SetPoint("LEFT", label, "RIGHT", 8, 0)
@@ -151,7 +150,7 @@ function ns.CreateMainWindow(deps)
         CreateFrame("Button", nil, frame, "UIPanelCloseButton"):SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
         local hint = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -18, -45, 460)
         hint:SetJustifyH("RIGHT")
-        hint:SetText("/ghyper  |  /ghyper stats  |  /grudge \"note\"  |  /ghyper clear confirm")
+        hint:SetText("/grudge \"note\" marks your target  |  /ghyper help lists all commands")
     end
 
     local function CreateWindow()

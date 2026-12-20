@@ -327,7 +327,7 @@ function ns.CreateKillBanner(deps)
         end
 
         if settings.Get("killBannerSound") then
-            sounds.Play()
+            sounds.Play("debt_paid")
         end
 
         -- Safety net: if the client never reports the animation as finished, clean up anyway.
@@ -383,13 +383,13 @@ function ns.CreateKillBanner(deps)
         local heading, sub
         local event = rivals.KillEvent(kill)
         if event and event.revenge then
-            heading, sub = "BLOOD DEBT SETTLED", "Revenge taken"
+            heading, sub = "BLOOD DEBT SETTLED", "Revenge is yours"
             if type(event.vp) == "number" and event.vp ~= 0 then
                 sub = sub .. string.format(" (%+d VP)", event.vp)
             end
         else
-            heading = count > 1 and "THE GRUDGE IS SETTLED" or "VENGEANCE FULFILLED"
-            sub = "Your enemy has fallen. The debt is paid."
+            heading = count > 1 and "GRUDGE SETTLED AGAIN" or "GRUDGE SETTLED"
+            sub = "They had it coming."
             if grudge.note and grudge.note ~= "" then
                 sub = "\"" .. EscapePipes(ns.Util.Truncate((grudge.note:gsub("[%c]", " ")), 70)) .. "\""
             end
@@ -414,9 +414,9 @@ function ns.CreateKillBanner(deps)
     function killBanner.Preview()
         Enqueue({
             t = clock.Now(),
-            heading = "VENGEANCE FULFILLED",
-            victim = "|cffff5544Preview Target|r  |cffe2ccaa(3 kills)|r",
-            sub = "|cffead4a5This is a preview of the kill banner.|r",
+            heading = "GRUDGE SETTLED",
+            victim = "|cffff5544Some Ganker|r  |cffe2ccaa(3 kills)|r",
+            sub = "|cffead4a5This is what your kill banner looks like.|r",
         })
     end
 

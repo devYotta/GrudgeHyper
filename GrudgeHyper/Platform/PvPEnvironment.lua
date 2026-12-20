@@ -32,19 +32,19 @@ function ns.CreatePvPEnvironment(deps)
         if ok and api.IsReadable(inside) and inside then
             local kind = api.ToString(instanceType)
             if kind == "pvp" or kind == "arena" then
-                return "battleground or arena instance"
+                return "battleground or arena"
             end
         end
         if type(C_PvP) == "table" then
             if api.QueryBool(C_PvP.IsBattleground) then return "battleground" end
             if api.QueryBool(C_PvP.IsArena) then return "arena" end
-            if api.QueryBool(C_PvP.IsMatchActive) then return "active PvP match" end
+            if api.QueryBool(C_PvP.IsMatchActive) then return "PvP match in progress" end
         end
         if RestrictionActive("PvPMatch") then
-            return "Blizzard add-on restriction (PvP match)"
+            return "the game limits addons in this match"
         end
         if RestrictionActive("Map") then
-            return "Blizzard add-on restriction (restricted map)"
+            return "the game limits addons on this map"
         end
         return nil
     end

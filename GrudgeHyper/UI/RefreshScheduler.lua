@@ -39,7 +39,7 @@ function ns.CreateRefreshScheduler(deps)
 
     local E = ns.Events
     local DIRTY_TABS = {
-        [E.KILL_RECORDED] = "all", [E.DEATH_RECORDED] = "all", [E.GRUDGE_CHANGED] = "all",
+        [E.KILL_RECORDED] = "all", [E.DEATH_RECORDED] = "all", [E.DEATH_IDENTIFIED] = "all", [E.GRUDGE_CHANGED] = "all",
         [E.RULESET_CHANGED] = "all", [E.DATA_RESET] = "all", [E.LOGS_CLEARED] = "all", [E.WORLD_ENTERED] = "all",
         [E.ENCOUNTERS_CHANGED] = "encounters", [E.SESSIONS_CHANGED] = "encounters",
         [E.LOGGING_STATE_CHANGED] = "encounters", [E.VENGEANCE_CHANGED] = "vengeance",

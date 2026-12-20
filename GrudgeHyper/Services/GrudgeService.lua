@@ -3,9 +3,9 @@
 -- players of the opposing faction can be added.
 local _, ns = ...
 
---- deps: database, players, servers, identity, units, environment, encounters, settings, safeApi, clock, bus, log
+--- deps: database, players, identity, units, environment, encounters, settings, safeApi, clock, bus, log
 function ns.CreateGrudgeService(deps)
-    local database, players, servers, identity = deps.database, deps.players, deps.servers, deps.identity
+    local database, players, identity = deps.database, deps.players, deps.identity
     local units, environment, encounters = deps.units, deps.environment, deps.encounters
     local settings, api, clock, bus, log = deps.settings, deps.safeApi, deps.clock, deps.bus, deps.log
     local grudges = {}
@@ -30,7 +30,7 @@ function ns.CreateGrudgeService(deps)
         local encounter = not info.faction and players.FindEncounter(key, info.name, info.realm) or nil
         local faction = api.ToString(info.faction) or (encounter and encounter.faction)
         if units.Allegiance(faction) == "own" then
-            return false, string.format("%s is in your own faction (%s). Only opposing players can be added to the Grudge List.",
+            return false, string.format("%s is on your side (%s). Only enemy players can go on the Grudge List.",
                 identity.Display(key, info.name, info.realm), faction)
         end
         return true
@@ -53,6 +53,7 @@ function ns.CreateGrudgeService(deps)
         end
         local now = clock.Now()
         local entry, previousKey = players.FindGrudge(canonical, name, realm)
+        local isNew = entry == nil
         entry = entry or { addedAt = now, notes = {} }
         entry.key, entry.displayKey, entry.name = canonical, fullKey, name
         entry.realm = realm
@@ -71,7 +72,8 @@ function ns.CreateGrudgeService(deps)
         players.SaveGrudge(canonical, entry, previousKey)
 
         bus.Publish(ns.Events.GRUDGE_CHANGED, "added", canonical)
-        log.Print(string.format("Added %s to Grudge List (%s)", identity.Display(fullKey, name, realm), servers.ActiveKey())
+        log.Print(string.format(isNew and "%s is now on your Grudge List" or "Updated your grudge against %s",
+            identity.Display(fullKey, name, realm))
             .. (text ~= "" and (": \"" .. text .. "\"") or "."))
         return true
     end
@@ -83,28 +85,27 @@ function ns.CreateGrudgeService(deps)
         end
         players.DeleteGrudge(storageKey)
         bus.Publish(ns.Events.GRUDGE_CHANGED, "removed", storageKey)
-        log.Printf("Removed %s from Grudge List (%s).",
-            identity.Display(identity.DisplayKey(entry), entry.name, entry.realm), servers.ActiveKey())
+        log.Printf("%s is off your Grudge List.", identity.Display(identity.DisplayKey(entry), entry.name, entry.realm))
     end
 
     --- /grudge "message" on the current target.
     function grudges.AddTarget(message)
         if not units.Exists("target") then
-            log.Print("No target selected. Target a player first and run /grudge \"message\".")
+            log.Print("You have no target. Target an enemy player, then type /grudge \"note\".")
             return
         end
         if not units.IsPlayer("target") then
-            log.Print("Target is not a player.")
+            log.Print("Your target isn't a player.")
             return
         end
         local key, name, realm = units.PlayerKey("target")
         if not key then
-            log.Print("Target player identity is currently restricted or unreadable.")
+            log.Print("The game won't let addons read this player right now. Try again later.")
             return
         end
         local class, level, faction = units.Metadata("target")
         if not units.Allegiance(faction) and not players.FindGrudge(key, name, realm) then
-            log.Print("The target's faction could not be read. Only opposing players can be added to the Grudge List.")
+            log.Print("Couldn't tell which faction your target is on. Only enemy players can go on the Grudge List.")
             return
         end
         local text = identity.Trim(message)

@@ -1,7 +1,9 @@
 -- GrudgeHyper Services/AlertService.lua
--- Local alerts (own chat frame and a short sound) when the user selects or hovers a grudged player.
--- Each player alerts at most once per cooldown. Nothing is sent to other players.
+-- Local alerts (own chat frame and a short sound) when the user selects, hovers or is killed by a grudged
+-- player. Each selected or hovered player alerts at most once per cooldown. Nothing is sent to other players.
 local _, ns = ...
+
+local SOUND_SETTINGS = { playTargetSound = true, deathSound = true, killBannerSound = true, vhRankSound = true }
 
 --- deps: players, queries, identity, units, settings, sounds, clock, bus, log
 function ns.CreateAlertService(deps)
@@ -31,9 +33,10 @@ function ns.CreateAlertService(deps)
 
     local function Announce(entry, canonical, title)
         local tally = players.Tally(canonical)
-        local note = (entry.note and entry.note ~= "") and (" — \"" .. entry.note .. "\"") or ""
-        log.Print(string.format("|cffff6655Warning: This player is on your Grudge List:|r %s%s (%dK / %dD)%s",
-            identity.Display(identity.DisplayKey(entry), entry.name, entry.realm), title, tally.kills, tally.deaths, note))
+        local note = (entry.note and entry.note ~= "") and (": \"" .. entry.note .. "\"") or ""
+        log.Print(string.format("|cffff6655Grudge spotted:|r %s%s (%s)%s",
+            identity.Display(identity.DisplayKey(entry), entry.name, entry.realm), title,
+            ns.Util.Record(tally.kills, tally.deaths), note))
     end
 
     function alerts.OnTargetChanged()
@@ -60,18 +63,32 @@ function ns.CreateAlertService(deps)
         end
     end
 
+    --- Plays the death sound when the recap names a grudged player among the attackers.
+    function alerts.OnDeath(death)
+        if not settings.Get("deathSound") then
+            return
+        end
+        for _, player in ipairs(death.players) do
+            if player.recapConfirmed and players.FindGrudge(player.displayKey, player.name, player.realm) then
+                sounds.Play("blood_debt")
+                return
+            end
+        end
+    end
+
     local function ResetCooldowns()
         lastAlertAt = { target = {}, mouseover = {} }
     end
 
     bus.Subscribe(ns.Events.TARGET_CHANGED, alerts.OnTargetChanged)
     bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, alerts.OnMouseoverSettled)
+    bus.Subscribe(ns.Events.DEATH_RECORDED, alerts.OnDeath)
     bus.SubscribeMany({ ns.Events.RULESET_CHANGED, ns.Events.DATA_RESET }, ResetCooldowns)
     bus.Subscribe(ns.Events.RANK_REACHED, function()
-        if settings.Get("vhRankSound") then sounds.Play() end
+        if settings.Get("vhRankSound") then sounds.Play("debt_paid") end
     end)
     bus.Subscribe(ns.Events.SETTING_CHANGED, function(key, value)
-        if key == "playTargetSound" and not value then sounds.Stop() end
+        if SOUND_SETTINGS[key] and not value then sounds.Stop() end
     end)
 
     return alerts

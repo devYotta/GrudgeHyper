@@ -12,7 +12,7 @@ Titles.TIERS = {
     { id = "two_five",     label = "Rabid Dog",      minCount = 2,  color = "|cff66ccff" },
     { id = "five_ten",     label = "Mangy Jackal",   minCount = 6,  color = "|cffa3e635" },
     { id = "ten_twenty",   label = "Plague Vulture", minCount = 11, color = "|cfffbbf24" },
-    { id = "twenty_forty", label = "Swamp Leach",    minCount = 21, color = "|cfffb923c" },
+    { id = "twenty_forty", label = "Swamp Leech",    minCount = 21, color = "|cfffb923c" },
     { id = "forty_plus",   label = "Bog Cockroach",  minCount = 40, color = "|cffff4444" },
 }
 

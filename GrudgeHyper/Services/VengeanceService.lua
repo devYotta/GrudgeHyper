@@ -45,7 +45,7 @@ function ns.CreateVengeanceService(deps)
         pendingRanks = {}
         for _, rank in ipairs(ranks) do
             repo.AddLedger(state, { type = "RANK_REACHED", rank = rank.id, name = rank.label })
-            bus.Publish(ns.Events.TOAST, "Vengeance Rank: " .. rank.label, "You earned the " .. rank.seal .. ".", rank.rgb)
+            bus.Publish(ns.Events.TOAST, "New rank: " .. rank.label, "You earned the " .. rank.seal .. ".", rank.rgb)
             bus.Publish(ns.Events.RANK_REACHED, rank)
         end
         bus.Publish(ns.Events.VENGEANCE_CHANGED)
@@ -231,6 +231,46 @@ function ns.CreateVengeanceService(deps)
         return Rules.DeathPenalty(lostToRival, today.amount)
     end
 
+    -- One more death to this rival: a Blood Debt, and some lost points.
+    local function ScoreDeath(state, death, killer, rival, now)
+        -- Losing again while an earlier debt is still unanswered breaks the revenge streaks.
+        if #repo.ActiveDebts(state, rival) > 0 then
+            rival.streak, state.profile.revengeStreak = 0, 0
+        end
+        local isFirstClash = rival.kills + rival.deaths == 0
+        rival.deaths = rival.deaths + 1
+        rival.worstDeficit = math.max(rival.worstDeficit, rival.deaths - rival.kills)
+        state.profile.stats.deaths = state.profile.stats.deaths + 1
+        Touch(state, rival, death, killer.class, killer.level, now)
+
+        local debt = repo.AddDebt(state, rival, {
+            id = repo.NextId(state, "debt"), rivalKey = rival.key, deathId = death.id, createdAt = now,
+            zone = death.zone, value = S.DEBT_VALUE_PER_DEATH, status = "WANTED",
+            char = death.characterFullName, evidence = "RECAP",
+        })
+        -- A death from an earlier day, attributed late, costs no points.
+        local isToday = clock.DayKey(now) == clock.DayKey(clock.Now())
+        local applied = isToday and ApplyVP(state, -ComputePenalty(state, rival, now)) or 0
+        if applied < 0 then
+            rival.penaltyLog[#rival.penaltyLog + 1] = { t = now, a = -applied }
+            state.profile.penaltyDay.amount = state.profile.penaltyDay.amount - applied
+        end
+
+        local event = repo.AddLedger(state, {
+            type = "CONFIRMED_PVP_DEATH", t = now, rival = rival.key, name = DisplayName(rival),
+            zone = death.zone, vp = applied, kills = rival.kills, deaths = rival.deaths,
+            pvpZone = death.pvpZone, warMode = death.warMode, first = isFirstClash,
+            debt = debt.id, deathId = death.id, evidence = "RECAP", char = death.characterFullName,
+        })
+        repo.AddLedger(state, {
+            type = "BLOOD_DEBT_CREATED", t = now, rival = rival.key, name = DisplayName(rival),
+            debt = debt.id, deathEvent = event.id, zone = death.zone, char = death.characterFullName,
+        })
+        progress.AfterDeath(state, now, ApplyVP)
+        bus.Publish(ns.Events.TOAST, "New Blood Debt", DisplayName(rival) .. " is now Wanted.", DEBT_RGB)
+        Finish(state)
+    end
+
     --- Processes one stored death exactly once. Without a clear killer nobody is blamed or penalized.
     function vengeance.OnDeath(death)
         local state = repo.State()
@@ -254,40 +294,33 @@ function ns.CreateVengeanceService(deps)
             return
         end
 
-        -- Losing again while an earlier debt is still unanswered breaks the revenge streaks.
-        if #repo.ActiveDebts(state, rival) > 0 then
-            rival.streak, state.profile.revengeStreak = 0, 0
-        end
-        local isFirstClash = rival.kills + rival.deaths == 0
-        rival.deaths = rival.deaths + 1
-        rival.worstDeficit = math.max(rival.worstDeficit, rival.deaths - rival.kills)
-        stats.deaths = stats.deaths + 1
-        Touch(state, rival, death, killer.class, killer.level, now)
+        ScoreDeath(state, death, killer, rival, now)
+    end
 
-        local debt = repo.AddDebt(state, rival, {
-            id = repo.NextId(state, "debt"), rivalKey = rival.key, deathId = death.id, createdAt = now,
-            zone = death.zone, value = S.DEBT_VALUE_PER_DEATH, status = "WANTED",
-            char = death.characterFullName, evidence = "RECAP",
-        })
-        local applied = ApplyVP(state, -ComputePenalty(state, rival, now))
-        if applied < 0 then
-            rival.penaltyLog[#rival.penaltyLog + 1] = { t = now, a = -applied }
-            state.profile.penaltyDay.amount = state.profile.penaltyDay.amount - applied
+    --- A stored death got another confirmed attacker. Scores it if it could not be attributed before, unless
+    --- there was already another fight with that rival since.
+    function vengeance.OnDeathIdentified(death)
+        local state = repo.State()
+        if not state or not death.vhProcessed or environment.IsPaused() then
+            return
         end
-
-        local event = repo.AddLedger(state, {
-            type = "CONFIRMED_PVP_DEATH", t = now, rival = rival.key, name = DisplayName(rival),
-            zone = death.zone, vp = applied, kills = rival.kills, deaths = rival.deaths,
-            pvpZone = death.pvpZone, warMode = death.warMode, first = isFirstClash,
-            debt = debt.id, deathId = death.id, evidence = "RECAP", char = death.characterFullName,
-        })
-        repo.AddLedger(state, {
-            type = "BLOOD_DEBT_CREATED", t = now, rival = rival.key, name = DisplayName(rival),
-            debt = debt.id, deathEvent = event.id, zone = death.zone, char = death.characterFullName,
-        })
-        progress.AfterDeath(state, now, ApplyVP)
-        bus.Publish(ns.Events.TOAST, "Blood Debt recorded", DisplayName(rival) .. " is now Wanted.", DEBT_RGB)
-        Finish(state)
+        local now, index = Util.Number(death.timestamp, clock.Now()), nil
+        for i, event in ipairs(state.ledger) do
+            if event.type == "UNRESOLVED_DEATH" and event.t == now then index = i end
+        end
+        local killer = index and ns.DeathAttribution.Resolve(death, identity)
+        local key = killer and identity.Canonical(killer.displayKey or killer.key, killer.name, killer.realm)
+        if not killer or (state.rivals[key] and (state.rivals[key].lastAt or 0) > now) then
+            return
+        end
+        local rival = GetOrCreateRival(state, killer.displayKey or killer.key, killer.name, killer.realm, now)
+        if not rival then
+            return
+        end
+        table.remove(state.ledger, index)
+        state.profile.stats.unresolvedDeaths = math.max(0, state.profile.stats.unresolvedDeaths - 1)
+        ScoreDeath(state, death, killer, rival, now)
+        repo.SortLedger(state)
     end
 
     -- User actions ---------------------------------------------------------------------------------
@@ -311,7 +344,7 @@ function ns.CreateVengeanceService(deps)
         })
         progress.AfterPardon(state)
         Finish(state)
-        log.Printf("Pardoned %d Blood Debt(s) against %s (no Vengeance Points awarded).", #debts, DisplayName(rival))
+        log.Printf("You pardoned %s (%s). Mercy earns no Vengeance Points.", DisplayName(rival), Util.CountOf(#debts, "Blood Debt"))
         return true
     end
 
@@ -327,7 +360,7 @@ function ns.CreateVengeanceService(deps)
         repo.Reset()
         vengeance.Prepare()
         bus.Publish(ns.Events.VENGEANCE_CHANGED)
-        log.Print("Vengeance Hall progression reset for " .. servers.ActiveKey() .. ".")
+        log.Printf("Your Vengeance Hall on %s starts over.", servers.ActiveKey())
     end
 
     --- Empties the Chronicle only; counters, ranks and achievements are untouched.
@@ -336,25 +369,27 @@ function ns.CreateVengeanceService(deps)
         if state then
             state.ledger = {}
             bus.Publish(ns.Events.VENGEANCE_CHANGED)
-            log.Print("Vengeance Chronicle cleared (progression kept).")
+            log.Print("Chronicle cleared. Your rank and progress are untouched.")
         end
     end
 
     function vengeance.PrintSummary()
         local state = repo.State()
         if not state then
-            log.Print("Vengeance Hall is not ready yet.")
+            log.Print("The Vengeance Hall is still loading. Try again in a moment.")
             return
         end
         local profile, rank = state.profile, (Rules.RankFor(state.profile.points))
-        log.Printf("Vengeance Hall (%s): %s%s|r - %d VP | %d victories, %d deaths, %d revenge kills | %d active Blood Debt(s).",
+        log.Printf("Vengeance Hall (%s): %s%s|r with %d VP. %s, %s, %s still open.",
             servers.ActiveKey(), rank.color, rank.label, profile.points,
-            profile.stats.kills, profile.stats.deaths, profile.stats.revengeKills, repo.CountActiveDebts(state))
+            ns.Util.Record(profile.stats.kills, profile.stats.deaths),
+            Util.CountOf(profile.stats.revengeKills, "revenge kill"), Util.CountOf(repo.CountActiveDebts(state), "Blood Debt"))
     end
 
     -- Highest priority: the kill banner and the UI read what is written here.
     bus.Subscribe(ns.Events.KILL_RECORDED, vengeance.OnKill, 100)
     bus.Subscribe(ns.Events.DEATH_RECORDED, vengeance.OnDeath, 100)
+    bus.Subscribe(ns.Events.DEATH_IDENTIFIED, vengeance.OnDeathIdentified, 100)
     -- If scoring failed the first time, a later signal for the same stored kill gets another chance.
     bus.Subscribe(ns.Events.KILL_DUPLICATE, vengeance.OnKill, 100)
 
