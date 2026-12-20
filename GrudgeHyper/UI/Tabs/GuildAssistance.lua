@@ -1,5 +1,5 @@
 -- GrudgeHyper UI/Tabs/GuildAssistance.lua
--- The "Calls for Help" page of the Guild tab: active calls on the left, the selected one on the right.
+-- The "Calls for Help" page of the Guild Vendetta tab: active calls on the left, the selected one on the right.
 local _, ns = ...
 
 local AssistText = ns.AssistText
@@ -16,16 +16,16 @@ function ns.CreateGuildAssistance(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        widgets.CreateSectionHeader(page, 0, -100, 400, "Active Calls")
-        list = widgets.CreateList(page, "GuildCallScroll", 0, -128, 400, 262, 40, function(row)
+        widgets.CreateSectionHeader(page, 0, -40, 400, "Active Calls")
+        list = widgets.CreateList(page, "GuildCallScroll", 0, -68, 400, 322, 40, function(row)
             view.guildCall = row.item.id
             section.Refresh()
         end)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
         empty:SetText("Nobody needs help right now.")
 
-        widgets.CreateSectionHeader(page, 416, -100, 412, "Details")
-        local pane = widgets.CreateInset(page, 416, -128, 412, 262)
+        widgets.CreateSectionHeader(page, 416, -40, 412, "Details")
+        local pane = widgets.CreateInset(page, 416, -68, 412, 322)
         detail = { pane = pane, lines = {} }
         detail.title = widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -16, 380)
         for i = 1, 5 do
@@ -83,6 +83,8 @@ function ns.CreateGuildAssistance(deps)
         else
             texts[1] = "When an enemy player kills you, you can call your guild for help."
             texts[3] = "Killing the caller's enemy earns helpers guild points, like a bounty does."
+            texts[5] = string.format("Missing %d calls within 24 hours without helping once costs %d points.", ns.GuildBoard.MISSED_CALLS,
+                ns.GuildBoard.POINTS.MISSED)
         end
         detail.title:SetText(not call and "No call selected" or assist.Role(call) == "own" and "Your call" or call.caller)
         for i, line in ipairs(detail.lines) do line:SetText(texts[i] or "") end
@@ -105,7 +107,8 @@ function ns.CreateGuildAssistance(deps)
         local offer = assist.Offer()
         callButton:SetEnabled(offer ~= nil)
         callHint:SetText(offer and string.format("%s killed you. %s left to call.", offer.killer.name, AssistText.Timer(offer.left))
-            or "|cff9c907aAvailable for 5 minutes after an enemy player killed you.|r")
+            or assist.WaitLeft() > 0 and string.format("|cff9c907aYou can call again in %s.|r", AssistText.Duration(assist.WaitLeft()))
+            or "|cff9c907aFor 5 minutes after an enemy player killed you, once every 2 hours.|r")
         windowBox:SetChecked(settings.Get("assistWindow") == true)
     end
 

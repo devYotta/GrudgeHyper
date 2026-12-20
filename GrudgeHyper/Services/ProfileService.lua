@@ -48,6 +48,7 @@ function ns.CreateProfileService(deps)
         entry.displayName = realm ~= "" and name .. " " .. realm or name
         entry.points, entry.unlocked, entry.version = summary.points, summary.unlocked, summary.version
         entry.receivedAt = clock.Now()
+        bus.Publish(ns.Events.VERSION_HEARD, sender, summary.version)
         return entry, isNew
     end
 

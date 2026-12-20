@@ -1,6 +1,6 @@
 # GrudgeHyper: Guild Features Blueprint
 
-Status: steps 1 to 4 are built and pass the automated tests, but have not been tried in the game. Step 5 is design. Date: 2026-12-20.
+Status: all 5 steps are built and pass the automated tests, but have not been tried in the game. Date: 2026-12-20.
 
 **Part 1** is the recap: what players see and the rules. **Part 2** is the blueprint: how it is built.
 
@@ -45,7 +45,7 @@ back, with a short message.
 5. The call ends when the enemy who killed the caller is killed, or **20 minutes** after it was made. A helper can cancel
    their own help at any time.
 
-One active call per player, and one call every 10 minutes (S). Nobody is removed from the group when a call ends.
+One active call per player, and one call every **2 hours**, whether somebody helped or not. Nobody is removed from the group when a call ends.
 
 As built:
 
@@ -64,22 +64,30 @@ A sighting is the position of the **member who saw the enemy**. The game does no
 | In the killer's group during that kill | 5 |
 | Kill the caller's enemy after accepting an assistance call | 8 |
 | In the killer's group during that kill | 4 |
+| Missing 5 calls for help within 24 hours without helping once | -5 (S) |
 
 - **Level gap:** 50% when the target is more than 5 levels lower. Nothing beyond 10 levels (S).
-- A kill that fits both types pays only the higher value (S).
+- A kill that fits both types pays only the higher value (S). It counts as a Most Wanted kill and as an avenged call.
 - The caller earns nothing from their own call (S).
 - **Reset:** the 1st of each month, by server time. Past months stay visible.
 - **Ties:** whoever reached the score first is placed higher (S).
+- **Penalty:** a call counts as missed when the addon showed it and it ended without the player's help. Calls the caller
+  canceled do not count. Accepting one call is enough, even if the enemy gets away. After 4 missed calls the player is
+  warned. After a penalty, counting starts again. The player's own addon reports the penalty, because only it knows which
+  calls were shown. So a changed addon could hide it, and time offline is never punished.
+- A score can be below zero. Every page shows it as 0.
+- The leaderboard shows points, calls avenged, Most Wanted killed and penalties.
 
 ## 1.5 Hunting status
 
 A kill or nomination counts only if **3 other members with the addon store it right away**. Solo kills count and no witness
-is needed.
+is needed. A green or red circle shows the status, and hovering over it shows the reason. While the hunt is closed or paused,
+the Guild Bounty badge is hidden.
 
 | Status | When | Text |
 |---|---|---|
 | Hunt Open | 3 or more others available | "5 guildmates can record your kills." |
-| Hunt Closed | Fewer than 3 | "1 of 3 guildmates online. Kills won't earn guild points." |
+| Hunt Closed | Fewer than 3 | "1 of 3 guildmates with GrudgeHyper online." And that kills and nominations don't count now |
 
 When a kill is not stored, the player sees why, and the bounty stays open:
 "Not enough guildmates online to record this kill (1 of 3). No guild points awarded."
@@ -154,6 +162,14 @@ As built:
 - "Contact" opens a normal whisper. It appears only if the guild master turned on Recruiting (S).
 - Entries turn gray after 30 days and are removed after 90. Up to 200 guilds are kept (S).
 
+As built:
+
+- "Look for Guilds Nearby" asks players the game shows around the user: target, group and nameplates. It takes 30 seconds.
+  A search of the whole server would need the presence channel (2.3, question 7) and is **not built**.
+- The whisper goes to the guild member the user met last. That name comes from the game, so nobody can put in another one.
+- A guild's numbers come from one member's addon, as that member saw them. With 3 members who agree within 7 days, the list says so.
+- A guild is told only while both profile sharing and guild sharing are on.
+
 ## 1.10 Not included
 
 - A ranking between guilds
@@ -210,7 +226,8 @@ These decide details of the design. Two or three testers use `/ghyper net` (ques
 7. Does the presence channel list its members?
 
 If 1 or 2 fails, players cannot be matched safely, and guild features must wait. If 3 fails, profiles work only with
-guild and group members. If 7 fails, the scan is dropped, and Encountered Guilds still works.
+guild and group members. Question 7 is only needed for a
+server-wide search, which is not built.
 
 ## 2.4 How an event is stored
 
@@ -249,6 +266,9 @@ fewer than 3                     ->  event is dropped, the player is told why
 | `RESULT` | Approved top 3 of a month | Guild master | Yes |
 | `PAID` | "Paid" or "not yet" | The winner | Yes |
 | `BAN`, `UNBAN` | Leaderboard ban | Guild master | Yes |
+| `PENALTY` | Number of missed calls | The player themself | Yes |
+| `RECRUIT` | Guild is recruiting or not | Guild master | Yes |
+| `GUILD` | Summary of the sender's guild, after a profile exchange | Any member, by whisper | No |
 | `REPORT`, `GOT` | Report a player, and its receipt | Any member, by whisper to reviewers | No |
 
 Reports are whispered to online officers and the guild master, not sent to the guild. The reporter's addon keeps the
@@ -303,14 +323,15 @@ enter the leaderboard.
 - The answer has title, Vengeance Points, rank progress, guild summary and a version number. Achievements are sent only
   when the panel is opened.
 - Only players of the same faction are asked. Nobody is asked in combat or while messaging is limited.
-- The guild name in a summary must match the guild the game shows for that player. Otherwise it is ignored.
-- **Confirmed** means 3 different members sent similar numbers within 7 days (S). Otherwise the list says "Reported".
+- The guild name in a summary must match the guild the game shows for that player, now or earlier in the session. Otherwise
+  it is ignored. So both sides learn about each other only if both can see the other.
+- The list says when 3 different members sent similar numbers within 7 days (S): at most 20% or 2 apart.
 - Summaries of other guilds are never passed on.
 
 | Guild stat | How it is calculated |
 |---|---|
 | Active members | Members whose addon was heard in the last 30 days |
-| Assistance | Calls that ended with the enemy killed, of all finished calls |
+| Assistance | Calls that ended with the enemy killed, of all finished calls of the last 30 days this member saw. Canceled ones do not count |
 | Rewards | "Paid" answers of all approved rewards, with unanswered ones shown separately |
 
 ## 2.8 New files
@@ -331,17 +352,23 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Domain | `GuildBoard.lua` (built) | Which events are allowed, Most Wanted list and leaderboard from events |
 | Domain | `GuildDemo.lua` (built) | Example data for `/ghyper guild demo` |
 | Data | `GuildRepository.lua` (built) | Events, results, presence |
-| Data | `EncounteredGuilds.lua` | Guilds met, with date |
+| Domain | `GuildSummary.lua` (built) | What another guild sees, and checks of received ones |
+| Data | `EncounteredGuilds.lua` (built) | Guilds met, with date |
 | Services | `GuildSyncService.lua` (built) | Storing, answers, catching up, hunting status |
 | Services | `WantedService.lua` (built) | Nominations and kills |
 | Services | `AssistService.lua` (built) | Calls, helpers, timers, sightings |
+| Services | `AssistDutyService.lua` (built) | Missed calls and penalties |
 | Services | `RewardService.lua` (built) | Plans, results, payment answers |
 | Services | `ModerationService.lua` (built) | Reports, voided kills, bans |
-| Services | `ProfileService.lua` (built) | Requests, answers, profiles of this session, later guild summaries |
+| Services | `ProfileService.lua` (built) | Requests, answers, profiles of this session |
+| Services | `GuildSummaryService.lua` (built) | Guild summaries, recruiting, looking for guilds |
 | Services | `NetworkTestService.lua` (built) | `/ghyper net` |
 | UI | `Tabs/GuildTab.lua` (built) | Tab with its pages (2.10) |
+| Services | `GuildOverviewService.lua` (built) | Numbers of the Overview page. Members add their Vengeance Points and achievements to `HI`, if they share their profile |
+| UI | `Tabs/GuildOverview.lua` (built) | "Overview" page of the tab |
+| UI | `Tabs/GuildBounties.lua`, `Tabs/GuildLeaderboard.lua` (built) | "Bounties" and "Leaderboard" pages of the tab |
 | UI | `Tabs/GuildAssistance.lua` (built) | "Calls for Help" page of the tab |
-| UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua` (built) | "Rewards" and "Manage" pages of the tab |
+| UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua`, `Tabs/GuildList.lua` (built) | "Rewards", "Manage" and "Guilds" pages of the tab |
 | UI | `RewardWindow.lua` (built) | Asks winners whether they were paid |
 | UI | `AssistWindow.lua`, `AssistText.lua` (built) | Accept or decline, timers, buttons |
 | UI | `AssistMapPins.lua` (built) | Places of a call on the world map |
@@ -356,7 +383,7 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 - `MOUSEOVER_SETTLED` and `TARGET_CHANGED`: profile requests and sightings.
 - `LOGGING_STATE_CHANGED` and `environment.PauseReason()`: pausing.
 - `Domain/TargetMarks.lua`: a new kind for guild targets. Its name must differ from the existing "Wanted" badge for personal
-  Blood Debts, so it is **"GUILD BOUNTY"** (built). It shows a stand-in until its emblem image exists.
+  Blood Debts, so it is **"GUILD BOUNTY"** (built).
 - `App/GameEvents.lua`: new game events for messages, roster, group and inspect.
 
 New bus events: `GUILD_DATA_CHANGED`, `HUNT_STATUS_CHANGED`, `ASSIST_CHANGED`, `PROFILE_RECEIVED`.
@@ -374,27 +401,31 @@ servers[ruleset].guilds[guildName] = {
                                                                          -- plans, results, answers: 12 months
     seen    = { [member] = lastHeard },                                  -- active in 30 days
     asked   = { [month] = time },                                        -- last question about payment
+    calls   = { [callId] = { at, isAccepted, isOver, isAvenged } },      -- calls this member saw, 30 days
+    standings = { [member] = { name, points, unlocked, at } },           -- Vengeance Points and achievements, 30 days
+    told    = { [callId] = { at, isAnswered, isOver } },                 -- calls shown to the user, 24 hours
+    calledAt = { [member] = time },                                      -- last call, for the 2 hours between calls
     reports, ownReports = { [id] = { month, player, reason, ... } },     -- received by reviewers, sent by the user
 }
-servers[ruleset].encounteredGuilds[guildName] = { stats, reporters, updated }  -- up to 200
+servers[ruleset].encounteredGuilds[guildName] = { at, members = { [key] = { name, at, summary } } }  -- up to 200
 config: shareGuild, shareProfile, guildPromptShown
 ```
 
 Profiles are remembered for the session only. Reports are stored by officers and the guild master, and by the reporter until
 delivered.
 
-## 2.10 Guild tab pages
+## 2.10 Guild Vendetta pages
 
-Built so far: Overview, Most Wanted and Leaderboard share the page "Bounties & Leaderboard". Assistance is the page
-"Calls for Help". Rewards and payment history are the page "Rewards". Officers and the guild master also see "Manage".
-Guilds follows with step 5.
+All built. The tab is called "Guild Vendetta" and is the second one, below the Vengeance Hall. It opens on Overview. Sharing is turned off in Settings. "Guilds" is
+the whole tab for players without a guild.
 
 | Page | Content |
 |---|---|
-| Overview | Hunting status, active bounties, your points and place, active calls |
-| Most Wanted | List with nominator, last seen and time left. Nominate your target. Your nominations this week |
-| Leaderboard | Current month, past months, rewards, report button |
-| Assistance | Active call, helpers, sightings, timers |
+| Overview | Hunting status, own place and points. Top 5 by Vengeance Points with achievements. Calls for help of the last hour, 24 hours, 7 and 30 days: how many, accepted, avenged. This month for the guild and for the player |
+| Bounties | Most Wanted with nominator and time left. The week's 3 nominations as slots: an empty one opens the Grudge List, the active one can be withdrawn, the others are locked meanwhile |
+| Leaderboard | Current and last month, with points, calls avenged, Most Wanted killed and penalties. Report a player |
+| Calls for Help | Active calls, helpers, sightings, timers |
+| Rewards | This month's gold, payment question, history |
 | Guilds | Encountered guilds, sorting, contact |
 | Manage | Officers: reports, kills to review. Guild master: also rewards, results, bans, recruiting |
 

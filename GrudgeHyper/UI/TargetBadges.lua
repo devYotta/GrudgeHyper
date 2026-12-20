@@ -69,7 +69,7 @@ function ns.CreateTargetBadges(deps)
         if not key then return nil end
         local grudge = settings.Get("showTargetBadge") and players.FindGrudge(key, name, realm) or nil
         local rival = settings.Get("vhTargetStatus") and rivals.Find(key, name, realm) or nil
-        local bounty = (settings.Get("showTargetBadge") or settings.Get("vhTargetStatus")) and deps.wanted.Find(key, name, realm) or nil
+        local bounty = (settings.Get("showTargetBadge") or settings.Get("vhTargetStatus")) and deps.wanted.FindOpen(key, name, realm) or nil
         if not grudge and not rival and not bounty then return nil end
         local tally = players.Tally(key)
         local mark = ns.TargetMarks.Describe({
@@ -110,7 +110,7 @@ function ns.CreateTargetBadges(deps)
     end, 10)
     bus.SubscribeMany({
         E.TARGET_STALE, E.GRUDGE_CHANGED, E.VENGEANCE_CHANGED, E.RULESET_CHANGED, E.DATA_RESET, E.WORLD_ENTERED,
-        E.GUILD_DATA_CHANGED,
+        E.GUILD_DATA_CHANGED, E.HUNT_STATUS_CHANGED,
     }, badges.Refresh, 10)
     bus.Subscribe(E.SETTING_CHANGED, function(setting)
         if setting == "showTargetBadge" or setting == "vhTargetStatus" then

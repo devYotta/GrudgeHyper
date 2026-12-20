@@ -194,13 +194,13 @@ function ns.CreateRewardService(deps)
         if repo.IsDemo() or not sync.IsSharing() or not repo.Store() or not moderation.IsMaster() then return end
         local pending, now = rewards.ToApprove(), calendar.Now()
         if pending then
-            Remind(pending.month, string.format("The guild results for %s are waiting for your approval. You find them in the Guild tab under Manage.",
+            Remind(pending.month, string.format("The guild results for %s are waiting for your approval. You find them in the Guild Vendetta tab under Manage.",
                 ns.Theme.MonthName(pending.month)))
         end
         local month = ThisMonth()
         local nextMonth = calendar.MonthAfter(month)
         if calendar.Month(now + REMIND_SECONDS) == nextMonth and rewards.Plan(month) and not repo.Board().Plan(nextMonth) then
-            Remind(nextMonth, string.format("There are no guild rewards for %s yet. You can set them in the Guild tab under Manage.",
+            Remind(nextMonth, string.format("There are no guild rewards for %s yet. You can set them in the Guild Vendetta tab under Manage.",
                 ns.Theme.MonthName(nextMonth)))
         end
     end

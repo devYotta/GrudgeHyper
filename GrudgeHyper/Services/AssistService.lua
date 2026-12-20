@@ -18,7 +18,7 @@ function ns.CreateAssistService(deps)
     local environment, clock, bus, log = deps.environment, deps.clock, deps.bus, deps.log
     local calls = {}          -- call ID -> call
     local offer               -- { deathId, killer, others, position, zone, at }: the user died and may call
-    local lastCallAt, lastSightingAt = {}, {}
+    local lastSightingAt = {}
     local ticking, wasDemo, guildName = false, false, nil
     local session = 0         -- grows with every reset, so old timers do nothing
     local assist = {}
@@ -39,7 +39,7 @@ function ns.CreateAssistService(deps)
     end
 
     local function StartOver()
-        calls, offer, lastCallAt, lastSightingAt, session = {}, nil, {}, {}, session + 1
+        calls, offer, lastSightingAt, session = {}, nil, {}, session + 1
         Changed()
     end
 
@@ -76,10 +76,16 @@ function ns.CreateAssistService(deps)
     function assist.Helping() return Find("helping") end
     function assist.IsActive(call) return calls[call.id] == call and IsActive(call) end
 
+    --- Seconds until the user may call again, 0 when they may.
+    function assist.WaitLeft()
+        local store = not repo.IsDemo() and repo.Store()
+        return store and math.max(0, (store.calledAt[OwnKey()] or 0) + AssistCall.PAUSE_SECONDS - calendar.Now()) or 0
+    end
+
     --- The user's recent death, while calling for help is possible: { killer, others, left }
     function assist.Offer()
         local left = offer and not offer.isUsed and offer.at + AssistCall.OFFER_SECONDS - calendar.Now() or 0
-        if left <= 0 or assist.Own() then return nil end
+        if left <= 0 or assist.Own() or assist.WaitLeft() > 0 then return nil end
         return { killer = offer.killer, others = offer.others, left = left }
     end
 
@@ -123,7 +129,7 @@ function ns.CreateAssistService(deps)
     end
 
     local function AddCall(call)
-        calls[call.id], lastCallAt[call.callerKey] = call, call.at
+        calls[call.id], repo.Store().calledAt[call.callerKey] = call, call.at
         StartTicking()
         Changed(call, true)
     end
@@ -131,7 +137,7 @@ function ns.CreateAssistService(deps)
     local function End(call, how, name)
         if not IsActive(call) then return end
         local role = assist.Role(call)
-        call.endedAt = calendar.Now()
+        call.endedAt, call.result = calendar.Now(), how
         if how == "killed" then
             Say(string.format("%s killed %s. %s call for help is over.", name, call.enemy, role == "own" and "Your" or call.caller .. "'s"))
         elseif role == "own" then
@@ -174,7 +180,7 @@ function ns.CreateAssistService(deps)
     sync.HandleLive("CALL", function(fields, member)
         local call, now = AssistCall.Read(member.name, member.key, unpack(fields)), calendar.Now()
         if not call or calls[call.id] or math.abs(call.at - now) > CLOCK_TOLERANCE or #assist.Calls() >= MAX_CALLS
-            or call.at - (lastCallAt[member.key] or 0) < AssistCall.PAUSE_SECONDS then
+            or call.at - (repo.Store().calledAt[member.key] or 0) < AssistCall.PAUSE_SECONDS then
             return
         end
         Say(string.format("%s needs help against %s in %s. Type /ghyper assist to see the call.", call.caller, call.enemy,
@@ -228,6 +234,14 @@ function ns.CreateAssistService(deps)
         return not isValid and "nocall" or nil
     end)
 
+    -- A bounty kill can avenge a call as well. Members who know the call check that the killer was helping.
+    sync.SetLiveCheck("KILL", function(event)
+        local call = calls[event.callId]
+        local isWrong = call and not (call.helpers[event.authorKey] and call.enemy:lower() == event.enemy:lower()
+            and event.time <= (call.endedAt or call.endsAt) + AssistCall.KEEP_SECONDS)
+        return isWrong and "nocall" or nil
+    end)
+
     -- Calling for help ----------------------------------------------------------------------------------
 
     local function OnDeath(death)
@@ -257,13 +271,11 @@ function ns.CreateAssistService(deps)
         if assist.Own() then
             Say("Your call for help is already out.")
             return
+        elseif assist.WaitLeft() > 0 then
+            Say(string.format("You can call for help again in %s.", ns.AssistText.Duration(assist.WaitLeft())))
+            return
         elseif not assist.Offer() then
             Say("You can call for help during the 5 minutes after an enemy player killed you.")
-            return
-        end
-        local wait = (lastCallAt[OwnKey()] or 0) + AssistCall.PAUSE_SECONDS - now
-        if wait > 0 and not repo.IsDemo() then
-            Say(string.format("You can call for help again in %s.", ns.Util.CountOf(math.ceil(wait / 60), "minute")))
             return
         end
         local killer = offer.killer
@@ -373,7 +385,7 @@ function ns.CreateAssistService(deps)
             if IsActive(call) then
                 CheckJoined(call)
             elseif not call.endedAt then
-                call.endedAt = call.endsAt
+                call.endedAt, call.result = call.endsAt, "expired"
                 local role = assist.Role(call)
                 if role ~= "open" then
                     Say(string.format("%s call for help has ended after 20 minutes.", role == "own" and "Your" or call.caller .. "'s"))
@@ -431,7 +443,9 @@ function ns.CreateAssistService(deps)
         for _, call in ipairs(assist.Calls()) do
             local role = assist.Role(call)
             if role ~= "open" and identity.Canonical(call.enemy) == victim then
-                if role == "helping" and not wanted.Find(record.victim) then SendKill(call, record) end
+                if role == "helping" then
+                    if wanted.Find(record.victim) then wanted.AnswerCall(call.id) else SendKill(call, record) end
+                end
                 sync.Broadcast("DONE", call.id, "killed")
                 End(call, "killed", "You")
             end

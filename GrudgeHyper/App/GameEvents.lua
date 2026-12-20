@@ -36,7 +36,7 @@ function ns.CreateGameEvents(deps)
 end
 
 --- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
----       layers, environment, sounds, minimap, messages, profiles, guildSync, moderation, rewards, profilePanel, database, clock, bus, log
+---       layers, environment, sounds, minimap, messages, profiles, guildSync, assistDuty, moderation, rewards, profilePanel, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
@@ -80,6 +80,7 @@ function ns.CreateEventRouter(deps)
         -- A random moment, so a guild that logs in together does not send everything at once.
         local function TickGuild()
             deps.guildSync.Tick()
+            deps.assistDuty.Tick()
             deps.moderation.Tick()
             deps.rewards.Tick()
         end

@@ -171,6 +171,21 @@ function ns.CreateUnitInspector(deps)
         return nil
     end
 
+    --- Units of other players of the user's faction that the game shows right now: target, mouseover, group members
+    --- and nameplates.
+    function units.VisibleFriends()
+        local list = {}
+        local function Add(unit)
+            if units.Exists(unit) and units.IsPlayer(unit) and units.IsOwnFaction(unit) and not units.IsSelf(unit) then list[#list + 1] = unit end
+        end
+        Add("target")
+        Add("mouseover")
+        for _, kind in ipairs({ { "party", 4 }, { "raid", 40 }, { "nameplate", 40 } }) do
+            for i = 1, kind[2] do Add(kind[1] .. i) end
+        end
+        return list
+    end
+
     function units.IsGroupedWith(fullName)
         return GroupUnit(fullName) ~= nil
     end

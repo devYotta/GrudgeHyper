@@ -5,7 +5,10 @@ local _, ns = ...
 --- deps: bus
 function ns.CreateViewState(deps)
     local bus = deps.bus
-    local view = { tab = "vengeance", vengeanceSection = "overview", damageLog = false, guildPage = "board" } -- the tab that opens first
+    local view = { tab = "vengeance", vengeanceSection = "overview", damageLog = false, guildPage = "overview" } -- the tab that opens first
+
+    --- Opens a tab from inside another one. The main window puts its own function here.
+    function view.ShowTab() end
 
     local function ClearLogSelections()
         view.encounterKey, view.deathId, view.candidateIndex = nil, nil, nil

@@ -1,5 +1,5 @@
 -- GrudgeHyper UI/AssistText.lua
--- How a call for assistance reads, and which buttons belong to it. Shared by the window and the Guild tab.
+-- How a call for assistance reads, and which buttons belong to it. Shared by the window and the Guild Vendetta tab.
 local _, ns = ...
 
 local Theme, AssistCall = ns.Theme, ns.AssistCall
@@ -11,6 +11,14 @@ ns.AssistText = AssistText
 function AssistText.Timer(seconds)
     seconds = math.max(0, math.floor(seconds))
     return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+--- 5400 -> "1 hour 30 minutes", rounded up
+function AssistText.Duration(seconds)
+    local minutes = math.max(1, math.ceil(seconds / 60))
+    local hours, rest = math.floor(minutes / 60), minutes % 60
+    if hours == 0 then return ns.Util.CountOf(rest, "minute") end
+    return ns.Util.CountOf(hours, "hour") .. (rest > 0 and " " .. ns.Util.CountOf(rest, "minute") or "")
 end
 
 --- "Skarn Bloodeye, Level 60 Hunter, and 1 other". enemy: { name, class, level }

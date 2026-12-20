@@ -25,9 +25,12 @@ ns.Events = {
     DATA_RESET = "DATA_RESET",
     WORLD_ENTERED = "WORLD_ENTERED",
     PROFILE_RECEIVED = "PROFILE_RECEIVED",           -- profile, isNew: first answer of this player
+    VERSION_HEARD = "VERSION_HEARD",                 -- playerName, version: another player's addon told its version
     GUILD_DATA_CHANGED = "GUILD_DATA_CHANGED",       -- guild events were added, or the demo was switched
     GUILD_EVENT_STORED = "GUILD_EVENT_STORED",       -- event, isOwn: 3 other members stored it just now
     HUNT_STATUS_CHANGED = "HUNT_STATUS_CHANGED",     -- isOpen: can guild events be stored right now?
+    GUILD_STANDINGS_CHANGED = "GUILD_STANDINGS_CHANGED", -- Vengeance Points or achievements of a guildmate changed
+    GUILDS_MET_CHANGED = "GUILDS_MET_CHANGED",       -- a player told about their guild, or a search began or ended
     ASSIST_CHANGED = "ASSIST_CHANGED",               -- call or nil, isNew: a new call, or the user may call now
 }
 

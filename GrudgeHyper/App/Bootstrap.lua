@@ -38,6 +38,7 @@ Register("players", ns.CreatePlayerRepository, { "database", "servers", "identit
 Register("journal", ns.CreateJournalRepository, { "database", "servers", "settings" })
 Register("vengeanceRepo", ns.CreateVengeanceRepository, { "servers", "clock", "log" })
 Register("guildRepo", ns.CreateGuildRepository, { "servers", "units", "calendar" })
+Register("encounteredGuilds", ns.CreateEncounteredGuilds, { "servers", "calendar" })
 
 -- Services -----------------------------------------------------------------------------------------
 Register("sounds", ns.CreateSoundPlayer, { "safeApi", "clock", "settings" })
@@ -65,6 +66,7 @@ Register("alerts", ns.CreateAlertService,
     { "players", "queries", "identity", "units", "settings", "sounds", "clock", "bus", "log" })
 Register("profiles", ns.CreateProfileService,
     { "messages", "vengeanceRepo", "progress", "identity", "units", "settings", "clock", "bus", "log" })
+Register("updateNotice", ns.CreateUpdateNoticeService, { "identity", "clock", "bus", "log" })
 Register("networkTest", ns.CreateNetworkTestService,
     { "messages", "units", "identity", "safeApi", "settings", "clock", "log" })
 Register("guildSync", ns.CreateGuildSyncService,
@@ -74,10 +76,17 @@ Register("wanted", ns.CreateWantedService,
 Register("assist", ns.CreateAssistService,
     { "guildSync", "guildRepo", "wanted", "calendar", "identity", "units", "worldMap", "groupActions", "environment",
       "clock", "bus", "log" })
+Register("assistDuty", ns.CreateAssistDutyService, { "assist", "guildSync", "guildRepo", "calendar", "bus", "log" })
 Register("moderation", ns.CreateModerationService,
     { "guildSync", "guildRepo", "guildRoster", "calendar", "identity", "units", "clock", "bus", "log" })
 Register("rewards", ns.CreateRewardService,
     { "guildSync", "guildRepo", "guildRoster", "moderation", "calendar", "identity", "units", "bus", "log" })
+Register("summaries", ns.CreateGuildSummaryService,
+    { "messages", "guildRepo", "guildSync", "encounteredGuilds", "profiles", "rewards", "moderation", "groupActions", "identity", "units",
+      "settings", "calendar", "clock", "bus", "log" })
+Register("overview", ns.CreateGuildOverviewService,
+    { "guildSync", "guildRepo", "guildRoster", "profiles", "wanted", "assist", "assistDuty", "rewards", "identity", "units", "settings",
+      "calendar", "bus" })
 Register("maintenance", ns.CreateMaintenanceService,
     { "database", "servers", "players", "journal", "rulesets", "environment", "vengeance", "bus", "log" })
 Register("diagnostics", ns.CreateDiagnosticsService,
@@ -109,7 +118,8 @@ Register("deathsTab", ns.CreateDeathsTab,
 Register("grudgeTab", ns.CreateGrudgeTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "wanted", "servers", "identity" })
 Register("guildTab", ns.CreateGuildTab,
-    { "widgets", "dialogs", "view", "wanted", "assist", "moderation", "rewards", "guildRepo", "guildSync", "calendar", "settings" })
+    { "widgets", "dialogs", "view", "wanted", "assist", "moderation", "rewards", "summaries", "overview", "guildRepo", "guildSync",
+      "calendar", "settings" })
 Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity" })
 Register("configTab", ns.CreateConfigTab,
@@ -126,7 +136,7 @@ Register("slash", ns.CreateSlashCommands,
       "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
-      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "moderation", "rewards",
+      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "assistDuty", "moderation", "rewards",
       "profilePanel", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

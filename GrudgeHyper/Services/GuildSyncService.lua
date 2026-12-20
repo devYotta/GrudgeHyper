@@ -29,6 +29,7 @@ function ns.CreateGuildSyncService(deps)
     local number, guildName, lastHelloAt, wasShown = 0, nil, nil, nil
     local lastPullAt
     local liveChecks = {} -- kind -> fn(event)
+    local greeting, onGreeting = function() end, function() end
     local sync = {}
 
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
@@ -104,7 +105,7 @@ function ns.CreateGuildSyncService(deps)
     local function SayHello(isFirst)
         local total = repo.Summary()
         lastHelloAt = clock.Now()
-        messages.Guild(WireFormat.Encode("HI", isFirst and 1 or 0, total.count, total.sum))
+        messages.Guild(WireFormat.Encode("HI", isFirst and 1 or 0, total.count, total.sum, greeting()))
     end
 
     --- Once after login, and every minute.
@@ -131,6 +132,12 @@ function ns.CreateGuildSyncService(deps)
             if member then fn(fields, member) end
         end)
     end
+
+    --- fn() returns fields to add to the user's signs of life, or nothing.
+    function sync.SetGreeting(fn) greeting = fn end
+
+    --- fn(fields, member) gets the added fields of every sign of life, which may be missing.
+    function sync.OnGreeting(fn) onGreeting = fn end
 
     --- An extra condition that new events of a kind must meet. fn(event) returns a reason against it, or nil.
     function sync.SetLiveCheck(kind, fn)
@@ -216,7 +223,7 @@ function ns.CreateGuildSyncService(deps)
     --- Why an event could not be sent. reasons: texts of the caller's own rules.
     local function Explain(reason, reasons)
         if reason == "noguild" then return "You need to be in a guild for this." end
-        if reason == "off" then return "Guild sharing is off. You can turn it on in the Guild tab." end
+        if reason == "off" then return "Guild sharing is off. You can turn it on in the Guild Vendetta tab." end
         if reason == "closed" then
             local _, count, blocked = sync.Status()
             if blocked then return "Guild features are paused: " .. blocked .. "." end
@@ -300,6 +307,7 @@ function ns.CreateGuildSyncService(deps)
         local member = Hear(sender)
         local count, sum = WireFormat.ReadNumber(fields[2], 99999), tonumber(fields[3] and fields[3]:match("^%d+$"))
         if not member or not count or not sum then return end
+        onGreeting({ fields[4], fields[5], fields[6] }, member)
         -- A newcomer learns who is here from everybody's next sign of life.
         if fields[1] == "1" and lastHelloAt and clock.Now() - lastHelloAt > 20 then
             clock.After(math.random() * 10, function()

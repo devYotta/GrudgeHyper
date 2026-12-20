@@ -1,11 +1,11 @@
 -- GrudgeHyper UI/Tabs/GuildManage.lua
--- The "Manage" page of the Guild tab. Officers review players and cancel kills. The guild master also bans, sets the
+-- The "Manage" page of the Guild Vendetta tab. Officers review players and cancel kills. The guild master also bans, sets the
 -- rewards and approves the results.
 local _, ns = ...
 
 local Theme, GuildBoard = ns.Theme, ns.GuildBoard
 
---- deps: widgets, dialogs, moderation, rewards, guildRepo, calendar, view
+--- deps: widgets, dialogs, moderation, rewards, summaries, guildRepo, calendar, view
 function ns.CreateGuildManage(deps)
     local widgets, dialogs, moderation, rewards = deps.widgets, deps.dialogs, deps.moderation, deps.rewards
     local repo, calendar, view = deps.guildRepo, deps.calendar, deps.view
@@ -15,7 +15,7 @@ function ns.CreateGuildManage(deps)
     local selected, kill, reason = nil, nil, 1
 
     local function Build_Players()
-        widgets.CreateSectionHeader(page, 0, -100, 400, "Players")
+        widgets.CreateSectionHeader(page, 0, -40, 400, "Players")
         monthField = widgets.CreateDropdown(page, {
             width = 400, caption = "Month:",
             options = function()
@@ -29,8 +29,8 @@ function ns.CreateGuildManage(deps)
                 section.Refresh()
             end,
         })
-        monthField:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -128)
-        players = widgets.CreateList(page, "GuildPlayerScroll", 0, -158, 400, 176, 24, function(row)
+        monthField:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -68)
+        players = widgets.CreateList(page, "GuildPlayerScroll", 0, -98, 400, 236, 24, function(row)
             view.guildPlayer, kill = row.item.key, nil
             section.Refresh()
         end)
@@ -87,6 +87,19 @@ function ns.CreateGuildManage(deps)
             })
         end)
         plan.approve:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -434)
+        plan.recruiting = CreateFrame("CheckButton", nil, plan, "UICheckButtonTemplate")
+        plan.recruiting:SetPoint("TOPLEFT", page, "TOPLEFT", 232, -434)
+        plan.recruiting:SetSize(24, 24)
+        if plan.recruiting.Text then plan.recruiting.Text:SetText("") end
+        plan.recruiting:SetScript("OnClick", function(self)
+            deps.summaries.SetRecruiting(self:GetChecked() == true)
+            section.Refresh()
+        end)
+        widgets.AddTooltip(plan.recruiting, "ANCHOR_RIGHT", function(_, tooltip)
+            tooltip:SetText("Recruiting", 1.00, 0.78, 0.39)
+            tooltip:AddLine("Players of other guilds, or without one, can whisper the guild member they met.", 0.9, 0.9, 0.9, true)
+        end)
+        widgets.CreateText(plan, "GameFontHighlightSmall", "LEFT", plan.recruiting, "RIGHT", 4, 0, 130):SetText("Recruiting")
     end
 
     local function ConfirmBan(isOpen)
@@ -104,11 +117,11 @@ function ns.CreateGuildManage(deps)
     end
 
     local function BuildDetail()
-        widgets.CreateSectionHeader(page, 416, -100, 412, "Review")
-        detail = { pane = widgets.CreateInset(page, 416, -128, 412, 88) }
+        widgets.CreateSectionHeader(page, 416, -40, 412, "Review")
+        detail = { pane = widgets.CreateInset(page, 416, -68, 412, 88) }
         detail.name = widgets.CreateText(detail.pane, "GameFontNormal", "TOPLEFT", detail.pane, "TOPLEFT", 14, -12, 380)
         detail.info = widgets.CreateWrappedText(detail.pane, "GameFontHighlightSmall", 14, -32, 384, 48)
-        detail.kills = widgets.CreateList(page, "GuildKillScroll", 416, -224, 412, 144, 40, function(row)
+        detail.kills = widgets.CreateList(page, "GuildKillScroll", 416, -164, 412, 204, 40, function(row)
             kill = not row.item.isVoid and row.item or nil
             section.Refresh()
         end)
@@ -179,7 +192,7 @@ function ns.CreateGuildManage(deps)
             end
             row:SetSelected(selected ~= nil and score.key == selected.key)
             row.text:SetText(string.format("|cffc4b28e%d.|r  %s", place, score.name))
-            row.points:SetText(tostring(score.points))
+            row.points:SetText(tostring(math.max(0, score.points)))
             local count = #(reports[score.key] or {})
             row.state:SetText(board.BanOf(score.key, month) and "|cffff6655Banned|r"
                 or count > 0 and "|cffff9955" .. ns.Util.CountOf(count, "report") .. "|r" or "")
@@ -221,7 +234,7 @@ function ns.CreateGuildManage(deps)
         detail.name:SetText(selected and selected.name or "Pick a player")
         local lines = {}
         if selected then
-            lines[1] = string.format("%s, %s, %s", ns.Util.CountOf(selected.points, "point"), ns.Util.CountOf(selected.kills, "kill"),
+            lines[1] = string.format("%s, %s, %s", ns.Util.CountOf(math.max(0, selected.points), "point"), ns.Util.CountOf(selected.kills, "kill"),
                 ns.Util.CountOf(selected.assists, "assist"))
             if ban then
                 lines[#lines + 1] = string.format("|cffff6655Banned %s.|r %s.", ban.isOpen and "until lifted" or "for this month", GuildBoard.REASONS[ban.reason])
@@ -259,6 +272,7 @@ function ns.CreateGuildManage(deps)
         else
             plan.hint:SetText(string.format("Gold for %s. %s", Theme.MonthName(nextMonth), saved and "Set: " .. rewards.PlanText(saved) .. "." or "Not set yet."))
         end
+        plan.recruiting:SetChecked(repo.Board().IsRecruiting())
         local pending = rewards.ToApprove()
         plan.approve:SetEnabled(pending ~= nil)
         plan.approve:SetText(pending and "Approve " .. Theme.MonthName(pending.month) or "Nothing to Approve")
@@ -266,6 +280,7 @@ function ns.CreateGuildManage(deps)
 
     function section.Refresh()
         local board, isMaster = repo.Board(), moderation.IsMaster()
+        if not board then return end
         local current = calendar.Month(calendar.Now())
         -- Last month first while it waits for approval.
         if not month or (month ~= current and month ~= calendar.MonthBefore(current)) then

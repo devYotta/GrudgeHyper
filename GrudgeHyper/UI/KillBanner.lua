@@ -7,6 +7,7 @@ local _, ns = ...
 local MAX_PENDING = 2
 local MAX_AGE_SECONDS = 10 -- older notices are worthless
 local SAFETY_SECONDS = 1.5
+local VOICE_DELAY = 0.5     -- the hit of the sound fades first, otherwise it covers the word
 
 --- deps: widgets, players, rivals, identity, environment, settings, sounds, clock, bus, log
 function ns.CreateKillBanner(deps)
@@ -51,7 +52,11 @@ function ns.CreateKillBanner(deps)
         local current = token
         if settings.Get("killBannerSound") then
             sounds.Play("debt_paid")
-            if settings.Get("killBannerVoice") then sounds.Speak(ns.Assets["VOICE_" .. moment.id]) end
+            if settings.Get("killBannerVoice") then
+                clock.After(VOICE_DELAY, function()
+                    if token == current then sounds.Speak(ns.Assets["VOICE_" .. moment.id]) end
+                end)
+            end
         end
         -- The motion stands still while the whole interface is hidden, so the end is also timed.
         clock.After(duration + SAFETY_SECONDS, function()

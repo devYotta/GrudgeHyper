@@ -109,7 +109,7 @@ function ns.CreateModerationService(deps)
             return
         end
         if AddReport(member.key, member.name, month, playerKey, player, reason) then
-            Say(string.format("%s reported %s. You can review it in the Guild tab under Manage.", member.name, player))
+            Say(string.format("%s reported %s. You can review it in the Guild Vendetta tab under Manage.", member.name, player))
         end
         sync.Whisper(member, "GOT", month, playerKey)
     end)

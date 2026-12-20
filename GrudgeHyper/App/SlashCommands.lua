@@ -11,7 +11,7 @@ local HELP = {
     "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Giant, 5 Nemesis, 6 Comeback",
     "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
     "/ghyper badge 1 Guild Bounty, 2 Nemesis, 3 Wanted, 4 Rival, 5 Grudge, 6 Avenged, 7 Pardoned",
-    "/ghyper guild opens the Guild tab, /ghyper guild demo fills it with an example",
+    "/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example",
     "/ghyper guild master is the same example from the guild master's side",
     "/ghyper assist shows calls for help. To try it alone: /ghyper assist demo and /ghyper assist death",
     "/ghyper nominate puts your target on your guild's Most Wanted list",

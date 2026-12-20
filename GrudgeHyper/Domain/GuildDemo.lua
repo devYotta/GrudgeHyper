@@ -1,5 +1,5 @@
 -- GrudgeHyper Domain/GuildDemo.lua
--- Example events, so the Guild tab can be tried without other players. All names are made up.
+-- Example events, so the Guild Vendetta tab can be tried without other players. All names are made up.
 local _, ns = ...
 
 local GuildDemo = {
@@ -21,6 +21,9 @@ local RECENT = {
     { 1790, 1, "JOINED", { "*", 60 } },
     { 1500, 3, "NOMINATE", { "Vexa Gravewhisper", "WARLOCK", 57 } },
     { 900, 4, "NOMINATE", { "Rakthar Stonehoof", "DRUID", 0 } },
+    { 800, 2, "AID", { "Uzgar Splitskull", GuildDemo.CALLER, 60, 60, "Ashenvale", "demo-call:1" } },
+    { 600, 3, "PENALTY", { 5 } },
+    { 500, 4, "PENALTY", { 6 } },
 }
 local LAST_MONTH = {
     { 9000, 2, "NOMINATE", { "Skarn Bloodeye", "HUNTER", 60 } },
@@ -34,6 +37,55 @@ local HELPED = { [1] = 3, me = 5, [4] = 4, [2] = 4, [3] = 4 }
 local HELPED_AGAINST = { "Uzgar Splitskull", "Nyx Duskthorn", "Garm Steelgut", "Ashra Windtusk", "Korzul Mudfist" }
 local DAY = 86400
 local MASTER = 3
+
+-- name, days since met, members met, active, avenged, finished, paid, unanswered, rewards, recruiting
+local GUILDS = {
+    { "Silver Vanguard", 0.1, 4, 38, 17, 21, 14, 1, 15, true },
+    { "Ashen Covenant", 2, 1, 12, 3, 9, 0, 0, 0, true },
+    { "Northgate Wardens", 5, 3, 24, 11, 14, 4, 3, 9, false },
+    { "Last Light", 41, 2, 15, 6, 8, 3, 0, 3, true },
+}
+
+-- Vengeance Points and achievements of MEMBERS and two more
+local STANDINGS = { { 2140, 11 }, { 3480, 14 }, { 960, 7 }, { 1515, 9 }, { 655, 5, "Anwen Harrowgate" }, { 310, 3, "Doran Flintlock" } }
+-- hours ago, accepted, avenged
+local CALLS = {
+    { 0.2, true, false }, { 0.6, true, true }, { 5, true, true }, { 9, false, false }, { 20, true, true }, { 40, true, true },
+    { 70, true, false }, { 100, false, false }, { 130, true, true }, { 300, true, true }, { 420, true, true }, { 560, false, false },
+}
+
+--- Saved data of Services/GuildOverviewService.lua.
+function GuildDemo.Standings(now)
+    local standings = {}
+    for i, line in ipairs(STANDINGS) do
+        local name = line[3] or MEMBERS[i]
+        standings[name] = { name = name, points = line[1], unlocked = line[2], at = now }
+    end
+    return standings
+end
+function GuildDemo.Calls(now)
+    local calls = {}
+    for i, line in ipairs(CALLS) do
+        calls[i] = { at = now - line[1] * 3600, isAccepted = line[2], isOver = true, isAvenged = line[3] }
+    end
+    return calls
+end
+
+--- Guilds the user met, in the form of Data/EncounteredGuilds.lua.
+function GuildDemo.Guilds(now)
+    local guilds = {}
+    for _, line in ipairs(GUILDS) do
+        local guild = { members = {} }
+        for i = 1, line[3] do
+            guild.members[i] = { name = MEMBERS[i], at = math.floor(now - line[2] * DAY) - i * 60, summary = {
+                active = line[4], avenged = line[5], finished = line[6], paid = line[7], unanswered = line[8], rewards = line[9],
+                isRecruiting = line[10],
+            } }
+        end
+        guilds[line[1]] = guild
+    end
+    return guilds
+end
 
 --- events by ID, reports by ID. canonical(name) returns the stored form of a name. monthStart: first second of this
 --- month. months: { before, last, current }. isMaster: the user is the guild master, and last month is not approved yet.

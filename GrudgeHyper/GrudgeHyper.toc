@@ -43,7 +43,9 @@ Domain\KillMoments.lua
 Domain\TargetMarks.lua
 Domain\WireFormat.lua
 Domain\Profile.lua
+Domain\Version.lua
 Domain\GuildBoard.lua
+Domain\GuildSummary.lua
 Domain\GuildDemo.lua
 Domain\AssistCall.lua
 
@@ -58,6 +60,7 @@ Data\PlayerRepository.lua
 Data\JournalRepository.lua
 Data\VengeanceRepository.lua
 Data\GuildRepository.lua
+Data\EncounteredGuilds.lua
 
 # 5. Services: use cases
 Services\RulesetService.lua
@@ -72,12 +75,16 @@ Services\FightService.lua
 Services\RivalQueries.lua
 Services\AlertService.lua
 Services\ProfileService.lua
+Services\UpdateNoticeService.lua
 Services\NetworkTestService.lua
 Services\GuildSyncService.lua
 Services\WantedService.lua
 Services\AssistService.lua
+Services\AssistDutyService.lua
 Services\ModerationService.lua
 Services\RewardService.lua
+Services\GuildSummaryService.lua
+Services\GuildOverviewService.lua
 Services\MaintenanceService.lua
 Services\DiagnosticsService.lua
 
@@ -105,9 +112,13 @@ UI\Tabs\VengeanceRivals.lua
 UI\Tabs\VengeanceRecords.lua
 UI\Tabs\VengeanceTab.lua
 UI\AssistText.lua
+UI\Tabs\GuildOverview.lua
+UI\Tabs\GuildBounties.lua
+UI\Tabs\GuildLeaderboard.lua
 UI\Tabs\GuildAssistance.lua
 UI\Tabs\GuildRewards.lua
 UI\Tabs\GuildManage.lua
+UI\Tabs\GuildList.lua
 UI\Tabs\GuildTab.lua
 UI\Tabs\ConfigTab.lua
 UI\PlayerTooltip.lua

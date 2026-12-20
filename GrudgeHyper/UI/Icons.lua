@@ -75,6 +75,9 @@ for key, path in pairs(Assets) do
     if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
 end
 
+-- Circle in front of the hunting status
+Icons.STATUS = { open = "Interface\\FriendsFrame\\StatusIcon-Online", closed = "Interface\\FriendsFrame\\StatusIcon-DnD" }
+
 -- Outside the main window
 Icons.MAP_PINS = { death = "INV_Misc_Bone_HumanSkull_01", enemy = "ability_hunter_snipershot" }
 Icons.GRUDGE_MARK = Assets.TB_GRUDGE_MARK

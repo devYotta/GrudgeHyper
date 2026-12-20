@@ -6,6 +6,7 @@ local _, ns = ...
 local GuildBoard = ns.GuildBoard
 local MAX_EVENTS, MAX_WAITING = 3000, 600
 local DAY = 86400
+local CALL_SECONDS = 30 * DAY
 
 --- deps: servers, units, calendar
 function ns.CreateGuildRepository(deps)
@@ -44,6 +45,27 @@ function ns.CreateGuildRepository(deps)
         store.events = events
         store.seen = type(store.seen) == "table" and store.seen or {}
         store.asked = type(store.asked) == "table" and store.asked or {}
+        local calls = {}
+        for id, call in pairs(type(store.calls) == "table" and store.calls or {}) do
+            if type(call) == "table" and type(call.at) == "number" and calendar.Now() - call.at <= CALL_SECONDS then calls[id] = call end
+        end
+        store.calls = calls
+        local standings = {}
+        for key, entry in pairs(type(store.standings) == "table" and store.standings or {}) do
+            if type(entry) == "table" and type(entry.name) == "string" and type(entry.points) == "number" and type(entry.unlocked) == "number"
+                and type(entry.at) == "number" and calendar.Now() - entry.at <= CALL_SECONDS then
+                standings[key] = entry
+            end
+        end
+        store.standings = standings
+        local told, calledAt = {}, {}
+        for id, entry in pairs(type(store.told) == "table" and store.told or {}) do
+            if type(entry) == "table" and type(entry.at) == "number" then told[id] = entry end
+        end
+        for key, at in pairs(type(store.calledAt) == "table" and store.calledAt or {}) do
+            if type(at) == "number" and calendar.Now() - at < ns.AssistCall.PAUSE_SECONDS then calledAt[key] = at end
+        end
+        store.told, store.calledAt = told, calledAt
         store.reports = ReadReports(store.reports, function(report) return type(report.by) == "string" and type(report.at) == "number" end)
         store.ownReports = ReadReports(store.ownReports, function(report) return type(report.received) == "table" end)
     end
@@ -56,7 +78,10 @@ function ns.CreateGuildRepository(deps)
     end
 
     --- Saved data of the user's guild, or nil without a guild or open saved data:
-    --- { events, seen, asked (month -> when the user was asked about payment), reports (for reviewers), ownReports }
+    --- { events, seen, asked (month -> when the user was asked about payment), reports (for reviewers), ownReports,
+    --- standings (member -> { name, points, unlocked, at }: Vengeance Points and achievements),
+    --- calls (calls for help the user saw: call ID -> { at, isAccepted, isOver, isAvenged }), calledAt (member -> time of their last call),
+    --- told (calls the user was told about: call ID -> { at, isAnswered, isOver }) }
     function repo.Store()
         if demo then return demo end
         local server, guild = servers.Active(), units.Guild("player")
@@ -146,7 +171,8 @@ function ns.CreateGuildRepository(deps)
 
     --- Example events and reports that are never saved or sent. Nil returns to the real data.
     function repo.SetDemo(events, reports, isMaster)
-        demo = events and { events = events, seen = {}, asked = {}, reports = reports, ownReports = {}, isMaster = isMaster == true } or nil
+        demo = events and { events = events, seen = {}, asked = {}, reports = reports, ownReports = {}, calls = {}, calledAt = {}, told = {},
+            standings = {}, isMaster = isMaster == true } or nil
         board = nil
     end
 

@@ -263,6 +263,8 @@ function Mock.NewWorld(start)
         CanSetUserWaypointOnMap = function() return world.noMarkers ~= true end,
         SetUserWaypoint = function(point) table.insert(world.markers, point) return true end,
     }
+    world.whispers = {}
+    env.ChatFrameUtil = { SendTell = function(name) table.insert(world.whispers, name) end }
     env.UiMapPoint = { CreateFromCoordinates = function(mapId, x, y) return { uiMapID = mapId, x = x, y = y } end }
     env.C_PartyInfo = {
         InviteUnit = function(name) table.insert(world.invited, name) end,

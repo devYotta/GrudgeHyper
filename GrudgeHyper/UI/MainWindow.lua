@@ -6,14 +6,14 @@ local _, ns = ...
 local BOOKMARKS = {
     { id = "vengeance", title = "Vengeance Hall",
       desc = "Your rank, Blood Debts, rivals and achievements." },
+    { id = "guild", title = "Guild Vendetta",
+      desc = "Bounties, calls for help, rewards and the race among your guildmates." },
     { id = "encounters", title = "PvP History",
       desc = "Enemies you've come across lately, and your kills." },
     { id = "deaths", title = "Death Recaps",
       desc = "Who killed you, who helped, and who was lurking nearby." },
     { id = "grudge", title = "Grudge List",
       desc = "The players you haven't forgiven, and why." },
-    { id = "guild", title = "Guild",
-      desc = "Enemies your guild hunts together, and this month's leaderboard." },
     { id = "config", title = "Settings",
       desc = "Alerts, sounds, ruleset and your saved data." },
 }
@@ -218,6 +218,8 @@ function ns.CreateMainWindow(deps)
             frame:Show()
         end
     end
+
+    view.ShowTab = window.ShowTab
 
     function window.Toggle()
         if window.IsShown() then

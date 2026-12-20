@@ -1,6 +1,6 @@
 -- GrudgeHyper Platform/GroupActions.lua
--- Inviting and asking to join, with the game's normal group system. Both run only directly after a click of the
--- user. Nothing here accepts, leaves or disbands.
+-- Inviting, asking to join and opening a whisper, with the game's normal functions. All run only directly after a
+-- click of the user. Nothing here accepts, leaves or disbands, and the user writes the whisper.
 local _, ns = ...
 
 --- deps: safeApi
@@ -18,6 +18,12 @@ function ns.CreateGroupActions(deps)
     --- playerName: "First Surname"
     function groupActions.Invite(playerName) return Run("InviteUnit", playerName) end
     function groupActions.AskToJoin(playerName) return Run("RequestInviteFromUnit", playerName) end
+
+    --- Opens the chat line with the player as receiver.
+    function groupActions.OpenWhisper(playerName)
+        if not api.Has(ChatFrameUtil, "SendTell") then return false end
+        return (api.Call(ChatFrameUtil.SendTell, playerName)) == true
+    end
 
     function groupActions.IsFull()
         return api.Has(C_PartyInfo, "IsPartyFull") and api.QueryBool(C_PartyInfo.IsPartyFull) == true

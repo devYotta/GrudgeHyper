@@ -28,6 +28,7 @@ function ns.CreateConfigTab(deps)
         widgets.CreateText(parent, "GameFontHighlightSmall", "LEFT", box, "RIGHT", 4, 0, width or 320):SetText(label)
         box:SetScript("OnClick", function(self) settings.Set(key, self:GetChecked() == true) end)
         checkboxes[key] = box
+        return box
     end
 
     -- The name of a slider is also the name of its label: returns the slider and the text above it.
@@ -112,7 +113,8 @@ function ns.CreateConfigTab(deps)
         AddCheckbox(pane, 12, -120, "killBannerEnabled", "Banner for grudge and revenge kills", 250)
         AddCheckbox(pane, 12, -148, "killBannerSound", "Play a sound with the kill banner", 250)
         AddCheckbox(pane, 292, -148, "killBannerVoice", "With voice", 80)
-        AddCheckbox(pane, 12, -176, "deathSound", "Play a sound when a grudge kills you")
+        AddCheckbox(pane, 12, -176, "deathSound", "Play a sound when a grudge kills you", 250)
+        AddCheckbox(pane, 292, -176, "vhRankSound", "Rank-up sound", 90)
         widgets.CreateButton(pane, 100, "Preview", killBanner.Preview)
             :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -120)
 
@@ -179,7 +181,12 @@ function ns.CreateConfigTab(deps)
         local pane = widgets.CreateInset(panel, 0, -334, 828, 128)
         BuildRetentionSlider(pane)
         AddCheckbox(pane, 316, -8, "vhNotifications", "Pop-ups (ranks, debts, achievements)", 236)
-        AddCheckbox(pane, 316, -36, "vhRankSound", "Rank-up sound", 236)
+        local guildBox = AddCheckbox(pane, 316, -36, "shareGuild", "Guild sharing (bounties, calls, rewards)", 236)
+        widgets.AddTooltip(guildBox, "ANCHOR_RIGHT", function(_, tooltip)
+            tooltip:SetText("Guild Sharing", 1.00, 0.78, 0.39)
+            tooltip:AddLine("Shares your nominations, kills from the list, calls for help and guild points with guildmates who turned this on as well. "
+                .. "The Guild Vendetta tab explains it in full while this is off.", 0.9, 0.9, 0.9, true)
+        end)
         AddCheckbox(pane, 580, -8, "vhShowChallenges", "Daily and weekly challenges", 236)
         AddCheckbox(pane, 580, -36, "shareProfile", "Show my profile to other players", 236)
         local x = 14

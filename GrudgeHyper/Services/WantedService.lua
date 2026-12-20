@@ -11,6 +11,7 @@ function ns.CreateWantedService(deps)
     local repo, sync, calendar = deps.guildRepo, deps.guildSync, deps.calendar
     local identity, units, clock = deps.identity, deps.units, deps.clock
     local bus, log = deps.bus, deps.log
+    local answeredCall -- ID of the call that the kill being recorded avenges
     local ownNominations = {} -- event ID -> enemy, for nominations stored this session
     local wanted = {}
 
@@ -23,7 +24,7 @@ function ns.CreateWantedService(deps)
     -- Why a nomination or kill did not work. subject: the enemy's name.
     local function Explain(reason, detail, subject)
         if reason == "noguild" then return "You need to be in a guild for this." end
-        if reason == "off" then return "Guild sharing is off. You can turn it on in the Guild tab." end
+        if reason == "off" then return "Guild sharing is off. You can turn it on in the Guild Vendetta tab." end
         if reason == "listed" then return string.format("%s is already on the list. %s nominated them.", subject, detail) end
         if reason == "killed" then return string.format("Your guild already killed %s this month. You can nominate them again next month.", subject) end
         if reason == "active" then return string.format("You can have one nomination at a time, and yours is %s.", detail) end
@@ -59,7 +60,12 @@ function ns.CreateWantedService(deps)
         return nil
     end
 
-    --- What the Guild tab shows, or nil without a guild.
+    --- Like Find, but only while kills count.
+    function wanted.FindOpen(key, name, realm)
+        return (sync.Status()) and wanted.Find(key, name, realm) or nil
+    end
+
+    --- What the Guild Vendetta tab shows, or nil without a guild.
     function wanted.Summary(month)
         local board, now, key = repo.Board(), calendar.Now(), OwnKey()
         if not board then return nil end
@@ -67,7 +73,7 @@ function ns.CreateWantedService(deps)
         local ranking = board.Ranking(month or current)
         local summary = {
             list = board.List(now), own = board.OwnNomination(key, now), ownKey = key, now = now, month = current,
-            left = math.max(0, GuildBoard.NOMINATIONS_PER_WEEK - board.Used(key, now)), ranking = ranking, points = 0,
+            nominations = board.Nominations(key, now), ranking = ranking, points = 0,
         }
         for place, score in ipairs(month == current and ranking or board.Ranking(current)) do
             if score.key == key then summary.place, summary.points = place, score.points end
@@ -128,17 +134,21 @@ function ns.CreateWantedService(deps)
     -- Kills ----------------------------------------------------------------------------------------
 
     bus.Subscribe(ns.Events.KILL_RECORDED, function(record)
-        local entry = wanted.Find(record.victim)
+        local entry, callId = wanted.Find(record.victim), answeredCall or ""
+        answeredCall = nil
         if not entry then return end
         local function Fail(text)
             Say(string.format("You killed %s from the Most Wanted list. %s No guild points awarded.", entry.enemy, text))
         end
-        local isSent, reason, detail = sync.Send("KILL", { entry.enemy, units.OwnLevel() or 0, tonumber(record.level) or 0, record.zone },
+        local isSent, reason, detail = sync.Send("KILL", { entry.enemy, units.OwnLevel() or 0, tonumber(record.level) or 0, record.zone, callId },
             function(isStored, copies, event)
                 if not isStored then Fail(ExplainFailure(event, copies, entry.enemy)) end
             end)
         if not isSent then Fail(Explain(reason, detail, entry.enemy)) end
     end)
+
+    --- The kill that is being recorded also avenges a call for help.
+    function wanted.AnswerCall(callId) answeredCall = callId end
 
     local function PointsText(points) return ns.Util.CountOf(points, "guild point") end
 

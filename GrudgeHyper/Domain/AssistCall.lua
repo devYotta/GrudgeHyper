@@ -8,7 +8,7 @@ local AssistCall = {
     OFFER_SECONDS = 300,    -- after a death, the player can call this long
     CALL_SECONDS = 1200,    -- a call ends by itself
     JOIN_SECONDS = 300,     -- a helper has this long to join the caller's group
-    PAUSE_SECONDS = 600,    -- between two calls of one player
+    PAUSE_SECONDS = 7200,   -- between two calls of one player, whether somebody helped or not
     KEEP_SECONDS = 120,     -- an ended call is remembered, so the kill that ended it can still be stored
 }
 ns.AssistCall = AssistCall
