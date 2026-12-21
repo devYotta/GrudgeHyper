@@ -42,57 +42,66 @@ Assets.TAB_BORDER = ns.MEDIA_PATH .. "Tabs\\TabBorder"
 
 local ICON = ns.MEDIA_PATH .. "Icons\\"
 
--- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
--- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
--- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
--- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a curved
--- assassin's dagger driven point-down into a black stone altar, dark red smoke curling up around the blade and a
--- crimson glow behind it. Main color crimson red.
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: one broad dagger standing upright, point down, exactly in the middle, with a bright steel
+-- blade and a plain black grip, on a crimson red glow. Shape: a tall vertical line. Only color tone: crimson red.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_VENGEANCE = ICON .. "Tabs\\Vengeance"
 
--- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
--- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
--- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
--- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: two notched,
--- battle-worn longswords crossed in an X over a dusty battlefield, a burning orange sunset sky behind them. Main
--- colors steel gray and orange.
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: two plain broad swords crossed in the middle, bright steel blades pointing up, on a glowing
+-- orange background. Shape: a large X. Only color tone: bright orange.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_HISTORY = ICON .. "Tabs\\PvpHistory"
 
--- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
--- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
--- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
--- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a cracked
--- bone-white human skull lying on dark stone, a thin ghost-blue wisp of soul rising from one eye socket. Main colors
--- bone white and pale blue.
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: one human skull seen straight from the front, pale bone tinted ice blue, with two large,
+-- dark, empty eye sockets, on an icy blue glow. Shape: a large round form. Only color tone: ice blue.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_DEATHS = ICON .. "Tabs\\DeathRecaps"
 
--- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
--- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
--- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
--- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a long unrolled
--- parchment scroll with a list of names, several crossed out in red ink, a black quill with a blood-red feather
--- stuck into it. Main colors old parchment and red.
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: one open parchment scroll seen from the front, rolled up at the top and the bottom, with a
+-- single thick black X painted across it and no writing, on a venomous green glow. Shape: a wide sheet with a
+-- thick roll at each end. Only color tone: venomous green behind pale parchment.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_GRUDGES = ICON .. "Tabs\\GrudgeList"
 
--- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
--- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
--- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
--- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a tattered war
--- banner on a wooden pole, deep red cloth with a white wolf skull emblem, its torn edges flapping in a storm of ash
--- and embers. Main color deep red.
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: one hanging guild banner seen from the front, plain royal purple cloth with a thick gold
+-- edge, two pointed tails at the bottom and one simple gold crown in the middle, on a dark violet glow. Shape: a
+-- wide upright rectangle with two points at the bottom. Only color tone: royal purple with gold.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_GUILD = ICON .. "Tabs\\GuildVendetta"
 
--- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
--- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
--- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
--- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a heavy forged
--- iron cogwheel with rivets, glowing orange-hot at its center, small sparks flying off its teeth. Main colors dark
--- iron and glowing orange.
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: one thick iron cogwheel seen straight from the front, with eight large square teeth and a
+-- round hole in the middle, plain light gray metal on a dark slate gray background, no fire and no glow. Shape: a
+-- ring with square teeth. Only color tone: neutral steel gray.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_SETTINGS = ICON .. "Tabs\\Settings"
 
