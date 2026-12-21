@@ -36,6 +36,239 @@ Assets.TAB_FILL = ns.MEDIA_PATH .. "Tabs\\TabFill"
 -- Dimensions: 128 x 128
 Assets.TAB_BORDER = ns.MEDIA_PATH .. "Tabs\\TabBorder"
 
+-- Game icons -----------------------------------------------------------------------------------------
+-- The addon's own icons in place of WoW's, for its buttons, lists and map pins. They are painted like WoW's
+-- own icons, so they sit next to them naturally. Class icons stay the game's own.
+
+local ICON = ns.MEDIA_PATH .. "Icons\\"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a curved
+-- assassin's dagger driven point-down into a black stone altar, dark red smoke curling up around the blade and a
+-- crimson glow behind it. Main color crimson red.
+-- Dimensions: 64 x 64
+Assets.IC_TAB_VENGEANCE = ICON .. "Tabs\\Vengeance"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: two notched,
+-- battle-worn longswords crossed in an X over a dusty battlefield, a burning orange sunset sky behind them. Main
+-- colors steel gray and orange.
+-- Dimensions: 64 x 64
+Assets.IC_TAB_HISTORY = ICON .. "Tabs\\PvpHistory"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a cracked
+-- bone-white human skull lying on dark stone, a thin ghost-blue wisp of soul rising from one eye socket. Main colors
+-- bone white and pale blue.
+-- Dimensions: 64 x 64
+Assets.IC_TAB_DEATHS = ICON .. "Tabs\\DeathRecaps"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a long unrolled
+-- parchment scroll with a list of names, several crossed out in red ink, a black quill with a blood-red feather
+-- stuck into it. Main colors old parchment and red.
+-- Dimensions: 64 x 64
+Assets.IC_TAB_GRUDGES = ICON .. "Tabs\\GrudgeList"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a tattered war
+-- banner on a wooden pole, deep red cloth with a white wolf skull emblem, its torn edges flapping in a storm of ash
+-- and embers. Main color deep red.
+-- Dimensions: 64 x 64
+Assets.IC_TAB_GUILD = ICON .. "Tabs\\GuildVendetta"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a heavy forged
+-- iron cogwheel with rivets, glowing orange-hot at its center, small sparks flying off its teeth. Main colors dark
+-- iron and glowing orange.
+-- Dimensions: 64 x 64
+Assets.IC_TAB_SETTINGS = ICON .. "Tabs\\Settings"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: the entrance of a
+-- dark stone hall seen straight on: a tall pointed archway, a burning brazier on each side and red banners hanging
+-- inside. Main colors dark stone and fire orange.
+-- Dimensions: 64 x 64
+Assets.IC_HALL_OVERVIEW = ICON .. "Hall\\Overview"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a brass balance
+-- scale, one pan holding a gold coin, the other a heavy glowing drop of blood that tips it down. Main colors brass
+-- and blood red.
+-- Dimensions: 64 x 64
+Assets.IC_HALL_DEBTS = ICON .. "Hall\\BloodDebts"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a horned black
+-- iron helmet seen from the front, two burning red eyes glaring out of its visor slit, faint red smoke around it.
+-- Main colors black iron and red.
+-- Dimensions: 64 x 64
+Assets.IC_HALL_NEMESES = ICON .. "Hall\\Nemeses"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a gold medal on a
+-- red ribbon, a laurel wreath around its edge and a small embossed sword in the middle, catching a bright highlight.
+-- Main colors gold and red.
+-- Dimensions: 64 x 64
+Assets.IC_HALL_ACHIEVEMENTS = ICON .. "Hall\\Achievements"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a thick closed
+-- book bound in dark red leather with brass corners, a skull-shaped clasp and a black ribbon bookmark hanging out.
+-- Main colors dark red and brass.
+-- Dimensions: 64 x 64
+Assets.IC_HALL_CHRONICLE = ICON .. "Hall\\Chronicle"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a guild tabard
+-- laid flat, dark red cloth with gold trim and a black crossed-axes emblem on the chest. Main colors dark red and
+-- gold.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_OVERVIEW = ICON .. "Guild\\Overview"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a heavy hunting
+-- arrow with red fletching stuck deep in the center of a round wooden target, a black skull painted on the bullseye.
+-- Main colors wood brown and red.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_HUNT = ICON .. "Guild\\TheHunt"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: three stone
+-- pedestals of different heights side by side, a shining golden trophy cup on the tallest one in the middle. Main
+-- colors gray stone and gold.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_LEADERBOARD = ICON .. "Guild\\Leaderboard"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a curved war horn
+-- bound with bronze rings being blown, a burst of orange light pouring out of its mouth like sound. Main colors
+-- bronze and orange.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_RALLY = ICON .. "Guild\\Rally"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a fat leather coin
+-- purse tied with a red cord, gold coins spilling out of its open top. Main colors brown leather and gold.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_REWARDS = ICON .. "Guild\\Rewards"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: three small guild
+-- banners in different colors, red, blue and green, planted side by side on a hilltop against a dusk sky. Main
+-- colors red, blue and green on dusky purple.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_GUILDS = ICON .. "Guild\\Guilds"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a sealed letter
+-- with a large red wax seal stamped with an open eye, a black quill lying across it. Main colors parchment and red
+-- wax.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_REPORTS = ICON .. "Guild\\Reports"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a heavy gold
+-- signet ring pressing a crest into a pool of red wax on parchment. Main colors gold and red wax.
+-- Dimensions: 64 x 64
+Assets.IC_GUILD_SETTINGS = ICON .. "Guild\\GuildSettings"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 18 x 18 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a small pile of
+-- three bone-white skulls on dark ground, lit by a red glow from below. Main colors bone white and red.
+-- Dimensions: 64 x 64
+Assets.IC_FACT_KILLS = ICON .. "Guild\\FactKills"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 18 x 18 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: an old parchment
+-- map with a red ink circle drawn on it and a dagger stuck into the circled spot. Main colors parchment and red.
+-- Dimensions: 64 x 64
+Assets.IC_FACT_ZONE = ICON .. "Guild\\FactZone"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 18 x 18 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a single longsword
+-- raised point up, blood running down the blade, a red burst of light behind it. Main colors steel and red.
+-- Dimensions: 64 x 64
+Assets.IC_FACT_OWN_KILLS = ICON .. "Guild\\FactOwnKills"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 18 x 18 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a black quill
+-- writing a name on parchment, the fresh ink glowing red. Main colors parchment, black and red.
+-- Dimensions: 64 x 64
+Assets.IC_FACT_NOMINATIONS = ICON .. "Guild\\FactNominations"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 18 x 18 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a cracked war horn
+-- lying on the ground, dark smoke drifting out of it instead of sound, cold blue-gray light. Main colors bronze and
+-- cold gray.
+-- Dimensions: 64 x 64
+Assets.IC_FACT_MISSED = ICON .. "Guild\\FactMissedRallies"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a bone-white skull
+-- glowing with a ghost-blue light, on a dark background. Main colors bone white and blue. Marks where a guildmate
+-- died on the world map.
+-- Dimensions: 64 x 64
+Assets.IC_PIN_DEATH = ICON .. "Map\\PinDeath"
+
+-- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
+-- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
+-- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
+-- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a glowing red eye
+-- with a slit pupil staring out of darkness. Main color red. Marks where the enemy was last seen on the world map.
+-- Dimensions: 64 x 64
+Assets.IC_PIN_ENEMY = ICON .. "Map\\PinEnemy"
+
 -- Vengeance Hall: rank emblems -----------------------------------------------------------------------
 
 local HALL = ns.MEDIA_PATH .. "VengeanceHall\\"

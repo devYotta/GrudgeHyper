@@ -336,8 +336,22 @@ Test("assets: sound and voice comments fit the 450 character prompt limit", func
     Equal(count, 9, "sounds and voices")
 end)
 
+Test("game icons: own icons once their files exist, the WoW icons until then", function()
+    local function Shown(world, path)
+        for _, widget in ipairs(world.widgets) do if widget.texture == path and widget:IsVisible() then return true end end
+        return false
+    end
+    local without, with = New(function(w) w.HasFile = function() return false end end), New(function(w) w.HasFile = function() return true end end)
+    for _, world in ipairs({ without, with }) do world:Slash("/ghyper", "vh"); world:Advance(1) end
+    local Assets = with.ns.Assets
+    True(Shown(with, Assets.IC_TAB_VENGEANCE)); True(Shown(with, Assets.IC_HALL_DEBTS)); True(not Shown(with, "Interface\\Icons\\ability_rogue_deadlybrew"))
+    True(Shown(without, "Interface\\Icons\\ability_rogue_deadlybrew"), "stand-in"); True(Shown(without, "Interface\\Icons\\spell_shadow_lifedrain"))
+    for _, icon in pairs(with.ns.Icons.GUILD_PAGES) do True(icon:find("UI\\Assets\\Icons\\", 1, true), "own icon: " .. icon) end
+    NoErrors(without); NoErrors(with)
+end)
+
 -- Images that are described but not drawn yet. A stand-in is shown until then.
-local NOT_MADE_YET = {}
+local NOT_MADE_YET = { IC_FACT_MISSED = true }
 
 Test("assets: every listed file exists and has the documented size", function()
     local world = New()

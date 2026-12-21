@@ -1,6 +1,7 @@
 -- GrudgeHyper UI/Icons.lua
--- Every icon the addon shows. Change icons here only. An icon is a WoW icon name ("inv_misc_note_01"),
--- a file ID (132333), or one of the addon's own images from UI/Assets.lua (Assets.ADDON_ICON).
+-- Every icon the addon shows. Change icons here only. An icon is one of the addon's own images from UI/Assets.lua
+-- (Assets.ADDON_ICON), a WoW icon name ("inv_misc_note_01") or a file ID (132333). Only class icons and the
+-- stand-ins below are WoW's own.
 local _, ns = ...
 
 local Assets = ns.Assets
@@ -32,21 +33,21 @@ end
 
 -- Main window tabs
 Icons.TABS = {
-    vengeance = "ability_rogue_deadlybrew",
-    encounters = "icon_scenarios",
-    deaths = "INV_Misc_Bone_HumanSkull_01",
-    grudge = "ability_hunter_snipershot",
-    guild = "inv_shirt_guildtabard_01",
-    config = "inv_10_engineering_manufacturedparts_gear_firey",
+    vengeance = Assets.IC_TAB_VENGEANCE,
+    encounters = Assets.IC_TAB_HISTORY,
+    deaths = Assets.IC_TAB_DEATHS,
+    grudge = Assets.IC_TAB_GRUDGES,
+    guild = Assets.IC_TAB_GUILD,
+    config = Assets.IC_TAB_SETTINGS,
 }
 
 -- Vengeance Hall section buttons
 Icons.SECTIONS = {
-    overview = "spell_arcane_teleportironforge",
-    debts = "spell_shadow_lifedrain",
-    nemeses = "ability_hunter_aspectoftheviper",
-    achievements = "inv_letter_18",
-    chronicle = "INV_Misc_Book_11",
+    overview = Assets.IC_HALL_OVERVIEW,
+    debts = Assets.IC_HALL_DEBTS,
+    nemeses = Assets.IC_HALL_NEMESES,
+    achievements = Assets.IC_HALL_ACHIEVEMENTS,
+    chronicle = Assets.IC_HALL_CHRONICLE,
 }
 
 -- Vengeance Hall pages: own assets only
@@ -97,6 +98,32 @@ local STAND_INS = {
     [Assets.GV_STAT_MEMBERS] = "INV_Shield_06",
     [Assets.GV_HUNT_OPEN] = "Interface\\FriendsFrame\\StatusIcon-Online",
     [Assets.GV_HUNT_CLOSED] = "Interface\\FriendsFrame\\StatusIcon-DnD",
+    [Assets.IC_TAB_VENGEANCE] = "ability_rogue_deadlybrew",
+    [Assets.IC_TAB_HISTORY] = "icon_scenarios",
+    [Assets.IC_TAB_DEATHS] = "INV_Misc_Bone_HumanSkull_01",
+    [Assets.IC_TAB_GRUDGES] = "ability_hunter_snipershot",
+    [Assets.IC_TAB_GUILD] = "inv_shirt_guildtabard_01",
+    [Assets.IC_TAB_SETTINGS] = "inv_10_engineering_manufacturedparts_gear_firey",
+    [Assets.IC_HALL_OVERVIEW] = "spell_arcane_teleportironforge",
+    [Assets.IC_HALL_DEBTS] = "spell_shadow_lifedrain",
+    [Assets.IC_HALL_NEMESES] = "ability_hunter_aspectoftheviper",
+    [Assets.IC_HALL_ACHIEVEMENTS] = "inv_letter_18",
+    [Assets.IC_HALL_CHRONICLE] = "INV_Misc_Book_11",
+    [Assets.IC_GUILD_OVERVIEW] = "inv_shirt_guildtabard_01",
+    [Assets.IC_GUILD_HUNT] = "ability_hunter_snipershot",
+    [Assets.IC_GUILD_LEADERBOARD] = "INV_Misc_Coin_01",
+    [Assets.IC_GUILD_RALLY] = "INV_Misc_Horn_01",
+    [Assets.IC_GUILD_REWARDS] = "INV_Misc_Bag_10",
+    [Assets.IC_GUILD_GUILDS] = "INV_Misc_Map_01",
+    [Assets.IC_GUILD_REPORTS] = "INV_Misc_Note_01",
+    [Assets.IC_GUILD_SETTINGS] = "INV_Misc_Gear_01",
+    [Assets.IC_FACT_KILLS] = "INV_Misc_Bone_HumanSkull_01",
+    [Assets.IC_FACT_ZONE] = "INV_Misc_Map_01",
+    [Assets.IC_FACT_OWN_KILLS] = "Ability_Warrior_Revenge",
+    [Assets.IC_FACT_NOMINATIONS] = "INV_Misc_Note_01",
+    [Assets.IC_FACT_MISSED] = "spell_shadow_lifedrain",
+    [Assets.IC_PIN_DEATH] = "INV_Misc_Bone_HumanSkull_01",
+    [Assets.IC_PIN_ENEMY] = "ability_hunter_snipershot",
 }
 for key, path in pairs(Assets) do
     if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
@@ -104,17 +131,17 @@ end
 
 -- Guild Vendetta page buttons
 Icons.GUILD_PAGES = {
-    overview = "inv_shirt_guildtabard_01",
-    board = "ability_hunter_snipershot",
-    scores = "INV_Misc_Coin_01",
-    assist = "INV_Misc_Horn_01",
-    rewards = "INV_Misc_Bag_10",
-    guilds = "INV_Misc_Map_01",
-    reports = "INV_Misc_Note_01",
-    settings = "INV_Misc_Gear_01",
+    overview = Assets.IC_GUILD_OVERVIEW,
+    board = Assets.IC_GUILD_HUNT,
+    scores = Assets.IC_GUILD_LEADERBOARD,
+    assist = Assets.IC_GUILD_RALLY,
+    rewards = Assets.IC_GUILD_REWARDS,
+    guilds = Assets.IC_GUILD_GUILDS,
+    reports = Assets.IC_GUILD_REPORTS,
+    settings = Assets.IC_GUILD_SETTINGS,
 }
 
--- Guild Vendetta pages: own assets, with WoW icons until the files exist
+-- Guild Vendetta pages
 Icons.GUILD_CREST = Assets.GV_CREST
 Icons.GUILD_CARDS = {
     kills = Assets.GV_STAT_KILLS, wanted = Assets.GV_STAT_WANTED, calls = Assets.GV_STAT_CALLS, members = Assets.GV_STAT_MEMBERS,
@@ -122,15 +149,15 @@ Icons.GUILD_CARDS = {
 
 -- Guild Vendetta overview: in front of each line of "This Month"
 Icons.GUILD_FACTS = {
-    guild = { "INV_Misc_Bone_HumanSkull_01", "ability_hunter_snipershot", "INV_Misc_Map_01", "inv_shirt_guildtabard_01", "INV_Misc_Bag_10" },
-    own = { "Ability_Warrior_Revenge", "INV_Misc_Coin_01", "INV_Misc_Note_01", "INV_Misc_Horn_01", "spell_shadow_lifedrain" },
+    guild = { Assets.IC_FACT_KILLS, Assets.IC_GUILD_HUNT, Assets.IC_FACT_ZONE, Assets.IC_GUILD_OVERVIEW, Assets.IC_GUILD_REWARDS },
+    own = { Assets.IC_FACT_OWN_KILLS, Assets.IC_GUILD_LEADERBOARD, Assets.IC_FACT_NOMINATIONS, Assets.IC_GUILD_RALLY, Assets.IC_FACT_MISSED },
 }
 
 -- Circle in front of the hunting status
 Icons.STATUS = { open = Assets.GV_HUNT_OPEN, closed = Assets.GV_HUNT_CLOSED }
 
 -- Outside the main window
-Icons.MAP_PINS = { death = "INV_Misc_Bone_HumanSkull_01", enemy = "ability_hunter_snipershot" }
+Icons.MAP_PINS = { death = Assets.IC_PIN_DEATH, enemy = Assets.IC_PIN_ENEMY }
 Icons.GRUDGE_MARK = Assets.TB_GRUDGE_MARK
 
 --- Emblem of a kind from Domain/TargetMarks.lua.
