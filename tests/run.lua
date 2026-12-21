@@ -351,7 +351,7 @@ Test("game icons: own icons once their files exist, the WoW icons until then", f
 end)
 
 -- Images that are described but not drawn yet. A stand-in is shown until then.
-local NOT_MADE_YET = { IC_FACT_MISSED = true }
+local NOT_MADE_YET = {}
 
 Test("assets: every listed file exists and has the documented size", function()
     local world = New()
