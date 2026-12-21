@@ -75,7 +75,7 @@ function ns.CreateGuildOverviewService(deps)
 
     -- This month -------------------------------------------------------------------------------------
 
-    --- { kills, hunters, bounties, open, zone, zoneKills, active, online, plan }. zone is nil without kills.
+    --- { kills, hunters, bounties, open, zone, zoneKills, active, online, users, plan }. zone is nil without kills.
     function overview.Guild(summary)
         local result = { kills = 0, hunters = 0, bounties = 0, open = #summary.list, zoneKills = 0 }
         local hunters, zones = {}, {}
@@ -89,6 +89,7 @@ function ns.CreateGuildOverviewService(deps)
             if count > result.zoneKills or count == result.zoneKills and zone < result.zone then result.zone, result.zoneKills = zone, count end
         end
         result.active, result.online, result.plan = rewards.ActiveMembers(), sync.Available(), rewards.Plan(summary.month)
+        result.users = rewards.AddonMembers()
         return result
     end
 

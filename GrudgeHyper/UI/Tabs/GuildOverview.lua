@@ -1,6 +1,6 @@
 -- GrudgeHyper UI/Tabs/GuildOverview.lua
 -- The "Overview" page of the Guild Vendetta tab, built like the Vengeance Hall's: a banner with the guild crest, the
--- hunting status and the own place, number cards, the members with the most Vengeance Points, rallies, and this month at a glance. The page is taller than the tab and scrolls.
+-- hunting status, the own place and the guildmates with the addon, number cards, the members with the most Vengeance Points, rallies, and this month at a glance. The page is taller than the tab and scrolls.
 local _, ns = ...
 
 local Theme, GuildBoard, Rules = ns.Theme, ns.GuildBoard, ns.VengeanceRules
@@ -157,6 +157,19 @@ function ns.CreateGuildOverview(deps, nav)
         for _, text in ipairs({ hero.place, hero.placeCaption, hero.points }) do text:SetJustifyH("RIGHT") end
     end
 
+    -- Guildmates with the addon, at the bottom left of the text column.
+    local function BuildUsers(frame)
+        local area = CreateFrame("Frame", nil, frame)
+        area:SetSize(330, 24)
+        area:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 190, 16)
+        local icon = area:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(24, 24)
+        icon:SetPoint("LEFT", area, "LEFT", 0, 0)
+        Icons.Apply(icon, Icons.GUILD_MEMBERS)
+        hero.users = widgets.CreateText(area, "GameFontHighlightSmall", "LEFT", icon, "RIGHT", 6, 0, 300)
+        MakeInteractive(area, "Guildmates with GrudgeHyper", function() return tips.users or {} end)
+    end
+
     local function BuildHero(parent)
         local frame = widgets.CreateInset(parent, 0, 0, WIDTH, HERO_HEIGHT)
         local hasArt = Shared.AddArt(frame, Assets.GV_BANNER, { 0, 1, 6 / 256, 250 / 256 }) ~= nil
@@ -186,6 +199,7 @@ function ns.CreateGuildOverview(deps, nav)
         widgets.CreateText(frame, "GameFontHighlight", "TOPLEFT", frame, "TOPLEFT", 194, -66, 330)
             :SetText("Nobody kills one of us for free.")
         BuildPlace(frame)
+        BuildUsers(frame)
         local help = widgets.CreateButton(frame, 26, "?", nil, 24)
         help:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -14)
         widgets.AddTooltip(help, "ANCHOR_LEFT", function(_, tooltip) FillHelpTooltip(tooltip) end)
@@ -225,7 +239,8 @@ function ns.CreateGuildOverview(deps, nav)
                 "Click to see who is still hunted.", OpenPage("board")),
             calls = BuildCard(parent, 3, art.calls, ACCENTS.green, "RALLIES AVENGED", "Rallies", "calls",
                 "Click to see the open rallies.", OpenPage("assist")),
-            online = BuildCard(parent, 4, art.members, ACCENTS.blue, "ONLINE NOW", "Guildmates Online", "online"),
+            targets = BuildCard(parent, 4, art.targets, ACCENTS.blue, "AVAILABLE TARGETS", "Available Targets", "targets",
+                "Click to see The Hunt.", OpenPage("board")),
         }
     end
 
@@ -368,13 +383,17 @@ function ns.CreateGuildOverview(deps, nav)
         cards.kills:SetText(tostring(guild.kills))
         cards.wanted:SetText(tostring(guild.bounties))
         cards.calls:SetText(month.count > 0 and Percent(month.avenged, month.count) .. "%" or "-")
-        cards.online:SetText(tostring(guild.online))
+        cards.targets:SetText(tostring(guild.open))
+        hero.users:SetText(string.format("|cff94b8ff%d|r online now, |cffffd98a%d|r with GrudgeHyper", guild.online, guild.users))
         tips.kills = { guild.kills > 0 and string.format("%d this month, by %s.", guild.kills, ns.Util.CountOf(guild.hunters, "member"))
             or "No kills recorded this month yet." }
         tips.wanted = { string.format("%d killed this month, %d still hunted.", guild.bounties, guild.open) }
         tips.calls = { month.count > 0 and string.format("%d of %s in the last 30 days were avenged.", month.avenged, ns.Util.CountOf(month.count, "rally", "rallies"))
             or "No rallies in the last 30 days." }
-        tips.online = { string.format("Guildmates with GrudgeHyper online now. At least %d must be online for kills to count.", COPIES),
+        tips.targets = { guild.open > 0 and string.format("%s on The Hunt list right now. Kill one for guild points.", ns.Util.CountOf(guild.open, "enemy", "enemies"))
+            or "Nobody is on The Hunt list right now. Nominate an enemy who wronged you.", string.format("%d killed this month.", guild.bounties) }
+        tips.users = { string.format("%s online now, not counting you. At least %d must be online for kills to count.", ns.Util.CountOf(guild.online, "guildmate"), COPIES),
+            string.format("%s in the guild have used GrudgeHyper, you and those offline included.", ns.Util.CountOf(guild.users, "member")),
             ns.Util.CountOf(guild.active, "member") .. " active in the last 30 days." }
     end
 

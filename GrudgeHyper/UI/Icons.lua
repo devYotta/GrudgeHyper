@@ -96,6 +96,7 @@ local STAND_INS = {
     [Assets.GV_STAT_WANTED] = "ability_hunter_snipershot",
     [Assets.GV_STAT_CALLS] = "INV_Misc_Horn_01",
     [Assets.GV_STAT_MEMBERS] = "INV_Shield_06",
+    [Assets.GV_STAT_TARGETS] = Assets.IC_GUILD_HUNT,
     [Assets.GV_HUNT_OPEN] = "Interface\\FriendsFrame\\StatusIcon-Online",
     [Assets.GV_HUNT_CLOSED] = "Interface\\FriendsFrame\\StatusIcon-DnD",
     [Assets.IC_TAB_VENGEANCE] = "ability_rogue_deadlybrew",
@@ -144,8 +145,9 @@ Icons.GUILD_PAGES = {
 -- Guild Vendetta pages
 Icons.GUILD_CREST = Assets.GV_CREST
 Icons.GUILD_CARDS = {
-    kills = Assets.GV_STAT_KILLS, wanted = Assets.GV_STAT_WANTED, calls = Assets.GV_STAT_CALLS, members = Assets.GV_STAT_MEMBERS,
+    kills = Assets.GV_STAT_KILLS, wanted = Assets.GV_STAT_WANTED, calls = Assets.GV_STAT_CALLS, targets = Assets.GV_STAT_TARGETS,
 }
+Icons.GUILD_MEMBERS = Assets.GV_STAT_MEMBERS -- in front of the addon users at the bottom of the banner
 
 -- Guild Vendetta overview: in front of each line of "This Month"
 Icons.GUILD_FACTS = {

@@ -498,6 +498,13 @@ Assets.GV_STAT_CALLS = GUILD .. "Icons\\CallsForHelp"
 -- Dimensions: 128 x 128
 Assets.GV_STAT_MEMBERS = GUILD .. "Icons\\Members"
 
+-- Game icon: an extended bronze spyglass lying at an angle, pointing up to the right, a bright red glint in its
+-- front lens as if it just spotted someone. Main color warm bronze with a red glint. Hand-painted dark fantasy game
+-- art in the style of World of Warcraft, light from the top left. One bold object with a dark outline and no
+-- frame, easy to recognize at 56 x 56 pixels. Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.GV_STAT_TARGETS = GUILD .. "Icons\\AvailableTargets"
+
 -- Small round medal for the first place in a ranking: polished gold with a thin laurel wreath around the edge
 -- and a plain, slightly darker gold middle, because the game writes the number on it. Hand-painted dark fantasy
 -- game art in the style of World of Warcraft, light from the top left. Readable at 26 x 26 pixels. Round with

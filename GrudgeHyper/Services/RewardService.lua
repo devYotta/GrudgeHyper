@@ -44,6 +44,16 @@ function ns.CreateRewardService(deps)
 
     -- Questions ------------------------------------------------------------------------------------
 
+    --- Guild members whose addon was ever heard and who are still in the guild, the user included.
+    function rewards.AddonMembers()
+        if repo.IsDemo() then return 18 end
+        local store, ownKey, count = repo.Store(), OwnKey(), 1
+        for key in pairs(store and store.seen or {}) do
+            if key ~= ownKey and roster.IsMember(key) ~= false then count = count + 1 end
+        end
+        return count
+    end
+
     --- Guild members whose addon was heard in the last 30 days, the user included.
     function rewards.ActiveMembers()
         if repo.IsDemo() then return 12 end

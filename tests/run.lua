@@ -1821,6 +1821,9 @@ Test("guild overview: Vengeance Points, calls for help and the month", function(
     Points(1, 100); Points(2, 1234); Points(3, 500); Points(4, 900, false); Points(5, 50); net.Step(250)
     local top, known = hero.overview.Top(5); Equal(known, 4, "Rexxar does not share"); Equal(top[1].name, "Jaina Frost"); Equal(top[1].points, 1234); Equal(top[3].isOwn, true); Equal(#hero.overview.Top(2), 2)
     hero:Slash("/ghyper", "guild"); True(Shows(hero, "1,234")); True(Shows(hero, "From 4 members who share their profile.")); True(Shows(hero, "No guild points this month yet"))
+    local guild = hero.overview.Guild(hero.overview.Summary()); Equal(guild.online, 4, "others online"); Equal(guild.users, 5, "you included")
+    True(Shows(hero, "AVAILABLE TARGETS")); True(not Shows(hero, "ONLINE NOW")); True(Shows(hero, "4|r online now")); True(Shows(hero, "5|r with GrudgeHyper"))
+    local _, why = Hovered(hero, "Guildmates with GrudgeHyper"); True(why:find("5 members in the guild have used GrudgeHyper", 1, true), why)
     Points(2, 1300, false); net.Step(130); Equal(select(2, hero.overview.Top(5)), 3, "turned off again")
     -- Calls: one avenged, one accepted only, one ignored, one canceled.
     local foe = Enemy("Gank"); net.Call(foe); Equal(jaina.overview.Calls()[1].count, 1); Equal(jaina.overview.Calls()[1].accepted, 0)
