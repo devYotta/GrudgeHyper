@@ -166,7 +166,11 @@ function ns.CreateGuildOverview(deps, nav)
         icon:SetSize(24, 24)
         icon:SetPoint("LEFT", area, "LEFT", 0, 0)
         Icons.Apply(icon, Icons.GUILD_MEMBERS)
-        hero.users = widgets.CreateText(area, "GameFontHighlightSmall", "LEFT", icon, "RIGHT", 6, 0, 300)
+        hero.users = widgets.CreateText(area, "GameFontHighlightSmall", "LEFT", icon, "RIGHT", 6, 0) -- as wide as its text
+        local shade = area:CreateTexture(nil, "BACKGROUND")
+        shade:SetPoint("TOPLEFT", area, "TOPLEFT", -6, 2)
+        shade:SetPoint("BOTTOMRIGHT", hero.users, "BOTTOMRIGHT", 10, -8)
+        shade:SetColorTexture(0.04, 0.03, 0.025, 0.72)
         MakeInteractive(area, "Guildmates with GrudgeHyper", function() return tips.users or {} end)
     end
 
