@@ -102,7 +102,11 @@ function W:SetValue(value)
         self:Run("OnValueChanged", value)
     end
 end
-function W:CreateTexture() return NewWidget(self.world, "Texture", self) end
+function W:CreateTexture(_, layer)
+    local texture = NewWidget(self.world, "Texture", self)
+    texture.layer = layer
+    return texture
+end
 W.CreateMaskTexture = W.CreateTexture
 function W:CreateFontString(_, _, template)
     assert(template, "font string needs a template")

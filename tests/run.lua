@@ -582,6 +582,19 @@ Test("config: every option is saved and takes effect", function()
     NoErrors(world)
 end)
 
+Test("dossiers: the hover picture of the large buttons stays behind the text and only shows on usable ones", function()
+    local world = New(function(w) w.HasFile = function() return true end end)
+    local group = world.ns.VengeanceUI.CreateButtonGroup(world.ns.CreateWidgets(), world.env.UIParent, 440,
+        { { label = "Test", icon = world.ns.Assets.GL_PARDON, onClick = function() end, tip = function() return "Tip" end } }, function() end)
+    local button, parts = group.buttons[1], {}
+    for _, widget in ipairs(world.widgets) do if widget.parent == button and widget.texture == world.ns.Assets.BT_ACTION_HOVER then parts[#parts + 1] = widget end end
+    local function Expect(isShown) for _, part in ipairs(parts) do Equal(part.shown, isShown) end end
+    Equal(#parts, 3); for _, part in ipairs(parts) do Equal(part.layer, "BACKGROUND") end
+    button:SetUsable(true); Expect(false); button:Run("OnEnter"); Expect(true); button:SetUsable(false); Expect(false)
+    button:SetUsable(true); Expect(true); button:Run("OnLeave"); Expect(false)
+    button:SetUsable(false); button:Run("OnEnter"); Expect(false); NoErrors(world)
+end)
+
 Test("dossiers of rivals: note, pact target and nomination, like on the Grudge List", function()
     for _, page in ipairs({ "Blood Debts", "Hall of Nemeses" }) do
         local world = New(); PlayEvening(world, "/ghyper"); world:Slash("/ghyper", "vengeance"); Click(world, page)

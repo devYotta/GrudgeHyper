@@ -262,13 +262,15 @@ function Shared.CreateSubButton(widgets, bar, width, item, onClick)
 end
 
 local ACTION_HEIGHT, ACTION_GAP = 54, 8
+local ACTION_ICON, ACTION_ICON_GAP = 30, 6
+local ACTION_LABEL_X = (ACTION_ICON + ACTION_ICON_GAP) / 2 -- centers the icon and the label together
 local ACTION_FILL, ACTION_EDGE = { 0.24, 0.06, 0.04, 0.95 }, { 0.80, 0.58, 0.24, 1 }
 
 -- An image whose ends keep their shape while its middle is stretched. Returns the three textures, or nil without the file.
-local function CreateStretchedArt(button, path, layer)
+local function CreateStretchedArt(button, path, sublevel)
     local parts, cap = {}, ACTION_HEIGHT / 2 -- each end is a quarter of the 2:1 image
     for i, cut in ipairs({ { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }) do
-        local part = button:CreateTexture(nil, layer)
+        local part = button:CreateTexture(nil, "BACKGROUND", nil, sublevel)
         if part:SetTexture(path) == false then
             part:Hide()
             return nil
@@ -294,38 +296,48 @@ function Shared.CreateButtonGroup(widgets, parent, width, items, why)
         button:SetSize(buttonWidth, ACTION_HEIGHT)
         button:SetPoint("LEFT", group, "LEFT", (i - 1) * (buttonWidth + ACTION_GAP), 0)
         if type(button.SetMotionScriptsWhileDisabled) == "function" then button:SetMotionScriptsWhileDisabled(true) end
-        local back = CreateStretchedArt(button, ns.Assets.BT_ACTION, "BACKGROUND")
-        local hover = back and CreateStretchedArt(button, ns.Assets.BT_ACTION_HOVER, "HIGHLIGHT")
+        local back = CreateStretchedArt(button, ns.Assets.BT_ACTION, 0)
+        -- Not on the HIGHLIGHT layer: that one is drawn above the label and the icon.
+        local hover = back and CreateStretchedArt(button, ns.Assets.BT_ACTION_HOVER, 1)
         if not back then widgets.ApplyBackdrop(button, { edge = 14, bg = ACTION_FILL, border = ACTION_EDGE }) end
         if not hover then
-            local light = button:CreateTexture(nil, "HIGHLIGHT")
+            local light = button:CreateTexture(nil, "BACKGROUND", nil, 1)
             light:SetPoint("TOPLEFT", button, "TOPLEFT", 4, -4)
             light:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 4)
             light:SetColorTexture(1.0, 0.55, 0.20, 0.16)
             hover = { light }
         end
-        button.label = widgets.CreateText(button, "GameFontNormal", "CENTER", button, "CENTER", 21, 0)
+        button.label = widgets.CreateText(button, "GameFontNormal", "CENTER", button, "CENTER", ACTION_LABEL_X, 0)
         button.label:SetText(item.label)
         button.icon = button:CreateTexture(nil, "ARTWORK")
-        button.icon:SetSize(36, 36)
-        button.icon:SetPoint("RIGHT", button.label, "LEFT", -6, 0)
+        button.icon:SetSize(ACTION_ICON, ACTION_ICON)
+        button.icon:SetPoint("RIGHT", button.label, "LEFT", -ACTION_ICON_GAP, 0)
         ns.Icons.Apply(button.icon, item.icon)
-        local isUsable = true
-        local function Press(offset) button.label:SetPoint("CENTER", button, "CENTER", 21 + offset, -offset) end
+        local isUsable, isOver = true, false
+        local function Press(offset) button.label:SetPoint("CENTER", button, "CENTER", ACTION_LABEL_X + offset, -offset) end
+        local function ShowHover(value)
+            isOver = value
+            for _, part in ipairs(hover) do part:SetShown(isOver and isUsable) end
+        end
+        ShowHover(false)
         button:SetScript("OnMouseDown", function() if isUsable then Press(1) end end)
         button:SetScript("OnMouseUp", function() Press(0) end)
-        button:SetScript("OnHide", function() Press(0) end)
+        button:SetScript("OnHide", function()
+            Press(0)
+            ShowHover(false)
+        end)
         button:SetScript("OnClick", item.onClick)
         widgets.AddTooltip(button, "ANCHOR_TOP", function(_, tooltip)
             tooltip:SetText(item.label, 1.00, 0.78, 0.39)
             tooltip:AddLine(why() or item.tip(), 0.9, 0.9, 0.9, true)
-        end)
+        end, function() ShowHover(false) end)
+        button:HookScript("OnEnter", function() ShowHover(true) end)
         function button:SetUsable(value)
             isUsable = value
             self:SetEnabled(value)
             self.icon:SetDesaturated(not value)
             self.icon:SetAlpha(value and 1 or 0.4)
-            for _, part in ipairs(hover) do part:SetAlpha(value and 1 or 0) end
+            ShowHover(isOver)
             for _, part in ipairs(back or {}) do
                 part:SetDesaturated(not value)
                 part:SetAlpha(value and 1 or 0.6)
