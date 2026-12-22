@@ -13,8 +13,8 @@ ns.VengeanceUI = Shared
 local PANEL_TILE = 256 -- pixels of VH_PANEL, repeated without scaling
 
 --- Background art filling a frame inside its border. Returns nil, leaving the plain look, while the file does
---- not exist. crop: optional { left, right, top, bottom } part of the image.
-function Shared.AddArt(frame, path, crop)
+--- not exist. crop: optional { left, right, top, bottom } part of the image. isSolid: it ignores the window's opacity.
+function Shared.AddArt(frame, path, crop, isSolid)
     local art = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
     if art:SetTexture(path) == false then
         art:Hide()
@@ -23,6 +23,7 @@ function Shared.AddArt(frame, path, crop)
     art:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
     art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
     if crop then art:SetTexCoord(unpack(crop)) end
+    if not isSolid then ns.Fading.Add(art) end
     return art
 end
 
@@ -36,6 +37,7 @@ function Shared.AddPanelArt(frame, width, height)
     art:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
     art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
     art:SetTexCoord(0, (width - 6) / PANEL_TILE, 0, (height - 6) / PANEL_TILE)
+    ns.Fading.Add(art)
 end
 
 function Shared.CreatePanel(widgets, parent, x, y, width, height)
@@ -114,7 +116,9 @@ function Shared.CreateSlot(widgets, parent, x, y, width, height, onClick, fillTo
     local iconSize, top = math.min(60, height - 24), height / 2 - 24
     slot:SetSize(width, height)
     slot:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    widgets.ApplyBackdrop(slot, { edge = 12, inset = 3, bg = { 0.05, 0.04, 0.03, 0.92 }, border = SLOT_BRIGHT })
+    local bg = { 0.05, 0.04, 0.03, 0.92 }
+    widgets.ApplyBackdrop(slot, { edge = 12, inset = 3, bg = bg, border = SLOT_BRIGHT })
+    ns.Fading.AddBackdrop(slot, bg)
     slot.art = Shared.AddArt(slot, ns.Assets.VH_CARD, { 16 / 256, 240 / 256, 0, 1 })
     local hover = slot:CreateTexture(nil, "HIGHLIGHT")
     hover:SetAllPoints()
@@ -148,7 +152,7 @@ end
 function Shared.StyleSlot(widgets, slot, isFilled, isUsable)
     slot.icon:SetAlpha(isFilled and 1 or 0.3)
     widgets.SetBorderColor(slot, isUsable and SLOT_BRIGHT or SLOT_DARK)
-    if slot.art then slot.art:SetAlpha(isUsable and 1 or 0.45) end
+    if slot.art then ns.Fading.Add(slot.art, isUsable and 1 or 0.45) end
 end
 
 -- Navigation bar -------------------------------------------------------------------------------------
@@ -179,8 +183,8 @@ end
 function Shared.CreateNavButton(widgets, bar, width, item, onClick, isActive)
     local button = CreateFrame("Button", nil, bar, "BackdropTemplate")
     button:SetSize(width, Shared.NAV_BUTTON_HEIGHT)
-    button.idleArt = Shared.AddArt(button, ns.Assets.VH_NAV_IDLE)
-    button.activeArt = Shared.AddArt(button, ns.Assets.VH_NAV_ACTIVE)
+    button.idleArt = Shared.AddArt(button, ns.Assets.VH_NAV_IDLE, nil, true)
+    button.activeArt = Shared.AddArt(button, ns.Assets.VH_NAV_ACTIVE, nil, true)
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetSize(24, 24)
     button.icon:SetPoint("LEFT", button, "LEFT", 9, 0)
@@ -255,6 +259,134 @@ function Shared.CreateSubButton(widgets, bar, width, item, onClick)
         tooltip:AddLine(item.tip, 0.85, 0.82, 0.75, true)
     end)
     return button
+end
+
+local ACTION_HEIGHT, ACTION_GAP = 54, 8
+local ACTION_FILL, ACTION_EDGE = { 0.24, 0.06, 0.04, 0.95 }, { 0.80, 0.58, 0.24, 1 }
+
+-- An image whose ends keep their shape while its middle is stretched. Returns the three textures, or nil without the file.
+local function CreateStretchedArt(button, path, layer)
+    local parts, cap = {}, ACTION_HEIGHT / 2 -- each end is a quarter of the 2:1 image
+    for i, cut in ipairs({ { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }) do
+        local part = button:CreateTexture(nil, layer)
+        if part:SetTexture(path) == false then
+            part:Hide()
+            return nil
+        end
+        part:SetTexCoord(cut[1], cut[2], 0, 1)
+        part:SetPoint("TOPLEFT", button, i == 3 and "TOPRIGHT" or "TOPLEFT", i == 1 and 0 or i == 2 and cap or -cap, 0)
+        part:SetPoint("BOTTOMRIGHT", button, i == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT", i == 1 and cap or i == 2 and -cap or 0, 0)
+        parts[i] = part
+    end
+    return parts
+end
+
+--- Large buttons with icons, side by side. items: { label, icon, onClick, tip() }. why(): why none of them can be used
+--- right now, or nil. Returns a frame without a look of its own; its buttons are in frame.buttons, and
+--- button:SetUsable(isUsable) turns one on or off. The tooltip of a button that is off still tells why.
+function Shared.CreateButtonGroup(widgets, parent, width, items, why)
+    local group = CreateFrame("Frame", nil, parent)
+    group:SetSize(width, ACTION_HEIGHT)
+    group.buttons = {}
+    local buttonWidth = (width - (#items - 1) * ACTION_GAP) / #items
+    for i, item in ipairs(items) do
+        local button = CreateFrame("Button", nil, group, "BackdropTemplate")
+        button:SetSize(buttonWidth, ACTION_HEIGHT)
+        button:SetPoint("LEFT", group, "LEFT", (i - 1) * (buttonWidth + ACTION_GAP), 0)
+        if type(button.SetMotionScriptsWhileDisabled) == "function" then button:SetMotionScriptsWhileDisabled(true) end
+        local back = CreateStretchedArt(button, ns.Assets.BT_ACTION, "BACKGROUND")
+        local hover = back and CreateStretchedArt(button, ns.Assets.BT_ACTION_HOVER, "HIGHLIGHT")
+        if not back then widgets.ApplyBackdrop(button, { edge = 14, bg = ACTION_FILL, border = ACTION_EDGE }) end
+        if not hover then
+            local light = button:CreateTexture(nil, "HIGHLIGHT")
+            light:SetPoint("TOPLEFT", button, "TOPLEFT", 4, -4)
+            light:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 4)
+            light:SetColorTexture(1.0, 0.55, 0.20, 0.16)
+            hover = { light }
+        end
+        button.label = widgets.CreateText(button, "GameFontNormal", "CENTER", button, "CENTER", 21, 0)
+        button.label:SetText(item.label)
+        button.icon = button:CreateTexture(nil, "ARTWORK")
+        button.icon:SetSize(36, 36)
+        button.icon:SetPoint("RIGHT", button.label, "LEFT", -6, 0)
+        ns.Icons.Apply(button.icon, item.icon)
+        local isUsable = true
+        local function Press(offset) button.label:SetPoint("CENTER", button, "CENTER", 21 + offset, -offset) end
+        button:SetScript("OnMouseDown", function() if isUsable then Press(1) end end)
+        button:SetScript("OnMouseUp", function() Press(0) end)
+        button:SetScript("OnHide", function() Press(0) end)
+        button:SetScript("OnClick", item.onClick)
+        widgets.AddTooltip(button, "ANCHOR_TOP", function(_, tooltip)
+            tooltip:SetText(item.label, 1.00, 0.78, 0.39)
+            tooltip:AddLine(why() or item.tip(), 0.9, 0.9, 0.9, true)
+        end)
+        function button:SetUsable(value)
+            isUsable = value
+            self:SetEnabled(value)
+            self.icon:SetDesaturated(not value)
+            self.icon:SetAlpha(value and 1 or 0.4)
+            for _, part in ipairs(hover) do part:SetAlpha(value and 1 or 0) end
+            for _, part in ipairs(back or {}) do
+                part:SetDesaturated(not value)
+                part:SetAlpha(value and 1 or 0.6)
+            end
+            if not back then
+                self:SetBackdropColor(unpack(value and ACTION_FILL or { 0.10, 0.08, 0.07, 0.85 }))
+                self:SetBackdropBorderColor(unpack(value and ACTION_EDGE or { 0.40, 0.34, 0.26, 0.9 }))
+            end
+            if value then self.label:SetTextColor(1.0, 0.86, 0.45) else self.label:SetTextColor(0.55, 0.50, 0.44) end
+        end
+        group.buttons[i] = button
+    end
+    return group
+end
+
+--- The buttons below every dossier: Pardon, Pact Target, Guild Hunt. deps: grudges, wanted, nominations, pactTargets,
+--- pactNaming, view. selected(): the record of the player shown, or nil. pardon: { onClick, tip() }.
+--- frame.Update(canPardon) turns the buttons on or off.
+function Shared.CreateDossierActions(widgets, parent, width, deps, selected, pardon)
+    -- the enemy, or nil and the reason
+    local function Enemy()
+        local record = selected()
+        if not record then return nil, "Pick a player first." end
+        local isEnemy, why = deps.grudges.CanAdd(record)
+        if not isEnemy then return nil, why end
+        return deps.wanted.GrudgeEnemy(record)
+    end
+    local function CanName()
+        local enemy, why = Enemy()
+        if not enemy then return false, why end
+        return deps.pactTargets.CanName(enemy, deps.view.pactSlot)
+    end
+    local function CanHunt()
+        local enemy, why = Enemy()
+        if not enemy then return false, why end
+        return deps.wanted.CanNominate(enemy, true)
+    end
+    local function Tip(check, text)
+        return function()
+            local isOpen, why = check()
+            return isOpen and text or why
+        end
+    end
+    local icons = ns.Icons.DOSSIER
+    local group = Shared.CreateButtonGroup(widgets, parent, width, {
+        { label = "Pardon", icon = icons.pardon, onClick = pardon.onClick, tip = pardon.tip },
+        { label = "Pact Target", icon = icons.pact, onClick = function()
+            local enemy = Enemy()
+            if enemy then deps.pactNaming.Ask(enemy) end
+        end, tip = Tip(CanName, "Makes this player a target of your pact. You can change it at any time.") },
+        { label = "Guild Hunt", icon = icons.hunt, onClick = function()
+            local enemy = Enemy()
+            if enemy then deps.nominations.Ask(enemy) end
+        end, tip = Tip(CanHunt, "Puts this player on your guild's Hunt. You'll be asked first, because a nomination is final.") },
+    }, function() if not selected() then return "Pick a player first." end end)
+    function group.Update(canPardon)
+        group.buttons[1]:SetUsable(canPardon)
+        group.buttons[2]:SetUsable((CanName()))
+        group.buttons[3]:SetUsable((CanHunt()))
+    end
+    return group
 end
 
 --- A small wax seal with a number in a button's corner; nothing for 0. Without the image the number goes into the

@@ -6,9 +6,9 @@ local NOOP_METHODS = [[ClearAllPoints ClearFocus CreateMaskTexture EnableMouse E
 RegisterForDrag SetAllPoints SetAutoFocus SetBlendMode SetClampedToScreen SetFocus SetFontObject
 SetFrameLevel SetFrameStrata SetJustifyH SetJustifyV SetMaxLetters SetMovable SetObeyStepOnDrag SetScrollChild
 SetStatusBarColor SetStatusBarTexture SetTexCoord SetTextColor SetTextInsets SetValueStep SetVertexColor SetWordWrap
-StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetScale SetPoint
+StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetPoint
 SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping SetNormalTexture SetPushedTexture
-SetClipsChildren SetDisabledTexture SetHighlightTexture SetRotation SetSnapToPixelGrid SetTexelSnappingBias SetTextScale]]
+SetClipsChildren SetDesaturated SetMotionScriptsWhileDisabled SetDisabledTexture SetHighlightTexture SetRotation SetSnapToPixelGrid SetTexelSnappingBias SetTextScale]]
 
 local W = {}
 W.__index = W
@@ -70,7 +70,9 @@ function W:GetWidth() return self.width end
 function W:GetHeight() return self.height end
 function W:SetAlpha(a) self.alpha = a end
 function W:GetCenter() return 100, 100 end
-function W:GetEffectiveScale() return 1 end
+function W:SetScale(scale) self.scale = scale end
+function W:GetScale() return self.scale or 1 end
+function W:GetEffectiveScale() return self:GetScale() * (self.parent and self.parent:GetEffectiveScale() or 1) end
 function W:GetFrameLevel() return 1 end
 function W:SetBackdrop(backdrop) assert(self.template and self.template:find("BackdropTemplate"), "SetBackdrop needs BackdropTemplate"); self.backdrop = backdrop end
 function W:SetColorTexture() self.texture = nil end
@@ -92,6 +94,7 @@ function W:SetEnabled(enabled) assert(type(enabled) == "boolean", "SetEnabled ne
 function W:SetChecked(checked) assert(type(checked) == "boolean", "SetChecked needs a boolean"); self.checked = checked end
 function W:GetChecked() return self.checked end
 function W:SetMinMaxValues(low, high) self.low, self.high = low, high end
+function W:GetValue() return self.value end
 function W:SetValue(value)
     value = math.max(self.low, math.min(self.high, value))
     if value ~= self.value then

@@ -19,14 +19,15 @@ local BOOKMARKS = {
     { id = "config", title = "Settings",
       desc = "Alerts, sounds, ruleset and your saved data." },
 }
+local WIDTH, HEIGHT, BOOKMARK_WIDTH = 868, 566, 48
 local GOLD, BRONZE = { 0.98, 0.78, 0.34, 1.0 }, { 0.66, 0.48, 0.20, 1.0 }
 local TAB_LINE_IDLE = { 0.85, 0.85, 0.85, 0.14 } -- barely visible
 local TAB_OVERLAP = 6 -- how far the side tabs reach over the window's edge
 
---- deps: widgets, dialogs, view, settings, servers, log, vengeanceTab, encountersTab, deathsTab, grudgeTab, guildTab, bloodboundTab, configTab
+--- deps: widgets, dialogs, view, settings, servers, bus, log, vengeanceTab, encountersTab, deathsTab, grudgeTab, guildTab, bloodboundTab, configTab
 function ns.CreateMainWindow(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
-    local settings, servers, log = deps.settings, deps.servers, deps.log
+    local settings, servers, bus, log = deps.settings, deps.servers, deps.bus, deps.log
     local tabs = {}
     for _, name in ipairs({ "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "guildTab", "bloodboundTab", "configTab" }) do
         tabs[deps[name].id] = deps[name]
@@ -55,9 +56,50 @@ function ns.CreateMainWindow(deps)
         local alpha = settings.UiAlpha()
         widgets.ApplyBackdrop(frame, { edge = 14, inset = 4,
             bg = { 0.11, 0.08, 0.05, alpha }, border = { 0.78, 0.58, 0.22, math.min(1, alpha + 0.05) } })
+        for _, bookmark in pairs(bookmarks) do bookmark.fill:SetAlpha(alpha) end
+        local low, high = ns.DEFAULTS.minUiAlpha, ns.DEFAULTS.maxUiAlpha
+        ns.Fading.Set(ns.Util.Clamp((alpha - low) / (high - low), 0, 1))
         dialogs.ApplyOpacity()
         opacityValue:SetText(string.format("%d%%", ns.Util.Round(alpha * 100)))
     end
+
+    -- Size -----------------------------------------------------------------------------------------
+
+    -- The chosen size, or the largest one that fits on the screen together with the bookmark tabs.
+    local function Scale()
+        local scale = ns.Util.Clamp(settings.Number("windowSize"), ns.DEFAULTS.minWindowSize, ns.DEFAULTS.maxWindowSize) / 100
+        local width, height = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+        if width > 0 and height > 0 then
+            scale = math.min(scale, width / (WIDTH + 2 * BOOKMARK_WIDTH), height / HEIGHT)
+        end
+        return scale
+    end
+
+    -- The middle of the window stays where it is.
+    local function ApplySize()
+        local scale = Scale()
+        dialogs.SetScale(scale)
+        if not frame then return end
+        local old = frame:GetScale()
+        if math.abs(old - scale) < 0.001 then return end
+        local x, y = frame:GetCenter()
+        frame:SetScale(scale)
+        if x and y then
+            frame:ClearAllPoints()
+            frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * old / scale, y * old / scale)
+        end
+    end
+
+    --- percent, or nil to only tell the size.
+    function window.SetSize(percent)
+        local low, high = ns.DEFAULTS.minWindowSize, ns.DEFAULTS.maxWindowSize
+        if percent then settings.Set("windowSize", ns.Util.Clamp(percent, low, high)) end
+        log.Printf("Window size: %d%%. Type /ghyper size and a number from %d to %d to change it.", settings.Number("windowSize"), low, high)
+    end
+
+    bus.Subscribe(ns.Events.SETTING_CHANGED, function(key)
+        if key == "windowSize" then ApplySize() end
+    end)
 
     -- Bookmark tabs --------------------------------------------------------------------------------
 
@@ -83,7 +125,7 @@ function ns.CreateMainWindow(deps)
 
     local function CreateBookmark(index, bookmark)
         local button = CreateFrame("Button", ns.FRAME_PREFIX .. "Bookmark_" .. bookmark.id, frame)
-        button:SetSize(48, 44)
+        button:SetSize(BOOKMARK_WIDTH, 44)
         -- The open left side covers the window's border, so tab and window look like one piece.
         button:SetPoint("TOPLEFT", frame, "TOPRIGHT", -TAB_OVERLAP, -52 - (index - 1) * 50)
         button:RegisterForClicks("LeftButtonUp")
@@ -95,7 +137,7 @@ function ns.CreateMainWindow(deps)
             texture:SetVertexColor(r, g, b, a)
             return texture
         end
-        AddShape("BACKGROUND", 0, ns.Assets.TAB_FILL, 0.11, 0.08, 0.05, 1)
+        button.fill = AddShape("BACKGROUND", 0, ns.Assets.TAB_FILL, 0.11, 0.08, 0.05, 1)
         button.selected = AddShape("BACKGROUND", 1, ns.Assets.TAB_FILL, 0.78, 0.56, 0.18, 0.30)
         AddShape("HIGHLIGHT", 0, ns.Assets.TAB_FILL, 0.95, 0.76, 0.34, 0.16)
         button.border = AddShape("BORDER", 0, ns.Assets.TAB_BORDER, unpack(BRONZE))
@@ -167,6 +209,7 @@ function ns.CreateMainWindow(deps)
         page:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -38)
         page:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 10)
         page:SetColorTexture(0.16, 0.12, 0.08, 0.55)
+        ns.Fading.Add(page)
         local rule = frame:CreateTexture(nil, "ARTWORK")
         rule:SetHeight(1)
         rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -38)
@@ -182,7 +225,7 @@ function ns.CreateMainWindow(deps)
     local function CreateWindow()
         local name = ns.FRAME_PREFIX .. "Frame"
         frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
-        frame:SetSize(868, 566)
+        frame:SetSize(WIDTH, HEIGHT)
         frame:SetPoint("CENTER")
         widgets.MakeDraggable(frame)
         frame:SetClampedToScreen(true)
@@ -203,6 +246,7 @@ function ns.CreateMainWindow(deps)
         frame:SetScript("OnShow", function()
             window.RefreshTitle()
             slider:SetValue(settings.UiAlpha())
+            ApplySize() -- the screen may have changed
             ApplyOpacity()
             ApplyTab()
         end)

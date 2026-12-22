@@ -62,6 +62,7 @@ function Parts.CreateBanner(widgets, page, image, glow)
     shade:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
     shade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
     shade:SetColorTexture(0.05, 0.035, 0.03, hasArt and 0.25 or 0.80)
+    ns.Fading.Add(shade)
     if not hasArt then
         for _, strip in ipairs({ { 44, 0.07 }, { 26, 0.09 }, { 10, 0.11 } }) do -- height, strength
             local ember = frame:CreateTexture(nil, "BACKGROUND", nil, 3)

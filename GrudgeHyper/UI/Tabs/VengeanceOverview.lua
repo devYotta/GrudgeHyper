@@ -125,6 +125,7 @@ function ns.CreateVengeanceOverview(deps, nav)
         shade:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
         shade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
         shade:SetColorTexture(0.10, 0.035, 0.025, hasArt and 0.25 or 0.80)
+        ns.Fading.Add(shade)
         if not hasArt then
             -- Ember glow along the bottom edge: three additive strips of { height, strength }.
             for _, strip in ipairs({ { 44, 0.08 }, { 26, 0.10 }, { 10, 0.12 } }) do

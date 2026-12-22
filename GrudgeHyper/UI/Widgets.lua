@@ -7,6 +7,35 @@ local TOOLTIP_BACKGROUND = "Interface\\Tooltips\\UI-Tooltip-Background"
 local TOOLTIP_BORDER = "Interface\\Tooltips\\UI-Tooltip-Border"
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
+-- Backgrounds inside the main window that follow its opacity slider. Text, icons, buttons and fields stay solid.
+local Fading = {}
+ns.Fading = Fading
+local fadingTextures, fadingBackdrops, fade = {}, {}, 1
+
+--- strength: the texture's own alpha while the window is solid.
+function Fading.Add(texture, strength)
+    fadingTextures[texture] = strength or 1
+    texture:SetAlpha(fade * fadingTextures[texture])
+end
+
+local function FadeBackdrop(frame, bg)
+    if type(frame.SetBackdropColor) == "function" then frame:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] * fade) end
+end
+
+--- bg: { r, g, b, a } of a frame's backdrop.
+function Fading.AddBackdrop(frame, bg)
+    fadingBackdrops[frame] = bg
+    FadeBackdrop(frame, bg)
+end
+
+--- progress: 0 at the lowest opacity, 1 when solid. Several of these lie on top of each other, so they fade faster than
+--- the window itself; otherwise the sum of them would still look solid.
+function Fading.Set(progress)
+    fade = 0.12 + 0.88 * progress * progress
+    for texture, strength in pairs(fadingTextures) do texture:SetAlpha(fade * strength) end
+    for frame, bg in pairs(fadingBackdrops) do FadeBackdrop(frame, bg) end
+end
+
 function ns.CreateWidgets()
     local widgets = {}
 
@@ -56,7 +85,9 @@ function ns.CreateWidgets()
         local inset = CreateFrame("Frame", nil, parent, "BackdropTemplate")
         inset:SetSize(width, height)
         inset:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-        widgets.ApplyBackdrop(inset, { bg = { 0.06, 0.04, 0.03, 0.84 }, border = { 0.62, 0.45, 0.18, 0.80 } })
+        local bg = { 0.06, 0.04, 0.03, 0.84 }
+        widgets.ApplyBackdrop(inset, { bg = bg, border = { 0.62, 0.45, 0.18, 0.80 } })
+        Fading.AddBackdrop(inset, bg)
         return inset
     end
 

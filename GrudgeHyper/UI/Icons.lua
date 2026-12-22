@@ -141,12 +141,18 @@ local STAND_INS = {
     [Assets.MAP_PIN_ENEMY] = Assets.TB_EMBLEM_RIVAL,
     [Assets.MAP_PIN_TARGET] = Assets.TB_EMBLEM_PACT,
     [Assets.MAP_RING] = Assets.VH_RANK_GLOW,
+    [Assets.GL_PARDON] = Assets.TB_EMBLEM_PARDONED,
+    [Assets.GL_PACT] = Assets.TB_EMBLEM_PACT,
+    [Assets.GL_HUNT] = Assets.TB_EMBLEM_GUILD,
     [Assets.IC_PIN_DEATH] = "INV_Misc_Bone_HumanSkull_01",
     [Assets.IC_PIN_ENEMY] = "ability_hunter_snipershot",
 }
 for key, path in pairs(Assets) do
     if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
 end
+
+-- Grudge List: the group of buttons below a dossier
+Icons.DOSSIER = { pardon = Assets.GL_PARDON, pact = Assets.GL_PACT, hunt = Assets.GL_HUNT }
 
 -- Bloodbound page buttons
 Icons.BLOODBOUND_PAGES = { overview = Assets.IC_BLOOD_OVERVIEW, kindred = Assets.IC_BLOOD_KINDRED, pact = Assets.IC_BLOOD_PACT }

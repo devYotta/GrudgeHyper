@@ -6,7 +6,7 @@ local _, ns = ...
 function ns.CreateViewState(deps)
     local bus = deps.bus
     local view = { tab = "vengeance", vengeanceSection = "overview", damageLog = false, guildPage = "overview",
-        bloodboundPage = "overview", pactPage = "targets" } -- the tab that opens first
+        bloodboundPage = "overview", pactPage = "targets", configPage = "general" } -- the tab that opens first
 
     --- Opens a tab from inside another one. The main window puts its own function here.
     function view.ShowTab() end

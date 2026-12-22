@@ -8,8 +8,9 @@ local MAX_PENDING = 2
 local MAX_AGE_SECONDS = 10 -- older notices are worthless
 local SAFETY_SECONDS = 1.5
 local VOICE_DELAY = 0.5     -- the hit of the sound fades first, otherwise it covers the word
+local SCREENSHOT_DELAY = 1.2 -- the banner is open and the points are counted
 
---- deps: widgets, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, clock, bus, log
+--- deps: widgets, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, safeApi, clock, bus, log
 function ns.CreateKillBanner(deps)
     local players, rivals, wanted, identity = deps.players, deps.rivals, deps.wanted, deps.identity
     local environment, settings, sounds = deps.environment, deps.settings, deps.sounds
@@ -29,12 +30,21 @@ function ns.CreateKillBanner(deps)
         PlayNext()
     end
 
+    -- A picture of a kill from The Hunt or of a pact target. The chat line comes later, so it is not in the picture.
+    local function TakeScreenshot()
+        clock.After(SCREENSHOT_DELAY, function()
+            if not deps.safeApi.Call(Screenshot) then return end
+            clock.After(1, function() log.Print("Trophy screenshot saved in the Screenshots folder of your game.") end)
+        end)
+    end
+
     -- The text pop-up still acknowledges the kill when the banner cannot be shown.
     local function ShowAsText(moment)
         bus.Publish(ns.Events.TOAST, moment.heading, moment.victim, moment.rgb)
     end
 
     local function Start(moment)
+        if moment.hasScreenshot then TakeScreenshot() end
         if isBroken then
             ShowAsText(moment)
             return
@@ -123,21 +133,25 @@ function ns.CreateKillBanner(deps)
         local victim = grudge and identity.Display(identity.DisplayKey(grudge), grudge.name, grudge.realm) or kill.victim
         local count = players.Tally(victim).kills
         local note = grudge and grudge.note or ""
-        return Compose({
+        local moment = Compose({
             revenge = event.revenge, settled = event.settled, streak = event.streak, comeback = event.comeback,
             kills = math.max(count, event.kills or 0), deaths = event.deaths, levelGap = kill.levelGap, vp = event.vp,
             note = EscapePipes((note:gsub("[%c]", " "))),
             huntedBy = hunted and EscapePipes(hunted.by), isOwnHunt = hunted and wanted.IsOwn(hunted),
             pactBy = pactTarget and EscapePipes(pactTarget.by), isOwnPact = pactTarget and deps.pactTargets.IsOwn(pactTarget),
         }, victim, kill.class, count, rivals.Points())
+        moment.hasScreenshot = (hunted or pactTarget) and settings.Get("killScreenshot")
+        return moment
     end
 
     function killBanner.OnKill(kill)
-        if settings.Get("killBannerEnabled") and not environment.IsPaused() then
-            local moment = FromKill(kill)
-            if moment then
-                Enqueue(moment)
-            end
+        if environment.IsPaused() then return end
+        local moment = FromKill(kill)
+        if not moment then return end
+        if settings.Get("killBannerEnabled") then
+            Enqueue(moment)
+        elseif moment.hasScreenshot then
+            TakeScreenshot()
         end
     end
 
@@ -148,6 +162,18 @@ function ns.CreateKillBanner(deps)
         local sample = kinds[#kinds + 1 - previewIndex].sample -- the most common kind first
         queue, isBusy = {}, false
         Enqueue(Compose(sample, "Some Ganker", "ROGUE", sample.kills, 120))
+    end
+
+    --- /ghyper screenshot: the banner of a kill from The Hunt, with the picture. Ignores the settings.
+    function killBanner.TestScreenshot()
+        for _, kind in ipairs(ns.KillMoments.KINDS) do
+            if kind.id == "HUNT" then
+                local moment = Compose(kind.sample, "Some Ganker", "ROGUE", kind.sample.kills, 120)
+                moment.hasScreenshot = true
+                queue, isBusy = {}, false
+                Enqueue(moment)
+            end
+        end
     end
 
     -- Below VengeanceService (100), which decides whether this kill settled a Blood Debt, and above WantedService and

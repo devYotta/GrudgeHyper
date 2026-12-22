@@ -25,14 +25,15 @@ local MODES = {
     },
 }
 
---- mode: "debts" | "nemeses". deps: widgets, dialogs, rivals, vengeance, identity. nav: { Refresh() }
+--- mode: "debts" | "nemeses". deps: widgets, dialogs, view, rivals, vengeance, identity, grudges, wanted, nominations,
+--- pactTargets, pactNaming. nav: { Refresh() }
 function ns.CreateVengeanceRivals(mode, deps, nav)
     local widgets, dialogs, rivals = deps.widgets, deps.dialogs, deps.rivals
     local vengeance, identity = deps.vengeance, deps.identity
     local config = MODES[mode]
     local filter, search = config.filters[1], ""
     local selectedKey, selectedItem
-    local filterField, list, emptyText, dossier, classIcon, pardonButton, grudgeButton
+    local filterField, list, emptyText, dossier, classIcon, noteButton, actions
     local section = {}
 
     local function NameOf(item)
@@ -43,11 +44,13 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
         selectedKey = rivalKey
     end
 
+    local function CanPardon()
+        return selectedItem ~= nil and not selectedItem.legacy and selectedItem.activeCount > 0
+    end
+
     local function ConfirmPardon()
         local item = selectedItem
-        if not item or item.legacy or item.activeCount < 1 then
-            return
-        end
+        if not CanPardon() then return end
         dialogs.Confirm({
             title = "Pardon this rival?",
             message = string.format("You let %s walk and forgive %s. This earns no Vengeance Points, and a pardoned debt can't be avenged later.",
@@ -70,19 +73,21 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
             score = Line("GameFontDisableSmall", -144),
         }
         classIcon = Shared.CreateClassIcon(inset, 16, -14)
-        Line("GameFontNormal", -172):SetText("|cfff0d394History|r")
-        dossier.timeline = widgets.CreateWrappedText(inset, "GameFontHighlightSmall", 16, -194, 444, 134)
+        Shared.CreateHeading(widgets, inset, 14, -170, 448, "History")
+        dossier.timeline = widgets.CreateWrappedText(inset, "GameFontHighlightSmall", 16, -200, 444, 108)
 
-        pardonButton = widgets.CreateButton(inset, 170, "Pardon Rival", ConfirmPardon)
-        pardonButton:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 16, 16)
-        widgets.AddTooltip(pardonButton, "ANCHOR_TOP", function(_, tooltip)
-            tooltip:SetText("Pardon Rival")
-            tooltip:AddLine("Forgives everything this rival owes you. It earns no VP, and pardoned debts can't be avenged later.", 0.9, 0.85, 0.75, true)
-        end)
-        grudgeButton = widgets.CreateButton(inset, 150, "Add to Grudge List", function()
+        noteButton = widgets.CreateButton(inset, 136, "Add to Grudge List", function()
             if selectedItem then dialogs.GrudgeNote(selectedItem) end
-        end)
-        grudgeButton:SetPoint("LEFT", pardonButton, "RIGHT", 12, 0)
+        end, 20)
+        noteButton:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -14, -165)
+        actions = Shared.CreateDossierActions(widgets, inset, 448, deps, function() return selectedItem end, {
+            onClick = ConfirmPardon,
+            tip = function()
+                return CanPardon() and "Forgives everything this rival owes you. It earns no VP, and pardoned debts can't be avenged later."
+                    or "This rival has no open Blood Debt."
+            end,
+        })
+        actions:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 14, 12)
     end
 
     function section.Build(parent)
@@ -135,8 +140,11 @@ function ns.CreateVengeanceRivals(mode, deps, nav)
     end
 
     local function ShowDossier(item)
-        pardonButton:SetEnabled(item ~= nil and not item.legacy and item.activeCount > 0)
-        grudgeButton:SetEnabled(item ~= nil)
+        local isListed = item ~= nil and deps.grudges.Find(item.displayKey, item.name, item.realm) ~= nil
+        noteButton:SetText(isListed and "Edit Note" or "Add to Grudge List")
+        noteButton:SetWidth(isListed and 90 or 136)
+        noteButton:SetEnabled(item ~= nil)
+        actions.Update(CanPardon())
         if not item then
             for _, text in pairs(dossier) do text:SetText("") end
             dossier.name:SetText("Nobody selected")

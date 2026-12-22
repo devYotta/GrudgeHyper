@@ -13,7 +13,7 @@ function ns.CreateGrudgeTab(deps)
     local servers, identity = deps.servers, deps.identity
     local tab = { id = "grudge" }
     local filters = { class = "ALL", zone = "ALL", titleId = "ALL", search = "" }
-    local panel, list, dossier, classIcon, editButton, removeButton, nominateButton, pactButton
+    local panel, list, dossier, classIcon, editButton, actions
 
     --- plural "Classes", filter field, menu width, function returning the choices after "All ..."
     local function AddFilter(x, plural, key, menuWidth, choices)
@@ -63,39 +63,19 @@ function ns.CreateGrudgeTab(deps)
         Shared.CreateHeading(widgets, inset, 14, -232, 448, "NOTE HISTORY")
         dossier.history = widgets.CreateWrappedText(inset, "GameFontHighlightSmall", 16, -264, 444)
 
-        editButton = widgets.CreateButton(inset, 130, "Edit Note", function()
+        editButton = widgets.CreateButton(inset, 90, "Edit Note", function()
             local entry = grudges.Find(view.grudgeKey)
             if entry then dialogs.GrudgeNote(entry) end
-        end)
-        editButton:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 16, 16)
-        removeButton = widgets.CreateButton(inset, 150, "Forgive and Remove", function()
-            if view.grudgeKey then grudges.Remove(view.grudgeKey) end
-        end)
-        removeButton:SetPoint("LEFT", editButton, "RIGHT", 12, 0)
-        nominateButton = widgets.CreateButton(inset, 140, "Nominate in Guild", function()
-            local entry = grudges.Find(view.grudgeKey)
-            if entry then deps.nominations.Ask(deps.wanted.GrudgeEnemy(entry)) end
-        end)
-        nominateButton:SetPoint("LEFT", removeButton, "RIGHT", 12, 0)
-        widgets.AddTooltip(nominateButton, "ANCHOR_TOP", function(_, tooltip)
-            local entry = grudges.Find(view.grudgeKey)
-            local isOpen, why = deps.wanted.CanNominate(entry and deps.wanted.GrudgeEnemy(entry), true)
-            tooltip:SetText("Nominate in Guild", 1.00, 0.78, 0.39)
-            tooltip:AddLine(isOpen and "Puts this player on your guild's Hunt. You'll be asked first, because a nomination is final."
-                or why or "Pick a player first.", 0.9, 0.9, 0.9, true)
-        end)
-        pactButton = widgets.CreateButton(inset, 140, "Name in Pact", function()
-            local entry = grudges.Find(view.grudgeKey)
-            if entry then deps.pactNaming.Ask(deps.wanted.GrudgeEnemy(entry)) end
-        end)
-        pactButton:SetPoint("BOTTOMLEFT", nominateButton, "TOPLEFT", 0, 6)
-        widgets.AddTooltip(pactButton, "ANCHOR_TOP", function(_, tooltip)
-            local entry = grudges.Find(view.grudgeKey)
-            local isOpen, why = deps.pactTargets.CanName(entry and deps.wanted.GrudgeEnemy(entry), view.pactSlot)
-            tooltip:SetText("Name in Pact", 1.00, 0.78, 0.39)
-            tooltip:AddLine(entry and (isOpen and "Makes this player a target of your pact. You can change it at any time." or why)
-                or "Pick a player first.", 0.9, 0.9, 0.9, true)
-        end)
+        end, 20)
+        editButton:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -14, -115)
+
+        actions = Shared.CreateDossierActions(widgets, inset, 448, deps, function() return (grudges.Find(view.grudgeKey)) end, {
+            onClick = function()
+                if view.grudgeKey then grudges.Remove(view.grudgeKey) end
+            end,
+            tip = function() return "Forgives this player and takes them off your Grudge List, with their notes." end,
+        })
+        actions:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 14, 12)
     end
 
     function tab.Build(parent)
@@ -158,9 +138,7 @@ function ns.CreateGrudgeTab(deps)
 
     local function ShowDossier(entry, counts)
         editButton:SetEnabled(entry ~= nil)
-        removeButton:SetEnabled(entry ~= nil)
-        nominateButton:SetEnabled(entry ~= nil and deps.wanted.CanNominate(deps.wanted.GrudgeEnemy(entry), true))
-        pactButton:SetEnabled(entry ~= nil and (deps.pactTargets.CanName(deps.wanted.GrudgeEnemy(entry), view.pactSlot)))
+        actions.Update(entry ~= nil)
         if not entry then
             ShowNoSelection()
             return

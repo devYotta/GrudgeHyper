@@ -122,7 +122,7 @@ Register("badges", ns.CreateTargetBadges,
       "safeApi", "clock", "bus" })
 Register("toast", ns.CreateToast, { "widgets", "settings", "clock", "bus" })
 Register("killBanner", ns.CreateKillBanner,
-    { "widgets", "players", "rivals", "wanted", "pactTargets", "identity", "environment", "settings", "sounds", "clock", "bus", "log" })
+    { "widgets", "players", "rivals", "wanted", "pactTargets", "identity", "environment", "settings", "sounds", "safeApi", "clock", "bus", "log" })
 Register("playerTooltip", ns.CreatePlayerTooltip, { "safeApi", "units", "profiles", "bus" })
 Register("profilePanel", ns.CreateProfilePanel,
     { "widgets", "profiles", "units", "safeApi", "clock", "log", "bus" })
@@ -149,11 +149,12 @@ Register("bloodboundTab", ns.CreateBloodboundTab,
     { "widgets", "dialogs", "view", "kindred", "pact", "pactTargets", "pactNaming", "pactRally", "bloodboundSummary",
       "pactRallies", "pactRecord", "pactInvite", "groupActions", "profilePanel", "assistMapPins", "clock", "calendar", "settings", "log" })
 Register("vengeanceTab", ns.CreateVengeanceTab,
-    { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity" })
+    { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity",
+      "grudges", "wanted", "nominations", "pactTargets", "pactNaming" })
 Register("configTab", ns.CreateConfigTab,
-    { "widgets", "dialogs", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "maintenance", "vengeance" })
+    { "widgets", "dialogs", "view", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "maintenance", "vengeance" })
 Register("window", ns.CreateMainWindow,
-    { "widgets", "dialogs", "view", "settings", "servers", "log",
+    { "widgets", "dialogs", "view", "settings", "servers", "bus", "log",
       "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "guildTab", "bloodboundTab", "configTab" })
 Register("refresh", ns.CreateRefreshScheduler, { "bus", "window", "view" })
 Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "safeApi", "bus" })

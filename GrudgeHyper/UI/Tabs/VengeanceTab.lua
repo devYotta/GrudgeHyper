@@ -18,7 +18,8 @@ local SECTIONS = {
 }
 local BUTTON_WIDTH = 156
 
---- deps: widgets, dialogs, view, vengeance, progress, rivals, settings, servers, identity
+--- deps: widgets, dialogs, view, vengeance, progress, rivals, settings, servers, identity, grudges, wanted, nominations, pactTargets,
+--- pactNaming
 function ns.CreateVengeanceTab(deps)
     local widgets, view, vengeance, progress = deps.widgets, deps.view, deps.vengeance, deps.progress
     local rivals, servers = deps.rivals, deps.servers

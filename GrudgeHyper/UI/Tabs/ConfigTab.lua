@@ -1,261 +1,346 @@
 -- GrudgeHyper UI/Tabs/ConfigTab.lua
--- "Settings": ruleset, alerts, retention and data management. Settings take effect through
--- SETTING_CHANGED; this file never talks to the features it configures.
+-- "Settings", laid out like the game's own options: sections on the left, the chosen one on the right. Settings take
+-- effect through SETTING_CHANGED; this file never talks to the features it configures. The rows of a page are a list, so
+-- a new setting is one more entry in BuildPages.
 local _, ns = ...
 
-local RETENTION_STEP, BADGE_SIZE_STEP, PIN_SIZE_STEP = 30, 5, 10
+local MENU_WIDTH, MENU_ROW = 190, 34
+local PAGE_X, PAGE_WIDTH, PAGE_HEIGHT = 202, 626, 430
+local CONTROL_X, CONTROL_WIDTH = 384, 216 -- every control starts at the same place
+local ROW_HEIGHT, TALL_ROW_HEIGHT = 44, 56 -- with one or two lines of description
 local BADGE_SIDES = {
     { value = "RIGHT", label = "Right" }, { value = "LEFT", label = "Left" },
     { value = "ABOVE", label = "Above" }, { value = "BELOW", label = "Below" },
 }
 
---- deps: widgets, dialogs, settings, servers, rulesets, sounds, killBanner, badges, maintenance, vengeance
+local ABOUT = {
+    "GrudgeHyper remembers who killed you in world PvP, and keeps score until you get even.",
+    "Every death shows who did it. Every killer owes you a Blood Debt, and settling it earns Vengeance Points, ranks and "
+        .. "achievements. Keep notes on your worst enemies, hunt them together with your guild, or swear a pact with a few "
+        .. "friends and answer each other's rallies.",
+}
+local ABOUT_FACTS = {
+    { "Fair play", "GrudgeHyper only watches and takes notes. It never targets, attacks, casts or moves for you, and it pauses in "
+        .. "battlegrounds and arenas." },
+    { "Your data", "Everything is saved on this computer. What other players can see is up to you: look under Guild & Sharing "
+        .. "and Bloodbound." },
+    { "Commands", "/ghyper opens this window. /grudge \"note\" puts your target on the Grudge List. /ghyper help lists the rest." },
+}
+
+--- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, maintenance, vengeance
 function ns.CreateConfigTab(deps)
-    local widgets, dialogs, settings, servers = deps.widgets, deps.dialogs, deps.settings, deps.servers
+    local widgets, dialogs, view, settings, servers = deps.widgets, deps.dialogs, deps.view, deps.settings, deps.servers
     local Shared = ns.VengeanceUI
     local rulesets, sounds, killBanner, badges = deps.rulesets, deps.sounds, deps.killBanner, deps.badges
     local maintenance, vengeance = deps.maintenance, deps.vengeance
     local tab = { id = "config" }
-    local panel, rulesetStatus, characterStatus, rulesetField, characterList
-    local soundField, lifetimeText, retentionSlider, retentionLabel
-    local sideField, sizeSlider, sizeLabel, pinSlider, pinLabel
-    local checkboxes = {}
+    local panel
+    local pages, frames, menuRows = {}, {}, {}
+    local refreshers = {} -- page ID -> functions that show the saved values
 
-    local function AddCheckbox(parent, x, y, key, label, width)
-        local box = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-        box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-        box:SetSize(24, 24)
+    -- Controls. Each gets its row and entry, and returns a function that shows the saved value. ------
+
+    local function Place(control, row, x)
+        control:SetPoint("LEFT", row, "LEFT", CONTROL_X + (x or 0), 0)
+    end
+
+    local controls = {}
+
+    -- needs: keys of settings without which this one has no effect
+    function controls.check(row, entry)
+        local box = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+        box:SetSize(28, 28)
+        Place(box, row, -4)
         if box.Text then box.Text:SetText("") end
-        widgets.CreateText(parent, "GameFontHighlightSmall", "LEFT", box, "RIGHT", 4, 0, width or 320):SetText(label)
-        box:SetScript("OnClick", function(self) settings.Set(key, self:GetChecked() == true) end)
-        checkboxes[key] = box
-        return box
+        box:SetScript("OnClick", function(self)
+            settings.Set(entry.key, self:GetChecked() == true)
+            tab.Refresh()
+        end)
+        if entry.tip then
+            widgets.AddTooltip(box, "ANCHOR_RIGHT", function(_, tooltip)
+                tooltip:SetText(entry.label, 1.00, 0.78, 0.39)
+                tooltip:AddLine(entry.tip, 0.9, 0.9, 0.9, true)
+            end)
+        end
+        return function()
+            local isUsable = true
+            for _, key in ipairs(entry.needs or {}) do isUsable = isUsable and settings.Get(key) == true end
+            box:SetChecked(settings.Get(entry.key) == true)
+            box:SetEnabled(isUsable)
+            row:SetAlpha(isUsable and 1 or 0.45)
+        end
     end
 
-    -- The name of a slider is also the name of its label: returns the slider and the text above it.
-    local function CreateSlider(parent, name, x, y, width, key, low, high, step, show)
-        name = ns.FRAME_PREFIX .. name
-        local slider = CreateFrame("Slider", name, parent, "OptionsSliderTemplate")
-        slider:SetSize(width, 16)
-        slider:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-        slider:SetMinMaxValues(low, high)
-        slider:SetValueStep(step)
+    -- name, low, high, step, format(value). isLate: takes effect when the mouse button is released, for a setting that
+    -- moves the slider itself.
+    function controls.slider(row, entry)
+        local name = ns.FRAME_PREFIX .. entry.name
+        local slider = CreateFrame("Slider", name, row, "OptionsSliderTemplate")
+        slider:SetSize(CONTROL_WIDTH - 56, 16)
+        Place(slider, row)
+        slider:SetMinMaxValues(entry.low, entry.high)
+        slider:SetValueStep(entry.step)
         if type(slider.SetObeyStepOnDrag) == "function" then slider:SetObeyStepOnDrag(true) end
+        for _, part in ipairs({ "Text", "Low", "High" }) do
+            if _G[name .. part] then _G[name .. part]:SetText("") end
+        end
+        local shown = widgets.CreateText(row, "GameFontHighlight", "LEFT", slider, "RIGHT", 8, 0, 54)
         -- Start at the saved value, so creating the slider never overwrites the setting.
-        slider:SetValue(settings.Number(key))
+        slider:SetValue(settings.Number(entry.key))
         slider:SetScript("OnValueChanged", function(_, value)
-            local rounded = ns.Util.Round(value / step) * step
-            settings.Set(key, rounded)
-            show(rounded)
+            local rounded = ns.Util.Round(value / entry.step) * entry.step
+            if not entry.isLate then settings.Set(entry.key, rounded) end
+            shown:SetText(entry.format(rounded))
         end)
-        return slider, _G[name .. "Text"], _G[name .. "Low"], _G[name .. "High"]
+        if entry.isLate then
+            slider:SetScript("OnMouseUp", function(self)
+                settings.Set(entry.key, ns.Util.Round(self:GetValue() / entry.step) * entry.step)
+            end)
+        end
+        return function()
+            local value = settings.Number(entry.key)
+            slider:SetValue(value)
+            shown:SetText(entry.format(value))
+        end
     end
 
-    -- Left pane: ruleset and characters ------------------------------------------------------------
-
-    local function BuildRulesetPane()
-        Shared.CreateHeading(widgets, panel, 0, 0, 408, "RULESET & CHARACTERS")
-        local pane = Shared.CreatePanel(widgets, panel, 0, -32, 408, 154)
-        rulesetStatus = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -10, 380)
-        characterStatus = widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -26, 380)
-
-        local options = {}
-        for i, ruleset in ipairs(ns.Rulesets.ALL) do
-            options[i] = { value = ruleset, label = ruleset }
-        end
-        rulesetField = widgets.CreateDropdown(pane, {
-            width = 184, caption = "Ruleset:", options = options, current = servers.ActiveKey,
-            onSelect = function(ruleset) rulesets.Select(ruleset, true) end,
+    -- options, current(), onSelect(value)
+    function controls.choice(row, entry)
+        local field = widgets.CreateDropdown(row, {
+            width = CONTROL_WIDTH, height = 26, options = entry.options, current = entry.current, onSelect = entry.onSelect,
         })
-        rulesetField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -45)
-        widgets.CreateButton(pane, 186, "Detect Automatically", rulesets.Redetect)
-            :SetPoint("LEFT", rulesetField, "RIGHT", 8, 0)
-
-        widgets.CreateText(pane, "GameFontNormalSmall", "TOPLEFT", pane, "TOPLEFT", 14, -77, 380)
-            :SetText("|cfff0d394Your Characters on This Ruleset|r")
-        characterList = widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 14, -92, 380)
-    end
-
-    -- Left pane: target badge ----------------------------------------------------------------------
-
-    local function ShowBadgeSize(percent)
-        if sizeLabel then sizeLabel:SetText(string.format("Size: %d%%", percent)) end
-    end
-
-    local function BuildBadgePane()
-        Shared.CreateHeading(widgets, panel, 0, -194, 408, "BADGE BESIDE YOUR TARGET")
-        local pane = Shared.CreatePanel(widgets, panel, 0, -226, 408, 68)
-        AddCheckbox(pane, 12, -5, "showTargetBadge", "For grudges", 90)
-        AddCheckbox(pane, 140, -5, "vhTargetStatus", "For rivals", 90)
-        widgets.CreateButton(pane, 100, "Preview", function() badges.Preview() end)
-            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -5)
-        sideField = widgets.CreateDropdown(pane, {
-            width = 184, caption = "Position:", options = BADGE_SIDES,
-            current = function() return settings.Get("targetBadgeSide") end,
-            onSelect = function(side) settings.Set("targetBadgeSide", side) end,
-        })
-        sideField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -38)
-        local low, high
-        sizeSlider, sizeLabel, low, high = CreateSlider(pane, "BadgeSizeSlider", 216, -48, 178, "targetBadgeSize",
-            settings.Number("minTargetBadgeSize"), settings.Number("maxTargetBadgeSize"), BADGE_SIZE_STEP, ShowBadgeSize)
-        if low then low:SetText("") end
-        if high then high:SetText("") end
-    end
-
-    -- Right pane: alerts and sound -----------------------------------------------------------------
-
-    local function ShowPinSize(percent)
-        if pinLabel then pinLabel:SetText(string.format("Map markers: %d%%", percent)) end
-    end
-
-    local function BuildAlertsPane()
-        Shared.CreateHeading(widgets, panel, 420, 0, 408, "ALERTS & SOUNDS")
-        local pane = Shared.CreatePanel(widgets, panel, 420, -32, 408, 262)
-        AddCheckbox(pane, 12, -6, "playTargetSound", "Play a sound when you target a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -32, "announceTargetInChat", "Chat message when you target a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -58, "announceMouseoverInChat", "Chat message when you mouse over a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -84, "showMinimapButton", "Minimap button", 100)
-        AddCheckbox(pane, 150, -84, "shareKindred", "Kindred warnings", 110)
-        AddCheckbox(pane, 292, -84, "pactInvites", "Pact invites", 80)
-        AddCheckbox(pane, 12, -110, "killBannerEnabled", "Banner for grudge, revenge and Hunt kills", 250)
-        AddCheckbox(pane, 12, -136, "killBannerSound", "Play a sound with the kill banner", 250)
-        AddCheckbox(pane, 292, -136, "killBannerVoice", "With voice", 80)
-        AddCheckbox(pane, 12, -162, "deathSound", "Play a sound when a grudge kills you", 250)
-        AddCheckbox(pane, 292, -162, "vhRankSound", "Rank-up sound", 90)
-        widgets.CreateButton(pane, 100, "Preview", killBanner.Preview)
-            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -110)
-
-        local options = {}
-        for i, preset in ipairs(ns.SOUND_PRESETS) do
-            options[i] = { value = preset.id, label = preset.label }
-        end
-        soundField = widgets.CreateDropdown(pane, {
-            width = 256, caption = "Alert sound:", options = options,
-            current = function() return sounds.Preset().id end,
-            onSelect = function(presetId)
-                settings.Set("soundPreset", presetId)
-                sounds.Play()
-            end,
-        })
-        soundField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -192)
-        widgets.CreateButton(pane, 112, "Test Sound", function() sounds.Play() end)
-            :SetPoint("LEFT", soundField, "RIGHT", 10, 0)
-        local low, high
-        pinSlider, pinLabel, low, high = CreateSlider(pane, "MapPinSizeSlider", 14, -238, 170, "mapPinSize",
-            settings.Number("minMapPinSize"), settings.Number("maxMapPinSize"), PIN_SIZE_STEP, ShowPinSize)
-        if low then low:SetText("") end
-        if high then high:SetText("") end
-        lifetimeText = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 198, -239, 204)
-    end
-
-    -- Bottom pane: retention and data --------------------------------------------------------------
-
-    local function ShowRetention(seconds)
-        if retentionLabel then
-            retentionLabel:SetText(string.format("Remember seen players for %g min", seconds / 60))
+        Place(field, row)
+        return function()
+            for _, option in ipairs(entry.options) do
+                if option.value == entry.current() then field.SetLabel(option.label) end
+            end
         end
     end
 
-    local function BuildRetentionSlider(pane)
-        local low, high
-        retentionSlider, retentionLabel, low, high = CreateSlider(pane, "RetentionSlider", 22, -32, 250,
-            "historyRetentionSeconds", 60, 1800, RETENTION_STEP, ShowRetention)
-        if low then low:SetText("1 min") end
-        if high then high:SetText("30 min") end
+    -- button: its text, onClick()
+    function controls.button(row, entry)
+        Place(widgets.CreateButton(row, CONTROL_WIDTH, entry.button, function() entry.onClick() end, 26), row)
     end
 
-    -- message: %s is the active ruleset
-    local DATA_ACTIONS = {
-        {
-            label = "Clear History", width = 188, run = maintenance.ClearLogs,
-            title = "Clear your history?", confirmLabel = "Clear It",
-            message = "This clears your PvP history, kill log and death recaps on %s. Lifetime totals, your Grudge List and the Vengeance Hall stay.",
-        },
-        {
-            label = "Fresh Start (Keep Grudges)", width = 218, run = maintenance.FreshStart,
-            title = "Make a fresh start?", confirmLabel = "Start Over",
-            message = "This deletes logs, totals, characters and settings on every ruleset, not just %s. Your Grudge List and Vengeance Hall stay.",
-        },
-        {
-            label = "Delete Everything", width = 166, run = maintenance.PurgeAll,
-            title = "Delete everything?", confirmLabel = "Delete It All",
-            message = "This deletes your Grudge List, Vengeance Hall, logs, totals and settings on every ruleset, not just %s. You can't undo this.",
-        },
-        {
-            label = "Reset Vengeance Hall", width = 190, run = vengeance.Reset,
-            title = "Reset the Vengeance Hall?", confirmLabel = "Reset It",
-            message = "This deletes your points, rank, Blood Debts, rivals, achievements, challenges and Chronicle on %s. Your Grudge List, logs and totals stay. You can't undo this.",
-        },
-    }
+    -- Pages ----------------------------------------------------------------------------------------
 
-    local function BuildDataPane()
-        Shared.CreateHeading(widgets, panel, 0, -304, 828, "HISTORY, VENGEANCE HALL & SAVED DATA")
-        local pane = Shared.CreatePanel(widgets, panel, 0, -336, 828, 126)
-        BuildRetentionSlider(pane)
-        AddCheckbox(pane, 316, -8, "vhNotifications", "Pop-ups (ranks, debts, achievements)", 236)
-        local guildBox = AddCheckbox(pane, 316, -36, "shareGuild", "Guild sharing (hunt, rallies, rewards)", 236)
-        widgets.AddTooltip(guildBox, "ANCHOR_RIGHT", function(_, tooltip)
-            tooltip:SetText("Guild Sharing", 1.00, 0.78, 0.39)
-            tooltip:AddLine("Shares your nominations, kills from The Hunt, rallies and guild points with guildmates who turned this on as well. "
-                .. "The Guild Vendetta tab explains it in full while this is off.", 0.9, 0.9, 0.9, true)
-        end)
-        AddCheckbox(pane, 580, -8, "vhShowChallenges", "Daily and weekly challenges", 236)
-        AddCheckbox(pane, 580, -36, "shareProfile", "Show my profile to other players", 236)
-        local x = 14
-        for _, action in ipairs(DATA_ACTIONS) do
-            widgets.CreateButton(pane, action.width, action.label, function()
-                dialogs.Confirm({
-                    title = action.title, message = string.format(action.message, servers.ActiveKey()),
-                    confirmLabel = action.confirmLabel, onConfirm = action.run,
-                })
-            end):SetPoint("TOPLEFT", pane, "TOPLEFT", x, -74)
-            x = x + action.width + 12
+    local function Percent(value) return string.format("%d%%", value) end
+
+    -- An action that asks first. message: %s is the active ruleset
+    local function Action(label, text, button, title, message, confirmLabel, run)
+        return { kind = "button", label = label, text = text, button = button, isTall = true, onClick = function()
+            dialogs.Confirm({
+                title = title, message = string.format(message, servers.ActiveKey()), confirmLabel = confirmLabel, onConfirm = run,
+            })
+        end }
+    end
+
+    local function CharacterLines()
+        local characters, lines = servers.Characters(), {}
+        for i = 1, math.min(#characters, 6) do
+            lines[i] = string.format("%s, %s", characters[i].name, ns.Theme.LevelAndClass(characters[i].level, characters[i].class))
         end
-        widgets.CreateText(pane, "GameFontDisableSmall", "TOPLEFT", pane, "TOPLEFT", 14, -108, 796)
-            :SetText("These buttons only touch GrudgeHyper. Blizzard's damage meter keeps its own data.")
+        return #lines > 0 and table.concat(lines, "\n") or ("No characters on " .. servers.ActiveKey() .. " yet.")
+    end
+
+    -- Below the rows of the General page.
+    local function BuildCharacters(page, y)
+        Shared.CreateHeading(widgets, page, 14, y - 10, PAGE_WIDTH - 28, "Your Characters on This Ruleset")
+        local current = widgets.CreateText(page, "GameFontHighlight", "TOPLEFT", page, "TOPLEFT", 18, y - 42, 340)
+        local record = widgets.CreateText(page, "GameFontHighlight", "TOPLEFT", page, "TOPLEFT", CONTROL_X, y - 42, PAGE_WIDTH - CONTROL_X - 14)
+        local list = widgets.CreateWrappedText(page, "GameFontHighlightSmall", 18, y - 64, 580)
+        return function()
+            local lifetime = servers.Stats()
+            current:SetText("Current character: " .. servers.CharacterLabel(servers.OwnCharacterName()))
+            record:SetText("Lifetime record: " .. ns.Theme.ColoredRecord(lifetime.totalKills, lifetime.totalDeaths))
+            list:SetText(CharacterLines())
+        end
+    end
+
+    local function BuildAbout(page)
+        local icon = page:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(72, 72)
+        icon:SetPoint("TOPLEFT", page, "TOPLEFT", 18, -18)
+        ns.Icons.Apply(icon, ns.Assets.ADDON_ICON)
+        widgets.CreateText(page, "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 106, -28, 480)
+            :SetText("|cffe8364fGrudge|r|cffffb347Hyper|r")
+        widgets.CreateText(page, "GameFontDisable", "TOPLEFT", page, "TOPLEFT", 106, -54, 480)
+            :SetText("Version " .. ns.VERSION .. " for WoW Forever")
+        widgets.CreateWrappedText(page, "GameFontNormal", 18, -108, 590):SetText(ABOUT[1])
+        widgets.CreateWrappedText(page, "GameFontHighlight", 18, -134, 590):SetText(ABOUT[2])
+        for i, fact in ipairs(ABOUT_FACTS) do
+            local y = -204 - (i - 1) * 72
+            Shared.CreateHeading(widgets, page, 14, y, PAGE_WIDTH - 28, fact[1])
+            widgets.CreateWrappedText(page, "GameFontHighlight", 18, y - 32, 590):SetText(fact[2])
+        end
+    end
+
+    local function BuildPages()
+        local rulesetOptions, soundOptions = {}, {}
+        for i, ruleset in ipairs(ns.Rulesets.ALL) do rulesetOptions[i] = { value = ruleset, label = ruleset } end
+        for i, preset in ipairs(ns.SOUND_PRESETS) do soundOptions[i] = { value = preset.id, label = preset.label } end
+        pages = {
+            { id = "general", label = "General", rows = {
+                { kind = "choice", label = "Ruleset", text = function()
+                    return string.format("Playing on |cffe8b85a%s|r (%s)", servers.ActiveKey(), rulesets.IsManual() and "your choice" or "detected")
+                end, options = rulesetOptions, current = servers.ActiveKey, onSelect = function(ruleset) rulesets.Select(ruleset, true) end },
+                { kind = "button", label = "Ruleset detection", text = "Goes back to the ruleset of your character's server.",
+                    button = "Detect Automatically", onClick = rulesets.Redetect },
+                { kind = "check", key = "showMinimapButton", label = "Minimap button", text = "Click it to open GrudgeHyper." },
+                { kind = "slider", key = "windowSize", name = "WindowSizeSlider", label = "Window size", isLate = true,
+                    text = "This window with its menus and dialogs, as far as it fits on your screen.", low = settings.Number("minWindowSize"),
+                    high = settings.Number("maxWindowSize"), step = 5, format = Percent },
+                { kind = "slider", key = "mapPinSize", name = "MapPinSizeSlider", label = "Size of map markers",
+                    text = "For deaths, sightings and pact targets on the world map.", low = settings.Number("minMapPinSize"),
+                    high = settings.Number("maxMapPinSize"), step = 10, format = Percent },
+            }, extra = BuildCharacters },
+            { id = "alerts", label = "Alerts & Sounds", rows = {
+                { kind = "choice", label = "Alert sound", text = "For targeted grudges, Kindred warnings and your pact.", options = soundOptions,
+                    current = function() return sounds.Preset().id end, onSelect = function(presetId)
+                        settings.Set("soundPreset", presetId)
+                        sounds.Play()
+                    end },
+                { kind = "button", label = "Listen to it", text = "Plays the chosen sound once.", button = "Test Sound",
+                    onClick = function() sounds.Play() end },
+                { kind = "check", key = "playTargetSound", label = "Sound when you target a grudge", text = "At most every 30 seconds for each player." },
+                { kind = "check", key = "announceTargetInChat", label = "Chat message when you target a grudge",
+                    text = "At most every 30 seconds for each player." },
+                { kind = "check", key = "announceMouseoverInChat", label = "Chat message when you mouse over a grudge",
+                    text = "At most every 30 seconds for each player." },
+                { kind = "check", key = "deathSound", label = "Sound when a grudge kills you", text = "Also when they only took part in it." },
+            } },
+            { id = "badge", label = "Target Badge", rows = {
+                { kind = "check", key = "showTargetBadge", label = "Badge for grudges", text = "An emblem beside your target who is on your Grudge List." },
+                { kind = "check", key = "vhTargetStatus", label = "Badge for rivals", text = "The same for Blood Debts, rivals and nemeses." },
+                { kind = "choice", label = "Position", text = "Where it stands beside the target's portrait.", options = BADGE_SIDES,
+                    current = function() return settings.Get("targetBadgeSide") end,
+                    onSelect = function(side) settings.Set("targetBadgeSide", side) end },
+                { kind = "slider", key = "targetBadgeSize", name = "BadgeSizeSlider", label = "Size", text = "Without a target, moving it shows an example.",
+                    low = settings.Number("minTargetBadgeSize"), high = settings.Number("maxTargetBadgeSize"), step = 5, format = Percent },
+                { kind = "button", label = "Try it out", text = "Shows another badge each time.", button = "Preview",
+                    onClick = function() badges.Preview() end },
+            } },
+            { id = "banner", label = "Kill Banner", rows = {
+                { kind = "check", key = "killBannerEnabled", label = "Show the kill banner", text = "For grudge, revenge, Hunt and pact kills." },
+                { kind = "check", key = "killBannerSound", label = "Sound", text = "Plays together with the banner.", needs = { "killBannerEnabled" } },
+                { kind = "check", key = "killBannerVoice", label = "Voice", text = "A dark voice names the kind of kill.",
+                    needs = { "killBannerEnabled", "killBannerSound" } },
+                { kind = "button", label = "Try it out", text = "Shows another kind of kill each time.", button = "Preview",
+                    onClick = function() killBanner.Preview() end },
+                { kind = "check", key = "killScreenshot", label = "Trophy screenshots", text = "Takes a picture of your Hunt and pact kills." },
+                { kind = "button", label = "Try a screenshot", text = "Saves one picture in the game's Screenshots folder.",
+                    button = "Take a Test Picture", onClick = function() killBanner.TestScreenshot() end },
+            } },
+            { id = "vengeance", label = "Vengeance Hall", rows = {
+                { kind = "check", key = "vhNotifications", label = "Pop-ups", text = "For new ranks, Blood Debts and achievements." },
+                { kind = "check", key = "vhRankSound", label = "Rank-up sound", text = "Plays when you reach a new rank." },
+                { kind = "check", key = "vhShowChallenges", label = "Daily and weekly challenges", text = "Shown on the Overview of the Vengeance Hall." },
+            } },
+            { id = "guild", label = "Guild & Sharing", rows = {
+                { kind = "check", key = "shareGuild", label = "Guild sharing", isTall = true,
+                    text = "The Hunt, rallies, guild points and rewards, together with guildmates who turned this on as well.",
+                    tip = "Shares your nominations, kills from The Hunt, rallies and guild points with guildmates who turned this on as well. "
+                        .. "The Guild Vendetta tab explains it in full while this is off." },
+                { kind = "check", key = "assistWindow", label = "Rally window", isTall = true,
+                    text = "Opens after you were killed, and when a guildmate or pact member on your map needs help." },
+                { kind = "check", key = "shareProfile", label = "Show my profile to other players", isTall = true,
+                    text = "Your rank, points and achievements, for players with GrudgeHyper who hover over you." },
+            } },
+            { id = "bloodbound", label = "Bloodbound", rows = {
+                { kind = "check", key = "shareKindred", label = "Kindred warnings", isTall = true,
+                    text = "Players nearby who also use GrudgeHyper warn each other when an enemy player kills one of them." },
+                { kind = "check", key = "kindredWindow", label = "Window for warnings", text = "A small window for each warning.", needs = { "shareKindred" } },
+                { kind = "check", key = "kindredSound", label = "Sound for warnings", text = "Plays your alert sound.", needs = { "shareKindred" } },
+                { kind = "check", key = "pactInvites", label = "Pact invitations", text = "Other players may invite you to their pact." },
+                { kind = "check", key = "pactSound", label = "Pact sound", text = "For sightings and invitations." },
+            } },
+            { id = "data", label = "Saved Data", rows = {
+                { kind = "slider", key = "historyRetentionSeconds", name = "RetentionSlider", label = "Remember seen players",
+                    text = "How long players you met stay in PvP History.", low = 60, high = 1800, step = 30,
+                    format = function(seconds) return string.format("%g min", seconds / 60) end },
+                Action("History", "PvP history, kill log and death recaps. Totals, Grudge List and Vengeance Hall stay.", "Clear History",
+                    "Clear your history?", "This clears your PvP history, kill log and death recaps on %s. Lifetime totals, your Grudge "
+                    .. "List and the Vengeance Hall stay.", "Clear It", maintenance.ClearLogs),
+                Action("Vengeance Hall", "Points, rank, Blood Debts, rivals, achievements and Chronicle of this ruleset.", "Reset Vengeance Hall",
+                    "Reset the Vengeance Hall?", "This deletes your points, rank, Blood Debts, rivals, achievements, challenges and "
+                    .. "Chronicle on %s. Your Grudge List, logs and totals stay. You can't undo this.", "Reset It", vengeance.Reset),
+                Action("Fresh start", "Logs, totals, characters and settings of every ruleset. Grudge List and Vengeance Hall stay.",
+                    "Fresh Start (Keep Grudges)", "Make a fresh start?", "This deletes logs, totals, characters and settings on every "
+                    .. "ruleset, not just %s. Your Grudge List and Vengeance Hall stay.", "Start Over", maintenance.FreshStart),
+                Action("Everything", "All of the above and your Grudge List, on every ruleset. You can't undo this.", "Delete Everything",
+                    "Delete everything?", "This deletes your Grudge List, Vengeance Hall, logs, totals and settings on every ruleset, "
+                    .. "not just %s. You can't undo this.", "Delete It All", maintenance.PurgeAll),
+            }, extra = function(page, y)
+                widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 18, y - 16, 590)
+                    :SetText("These buttons only touch GrudgeHyper. Blizzard's damage meter keeps its own data.")
+            end },
+            { id = "about", label = "About", rows = {}, extra = BuildAbout },
+        }
+    end
+
+    local function BuildRow(page, entry, y)
+        local height = entry.isTall and TALL_ROW_HEIGHT or ROW_HEIGHT
+        local row = CreateFrame("Frame", nil, page)
+        row:SetSize(PAGE_WIDTH - 12, height)
+        row:SetPoint("TOPLEFT", page, "TOPLEFT", 6, y)
+        widgets.CreateText(row, "GameFontNormal", "TOPLEFT", row, "TOPLEFT", 12, -7, 360):SetText(entry.label)
+        local text = widgets.CreateWrappedText(row, "GameFontHighlightSmall", 12, -24, 360)
+        text:SetTextColor(0.72, 0.67, 0.58)
+        local line = row:CreateTexture(nil, "BORDER")
+        line:SetSize(PAGE_WIDTH - 36, 1)
+        line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 12, 0)
+        line:SetColorTexture(0.76, 0.58, 0.24, 0.16)
+        local isDynamic = type(entry.text) == "function"
+        if not isDynamic then text:SetText(entry.text) end
+        local show = controls[entry.kind](row, entry)
+        return y - height, function()
+            if isDynamic then text:SetText(entry.text()) end
+            if show then show() end
+        end
+    end
+
+    local function BuildPage(page)
+        local frame = CreateFrame("Frame", nil, panel)
+        frame:SetSize(PAGE_WIDTH, PAGE_HEIGHT + 32)
+        frame:SetPoint("TOPLEFT", panel, "TOPLEFT", PAGE_X, 0)
+        Shared.CreateHeading(widgets, frame, 0, 0, PAGE_WIDTH, page.label:upper())
+        local inset = Shared.CreatePanel(widgets, frame, 0, -32, PAGE_WIDTH, PAGE_HEIGHT)
+        local y, list = -6, {}
+        for _, entry in ipairs(page.rows) do
+            y, list[#list + 1] = BuildRow(inset, entry, y)
+        end
+        if page.extra then list[#list + 1] = page.extra(inset, y) end
+        frames[page.id], refreshers[page.id] = frame, list
     end
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
-        BuildRulesetPane()
-        BuildBadgePane()
-        BuildAlertsPane()
-        BuildDataPane()
+        BuildPages()
+        Shared.CreateHeading(widgets, panel, 0, 0, MENU_WIDTH, "SETTINGS")
+        local menu = Shared.CreatePanel(widgets, panel, 0, -32, MENU_WIDTH, PAGE_HEIGHT)
+        for i, page in ipairs(pages) do
+            local row = widgets.CreateSelectButton(menu, MENU_WIDTH - 12, MENU_ROW, function()
+                view.configPage = page.id
+                tab.Refresh()
+            end)
+            row:SetPoint("TOPLEFT", menu, "TOPLEFT", 6, -8 - (i - 1) * (MENU_ROW + 4))
+            row.text:SetFontObject("GameFontNormal")
+            row.text:SetText(page.label)
+            menuRows[page.id] = row
+            BuildPage(page)
+        end
         return panel
     end
 
-    local function CharacterLines(ruleset)
-        local characters, lines = servers.Characters(), {}
-        for i = 1, math.min(#characters, 5) do
-            local character = characters[i]
-            lines[i] = string.format("%s, %s", character.name, ns.Theme.LevelAndClass(character.level, character.class))
-        end
-        return #lines > 0 and table.concat(lines, "\n") or ("No characters on " .. ruleset .. " yet.")
-    end
-
     function tab.Refresh()
-        local ruleset, lifetime = servers.ActiveKey(), servers.Stats()
-        rulesetStatus:SetText(string.format("Playing on |cffe8b85a%s|r (%s)", ruleset,
-            rulesets.IsManual() and "your choice" or "detected"))
-        characterStatus:SetText("Current character: " .. servers.CharacterLabel(servers.OwnCharacterName()))
-        rulesetField.SetLabel(ruleset)
-        characterList:SetText(CharacterLines(ruleset))
-        for key, box in pairs(checkboxes) do
-            box:SetChecked(settings.Get(key) == true)
+        for id, frame in pairs(frames) do
+            local isShown = id == view.configPage
+            frame:SetShown(isShown)
+            menuRows[id]:SetSelected(isShown)
+            if isShown then menuRows[id].text:SetTextColor(1, 0.95, 0.80) else menuRows[id].text:SetTextColor(0.94, 0.76, 0.40) end
         end
-        soundField.SetLabel(sounds.Preset().label)
-        for _, option in ipairs(BADGE_SIDES) do
-            if option.value == settings.Get("targetBadgeSide") then sideField.SetLabel(option.label) end
-        end
-        sizeSlider:SetValue(settings.Number("targetBadgeSize"))
-        ShowBadgeSize(settings.Number("targetBadgeSize"))
-        pinSlider:SetValue(settings.Number("mapPinSize"))
-        ShowPinSize(settings.Number("mapPinSize"))
-        lifetimeText:SetText(string.format("Lifetime record: %s", ns.Theme.ColoredRecord(lifetime.totalKills, lifetime.totalDeaths)))
-        local retention = settings.Number("historyRetentionSeconds")
-        retentionSlider:SetValue(retention)
-        ShowRetention(retention)
-        panel.statusText:SetText(string.format("Ruleset: %s  |  Version %s", ruleset, ns.VERSION))
+        for _, show in ipairs(refreshers[view.configPage]) do show() end
+        panel.statusText:SetText(string.format("Ruleset: %s  |  Version %s", servers.ActiveKey(), ns.VERSION))
     end
 
     return tab

@@ -340,6 +340,56 @@ Assets.IC_PIN_DEATH = ICON .. "Map\\PinDeath"
 -- Dimensions: 64 x 64
 Assets.IC_PIN_ENEMY = ICON .. "Map\\PinEnemy"
 
+-- Dossiers: the large buttons ----------------------------------------------------------------------------
+
+local GRUDGE = ns.MEDIA_PATH .. "GrudgeList\\"
+
+-- Large, thick button for a fantasy game: a heavy raised slab of dark oxblood red enamel, set in a broad beveled frame of
+-- aged gold that is about 10 pixels wide. It looks massive, with a light upper edge and a dark lower edge.
+-- Its four corners are cut off diagonally. All ornaments are in the left and right quarter of the image: one
+-- small gold rivet in the middle of each short side. The middle half is plain and even, because it is stretched and light
+-- text lies on it. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. The slab
+-- fills the full width and height of the image and is seen straight from the front. Transparent background outside of the
+-- cut corners, no shadow. No text, no symbols, no gems.
+-- Dimensions: 256 x 128
+Assets.BT_ACTION = GRUDGE .. "Button"
+
+-- The same large button while the mouse is over it: exactly the same shape, frame and rivets, but the enamel is a brighter,
+-- warm red that glows from inside, and the gold frame shines.
+-- Its four corners are cut off diagonally. All ornaments are in the left and right quarter of the image: one
+-- small gold rivet in the middle of each short side. The middle half is plain and even, because it is stretched and light
+-- text lies on it. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. The slab
+-- fills the full width and height of the image and is seen straight from the front. Transparent background outside of the
+-- cut corners, no shadow. No text, no symbols, no gems.
+-- Dimensions: 256 x 128
+Assets.BT_ACTION_HOVER = GRUDGE .. "ButtonHover"
+
+-- Emblem for a fantasy game that stands for mercy: a white dove with both wings spread wide and raised, its head turned to
+-- the left. Main colors white and pale gold.
+-- One of a set of three emblems with the same style: a flat, bold heraldic symbol like on a banner, seen straight from the
+-- front, with a thick black outline and only two or three large areas of color. Hand-painted dark fantasy
+-- game art in the style of World of Warcraft. Its outline alone tells what it is, even at 36 x 36 pixels on dark red. No
+-- small details, no scenery. It fills 95 percent of the image and is centered. Transparent background, nothing
+-- behind the symbol, no glow, no text.
+-- Dimensions: 64 x 64
+Assets.GL_PARDON = GRUDGE .. "Pardon"
+
+-- Emblem for a fantasy game that stands for an enemy marked by a blood oath: a thick violet crosshair, one ring with four
+-- short, pointed bars at the top, bottom, left and right, and one large bright red drop of blood in its middle. Main colors
+-- violet and red.
+-- One of a set of three emblems with the same style: a flat, bold heraldic symbol like on a banner, seen straight from the
+-- front, with a thick black outline and only two or three large areas of color. Hand-painted dark fantasy
+-- game art in the style of World of Warcraft. Its outline alone tells what it is, even at 36 x 36 pixels on dark red. No
+-- small details, no scenery. It fills 95 percent of the image and is centered. Transparent background, nothing
+-- behind the symbol, no glow, no text.
+-- Dimensions: 64 x 64
+Assets.GL_PACT = GRUDGE .. "PactTarget"
+
+-- Emblem for a fantasy game that stands for a guild hunting an enemy: an arrow seen from a dramatic rear POV, flying at high speed directly toward a fleeing, running person silhouette in front of it, with glowing red eyes. Main colors gold and dark charcoal.
+-- One of a set of three emblems with the same style: a flat, bold heraldic symbol like on a banner, seen straight from the front, with a thick black outline and only two or three large areas of color. Hand-painted dark fantasy game art in the style of World of Warcraft. Its outline alone tells what it is, even at 36 x 36 pixels on dark red. No small details, no scenery. It fills 95 percent of the image and is centered. Transparent background, nothing behind the symbol, no glow, no text.
+-- Dimensions: 64 x 64
+Assets.GL_HUNT = GRUDGE .. "GuildHunt"
+
 -- World map markers --------------------------------------------------------------------------------------
 
 local MAP = ns.MEDIA_PATH .. "Map\\"

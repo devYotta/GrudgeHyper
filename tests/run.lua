@@ -131,7 +131,7 @@ local function Hovered(world, title)
     error("no visible tooltip '" .. title .. "'", 2)
 end
 local function TurnOffGuild(world)
-    world:Slash("/ghyper", "guild"); Bookmark(world, "config"); Hovered(world, "Guild Sharing"):Click(); world:Advance(1); Bookmark(world, "guild"); world:Advance(1)
+    world:Slash("/ghyper", "guild"); Bookmark(world, "config"); world:Button("Guild & Sharing"):Click(); Hovered(world, "Guild sharing"):Click(); world:Advance(1); Bookmark(world, "guild"); world:Advance(1)
 end
 local function NoErrors(world)
     Equal(#world.errors, 0, "reported errors (" .. tostring(world.errors[1]) .. ")")
@@ -184,8 +184,8 @@ end
 local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
-    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true,
-    shareKindred = true, kindredNoticeShown = true, kindredWindow = true, kindredSound = true, pactInvites = true, pactSound = true, mapPinSize = true, minMapPinSize = true, maxMapPinSize = true }
+    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true, killScreenshot = true,
+    shareKindred = true, kindredNoticeShown = true, kindredWindow = true, kindredSound = true, pactInvites = true, pactSound = true, windowSize = true, minWindowSize = true, maxWindowSize = true, mapPinSize = true, minMapPinSize = true, maxMapPinSize = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
@@ -273,7 +273,7 @@ local function CheckPage(name, open, values)
 end
 local function Section(label) return function(w) Bookmark(w, "vengeance"); Click(w, label) end end
 CheckPage("Overview", Section("Overview"), { "HONORABLE KILLS", "OPEN BLOOD DEBTS", "Next rank: ", "Frosty-Razor", "0K / 1D", "Settle your first Blood Debt." })
-CheckPage("Blood Debts", Section("Blood Debts"), { "Pardon Rival", "Bounty: |cffff6655", "First fight: " })
+CheckPage("Blood Debts", Section("Blood Debts"), { "Pardon", "Pact Target", "Guild Hunt", "Bounty: |cffff6655", "First fight: " })
 CheckPage("Hall of Nemeses", Section("Hall of Nemeses"), { "Nemesis score: ", "2K / 2D" })
 CheckPage("Achievements", Section("Achievements"), { "Get 100 honorable kills.", "3 / 100" })
 CheckPage("Chronicle", Section("Chronicle"), { "You won your first fight against Stranger", "You settled 2 Blood Debts with Stabby" })
@@ -293,7 +293,14 @@ Test("dossiers: the class icon stands before the name", function()
 end)
 
 CheckPage("Grudge List", function(w) Bookmark(w, "grudge") end, { "Level 60 Rogue", "ganked me at the bridge", "named in 2 death recaps", "Showing 1 of 1 grudges" })
-CheckPage("Settings", function(w) Bookmark(w, "config") end, { "Remember seen players for 10 min", "Playing on |cffe8b85aPVP|r", "Hero, Level 60 Mage" })
+for name, texts in pairs({
+    General = { "Playing on |cffe8b85aPVP|r", "Hero, Level 60 Mage", "Lifetime record: " }, ["Alerts & Sounds"] = { "Alert sound", "Sound when a grudge kills you" },
+    ["Target Badge"] = { "Position", "80%" }, ["Kill Banner"] = { "Trophy screenshots" }, ["Vengeance Hall"] = { "Rank-up sound" },
+    ["Guild & Sharing"] = { "Rally window" }, Bloodbound = { "Pact invitations" }, ["Saved Data"] = { "Remember seen players", "10 min" },
+    About = { "keeps score until you get even", "Version 1.0.0-alpha", "Fair play" },
+}) do
+    CheckPage("Settings, " .. name, function(w) Bookmark(w, "config"); w:Button(name):Click() end, texts)
+end
 
 -- New addon only ------------------------------------------------------------------------------------
 
@@ -435,8 +442,8 @@ Test("Overview: at most five debt rows, the last one opens the full list", funct
         end
     end
     world:Advance(1); Click(world, "View all 7 Blood Debts")
-    True(Shows(world, "Pardon Rival"), "Blood Debts opened")
-    Click(world, "Overview"); Click(world, "10 VP"); True(Shows(world, "Pardon Rival"), "debt row opens its rival")
+    True(Shows(world, "Guild Hunt"), "Blood Debts opened")
+    Click(world, "Overview"); Click(world, "10 VP"); True(Shows(world, "Guild Hunt"), "debt row opens its rival")
     NoErrors(world)
 end)
 
@@ -484,7 +491,7 @@ Test("grudge tab: filters offer real values, search, edit note, remove", functio
     world.env.GrudgeHyperNoteEditBox:SetText("new reason"); Click(world, "Save Grudge")
     Equal(Server(world).grudgeList["foec-razor"].note, "new reason")
     Equal(#Server(world).grudgeList["foec-razor"].notes, 2, "note history")
-    world:Advance(1); Click(world, "Forgive and Remove")
+    world:Advance(1); Click(world, "Pardon")
     Equal(Server(world).grudgeList["foec-razor"], nil)
     NoErrors(world)
 end)
@@ -531,7 +538,7 @@ Test("ruleset: follows the server of the character", function()
     end
     -- A choice lasts on the kind of server it was made on.
     local world, db = Login({ false, true }, nil)
-    world:Slash("/ghyper", ""); Bookmark(world, "config"); Click(world, "Ruleset:"); Click(world, "HARDCORE"); Equal(db.lastServer, "HARDCORE")
+    world:Slash("/ghyper", ""); Bookmark(world, "config"); Click(world, db.lastServer); Click(world, "HARDCORE"); Equal(db.lastServer, "HARDCORE")
     local _, again = Login({ false, true }, db, true); Equal(again.lastServer, "HARDCORE"); Equal(again.manualServerOverride, true)
     local _, other = Login({ true }, again); Equal(other.lastServer, "PVP"); Equal(other.manualServerOverride, false)
     world = Login({}, { schema = 2, lastServer = "PVP", manualServerOverride = true, servers = {} }); Equal(DB(world).lastServer, "PVE", "a choice from an older version")
@@ -543,20 +550,30 @@ Test("config: every option is saved and takes effect", function()
     Target(world, Enemy("Stabby")); world:Slash("/grudge", "x")
     True(world.env.GrudgeHyperTargetBadge.shown, "badge shown")
     world:Slash("/ghyper", ""); Bookmark(world, "config")
-    local boxes = 0
-    for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" then boxes = boxes + 1; widget:Click() end end
-    Equal(boxes, 24, "checkboxes, one of them for guild masters")
-    local changed, defaults = 0, world.ns.DEFAULTS
-    for key, value in pairs(DB(world).config) do if value ~= defaults[key] then changed = changed + 1 end end
-    Equal(changed, 19, "changed settings, and the two notices")
+    -- Every setting that can be on or off has a box here. From the last to the first, because some need an earlier one.
+    local defaults = world.ns.DEFAULTS
+    for _, page in ipairs({ "General", "Alerts & Sounds", "Target Badge", "Kill Banner", "Vengeance Hall", "Guild & Sharing", "Bloodbound" }) do
+        Click(world, page)
+        for i = #world.widgets, 1, -1 do
+            local widget = world.widgets[i]
+            if widget.kind == "CheckButton" and widget:IsVisible() then True(widget:Click(), page) end
+        end
+    end
+    for key, value in pairs(defaults) do
+        if type(value) == "boolean" then True(DB(world).config[key] ~= value, key .. " can't be changed") end
+    end
+    Click(world, "Kill Banner"); local usable = 0
+    for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() and not widget.disabled then usable = usable + 1 end end
+    Equal(usable, 2, "without the banner, its sound and voice are off")
+    Click(world, "Alerts & Sounds")
     True(not world.env.GrudgeHyperTargetBadge.shown, "badge hidden")
     True(not world.env.GrudgeHyperMinimapButton.shown, "minimap button hidden")
     world.env.GrudgeHyperRetentionSlider:SetValue(305)
     Equal(DB(world).config.historyRetentionSeconds, 300)
-    Click(world, "Alert sound:"); Click(world, "Arena Bell")
+    Click(world, "Marked"); Click(world, "Arena Bell")
     Equal(DB(world).config.soundPreset, "duel_gong")
     Bookmark(world, "grudge"); Bookmark(world, "config"); True(Shows(world, "Arena Bell"), "chosen sound shown")
-    Click(world, "Ruleset:"); Click(world, world.ns.Rulesets.ALL[2])
+    Click(world, "General"); Click(world, "PVP"); Click(world, world.ns.Rulesets.ALL[2])
     Equal(DB(world).lastServer, world.ns.Rulesets.ALL[2]); Equal(DB(world).manualServerOverride, true)
     Click(world, "Detect Automatically")
     Equal(DB(world).lastServer, "PVP"); Equal(DB(world).manualServerOverride, false)
@@ -565,13 +582,57 @@ Test("config: every option is saved and takes effect", function()
     NoErrors(world)
 end)
 
+Test("dossiers of rivals: note, pact target and nomination, like on the Grudge List", function()
+    for _, page in ipairs({ "Blood Debts", "Hall of Nemeses" }) do
+        local world = New(); PlayEvening(world, "/ghyper"); world:Slash("/ghyper", "vengeance"); Click(world, page)
+        local _, why = Hovered(world, "Guild Hunt"); True(why ~= "" and not why:find("a nomination is final", 1, true), why)
+        _, why = Hovered(world, "Pact Target"); True(why:find("You need a pact", 1, true), why)
+        True(not world:Button("Pact Target"):Click()); True(not world:Button("Guild Hunt"):Click())
+        world:Slash("/ghyper", "guild demo"); world:Slash("/ghyper", "bloodbound demo"); Bookmark(world, "vengeance"); Click(world, page); world:Advance(1)
+        for _, id in ipairs(world:VisibleText(Frame(world))) do CheckWording(id, page) end
+        Click(world, "Guild Hunt"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1); Bookmark(world, "vengeance"); Click(world, page)
+        True(not world:Button("Guild Hunt"):Click(), "nominated"); _, why = Hovered(world, "Guild Hunt"); True(why:find("one nomination at a time", 1, true), why)
+        Click(world, "Pact Target"); world.env.GrudgeHyperReasonEditBox:SetText("Test"); Click(world, "Name Target"); world:Advance(1); Bookmark(world, "vengeance"); Click(world, page)
+        True(not world:Button("Pact Target"):Click(), "named"); _, why = Hovered(world, "Pact Target"); True(why:find("already a pact target", 1, true), why)
+        world:HoverAll(Frame(world)); NoErrors(world)
+    end
+end)
+
+Test("window: size slider, menus and dialogs, command, screen limit", function()
+    local world = New(); world:Slash("/ghyper", ""); Bookmark(world, "config")
+    local frame, slider = Frame(world), world.env.GrudgeHyperWindowSizeSlider
+    Equal(frame:GetScale(), 1); slider:SetValue(121); Equal(frame:GetScale(), 1, "not while dragging"); True(Shows(world, "120%"))
+    slider:Run("OnMouseUp"); Equal(DB(world).config.windowSize, 120); Equal(frame:GetScale(), 1.2)
+    -- A menu is as large as the window, and so is a dialog.
+    Click(world, "PVP"); local menu; for _, widget in ipairs(world.widgets) do if widget.kind == "Frame" and widget.parent == world.env.UIParent and widget:IsVisible() and widget:GetScale() == 1.2 and widget ~= frame then menu = widget end end
+    True(menu, "menu"); Click(world, "Saved Data"); Click(world, "Clear History"); Equal(world.env.GrudgeHyperConfirmDialog:GetScale(), 1.2)
+    world:Slash("/ghyper", "size 85"); Equal(frame:GetScale(), 0.85); Equal(world.env.GrudgeHyperConfirmDialog:GetScale(), 0.85); True(ChatHas(world, "Window size: 85%"))
+    world:Slash("/ghyper", "size 500"); Equal(DB(world).config.windowSize, 130); world:Slash("/ghyper", "size 1"); Equal(DB(world).config.windowSize, 70); world:Slash("/ghyper", "size"); True(ChatHas(world, "Window size: 70%"))
+    -- Never larger than the screen.
+    world.env.UIParent:SetSize(1200, 622.6); world:Slash("/ghyper", "size 130"); True(math.abs(frame:GetScale() - 1.1) < 0.001, tostring(frame:GetScale()))
+    DB(world).config.windowSize = "big"; world.env.UIParent:SetSize(0, 0); world:Slash("/ghyper", ""); world:Slash("/ghyper", ""); Equal(frame:GetScale(), 1); NoErrors(world)
+end)
+
+Test("window: every background follows the opacity slider, texts and buttons don't", function()
+    local world = New(function(w) w.HasFile = function() return true end end); world:Slash("/ghyper", "")
+    local function Alphas()
+        local list = {}
+        for _, widget in ipairs(world.widgets) do if widget.kind == "Texture" and tostring(widget.texture):find("Panel", 1, true) then list[#list + 1] = widget.alpha or 1 end end
+        return list
+    end
+    True(#Alphas() > 5, "panels"); world.env.GrudgeHyperOpacitySlider:SetValue(1); for _, alpha in ipairs(Alphas()) do Equal(alpha, 1, "solid") end
+    world.env.GrudgeHyperOpacitySlider:SetValue(0.45); for _, alpha in ipairs(Alphas()) do True(alpha < 0.2, "faded") end
+    for _, widget in ipairs(world.widgets) do if widget.kind == "FontString" then True((widget.alpha or 1) == 1, "text") end end
+    NoErrors(world)
+end)
+
 Test("data management: clear, fresh start, purge, reset vengeance, pardon", function()
     local world = New()
     PlayEvening(world, "/ghyper")
-    world:Slash("/ghyper", "vengeance"); Click(world, "Blood Debts"); Click(world, "Pardon Rival"); Click(world, "Pardon")
+    world:Slash("/ghyper", "vengeance"); Click(world, "Blood Debts"); Click(world, "Pardon"); world.env.GrudgeHyperConfirmDialog.accept:Click()
     Equal(Server(world).vengeance.profile.stats.pardonedDebts > 0, true, "pardoned")
     world:Slash("/ghyper", "clear"); Equal(#Server(world).kills, 3, "clear needs confirmation")
-    Bookmark(world, "config"); Click(world, "Clear History"); Click(world, "Clear It")
+    Bookmark(world, "config"); Click(world, "Saved Data"); Click(world, "Clear History"); Click(world, "Clear It")
     local server = Server(world)
     Equal(#server.kills + #server.deaths + #server.combatSessions + Count(DB(world).manualHistory), 0, "logs left")
     Equal(server.stats.totalKills, 3, "lifetime kills kept")
@@ -655,7 +716,7 @@ end)
 Test("alert sound: an older stop timer does not cut a newer sound", function()
     local world = New()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
-    Click(world, "Alert sound:"); Click(world, "War Horn"); world.sounds, world.handle = {}, 0
+    Click(world, "Alerts & Sounds"); Click(world, "Marked"); Click(world, "War Horn"); world.sounds, world.handle = {}, 0
     Click(world, "Test Sound"); world:Advance(2); Click(world, "Test Sound"); world:Advance(2)
     Equal(world.sounds[#world.sounds], 8458, "second sound still playing")
     world:Advance(2)
@@ -742,6 +803,23 @@ Test("kill banner: grudges and revenge only, points count up, the next one waits
     -- A failing banner never stops the kill from being counted.
     world = New(); Target(world, foe); world:Slash("/grudge", "x"); world.ns.Icons.KILL_EMBLEMS.GRUDGE = {}
     HonorKill(world, "Foe-Razor"); Equal(Server(world).stats.totalKills, 1); True(world.env.GrudgeHyperToast:IsVisible(), "text instead")
+end)
+
+Test("trophy screenshot: test command, missing function, refused by the game", function()
+    local world = New(); local shots = 0
+    world:Slash("/ghyper", "screenshot"); world:Advance(5); True(not ChatHas(world, "Trophy screenshot"), "no such function: nothing is said"); NoErrors(world)
+    world.env.Screenshot = function() shots = shots + 1 end; DB(world).config.killScreenshot = false
+    world:Slash("/ghyper", "banner"); world:Advance(6); Equal(shots, 0, "no picture of a preview")
+    world:Slash("/ghyper", "screenshot"); Equal(world.env.GrudgeHyperKillBanner.titleText:GetText(), "HUNT TARGET SLAIN"); world:Advance(5); Equal(shots, 1); True(ChatHas(world, "Trophy screenshot saved"))
+    world.env.Screenshot = function() error("blocked") end; world:Slash("/ghyper", "screenshot"); world:Advance(5); NoErrors(world)
+    -- Pact targets as well, also without the banner; and nothing when switched off.
+    for _, isOn in ipairs({ true, false }) do
+        local pact = New(); shots = 0; pact.env.Screenshot = function() shots = shots + 1 end
+        DB(pact).config.killBannerEnabled, DB(pact).config.killScreenshot = false, isOn
+        pact.pactTargets.FindOpen = function(name) return name:find("Oath", 1, true) and { by = "Mira", slot = 1, byKey = "mira" } or nil end
+        HonorKill(pact, "Nobody-Razor"); HonorKill(pact, "Oath-Razor"); pact:Advance(5); Equal(shots, isOn and 1 or 0); NoErrors(pact)
+        True(not (pact.env.GrudgeHyperKillBanner and pact.env.GrudgeHyperKillBanner:IsVisible()))
+    end
 end)
 
 Test("own sounds: old defaults are replaced once, choices are kept", function()
@@ -897,21 +975,21 @@ Test("target badge: size and position follow the settings", function()
     local badge = world.env.GrudgeHyperTargetBadge
     badge.SetPoint = function(_, ...) place = { ... } end
     badge.SetScale = function(_, value) scale = value end
-    world:Slash("/ghyper", ""); Bookmark(world, "config")
+    world:Slash("/ghyper", ""); Bookmark(world, "config"); Click(world, "Target Badge")
     -- Distance from a corner of the target frame to the middle of the socket, in the frame's units.
     local function At(point, corner, x, y)
         Equal(place[1], point); Equal(place[3], corner)
         local socket = place[4] + (point == "LEFT" and 29.5 or -29.5)
         Equal(string.format("%.1f %.1f", socket * scale, place[5] * scale), string.format("%.1f %.1f", x, y), point .. " of " .. corner)
     end
-    Click(world, "Position:"); Click(world, "Left"); Equal(scale, 0.8, "default size"); At("RIGHT", "TOPLEFT", 18 - 19.2, -47)
-    Click(world, "Position:"); Click(world, "Above"); At("RIGHT", "TOPRIGHT", -55, 15.2)
+    Click(world, "Right"); Click(world, "Left"); Equal(scale, 0.8, "default size"); At("RIGHT", "TOPLEFT", 18 - 19.2, -47)
+    Click(world, "Left"); Click(world, "Above"); At("RIGHT", "TOPRIGHT", -55, 15.2)
     world.env.TargetFrame.buffsOnTop = true; Target(world, foe); At("RIGHT", "TOPRIGHT", -55, 61.2)
-    Click(world, "Position:"); Click(world, "Below"); At("LEFT", "TOPRIGHT", -19.8, -116.2)
+    Click(world, "Above"); Click(world, "Below"); At("LEFT", "TOPRIGHT", -19.8, -116.2)
     cvar = true; Target(world, foe); At("LEFT", "TOPRIGHT", -19.8, -162.2)
-    Click(world, "Position:"); Click(world, "Right"); At("LEFT", "TOPRIGHT", 3.2, -38)
+    Click(world, "Below"); Click(world, "Right"); At("LEFT", "TOPRIGHT", 3.2, -38)
     world.env.GrudgeHyperBadgeSizeSlider:SetValue(51); Equal(DB(world).config.targetBadgeSize, 50); Equal(scale, 0.5); At("LEFT", "TOPRIGHT", -4, -38)
-    True(Shows(world, "Size: 50%"), "label")
+    True(Shows(world, "50%"), "label")
     -- Nobody targeted: changing a setting shows a preview.
     Target(world, nil); True(not badge.shown); world.env.GrudgeHyperBadgeSizeSlider:SetValue(100); True(badge.shown, "preview"); world:Advance(7); True(not badge.shown, "preview ends")
     DB(world).config.targetBadgeSide, DB(world).config.targetBadgeSize = "NOWHERE", "big"; Target(world, foe); At("LEFT", "TOPRIGHT", 3.2, -38); NoErrors(world)
@@ -1584,7 +1662,7 @@ Test("guild: nominate, hunt, help and score, the same for every member", functio
     -- The nominator's own kill pays nothing, a friend cannot be nominated, and the Grudge List works too.
     net.Nominate(1, net.Unit(2)); True(ChatHas(net.worlds[1], "Target a player of the enemy faction first."))
     local second = Enemy("Sly", { level = 52 }); Target(net.worlds[1], second); net.worlds[1]:Slash("/grudge", "x"); net.worlds[1]:Slash("/ghyper", "")
-    Bookmark(net.worlds[1], "grudge"); Click(net.worlds[1], "Nominate in Guild"); net.worlds[1].env.GrudgeHyperConfirmDialog.accept:Click(); net.Step(8); net.Kill(1, second); net.Step(8)
+    Bookmark(net.worlds[1], "grudge"); Click(net.worlds[1], "Guild Hunt"); net.worlds[1].env.GrudgeHyperConfirmDialog.accept:Click(); net.Step(8); net.Kill(1, second); net.Step(8)
     True(ChatHas(net.worlds[1], "You nominated them yourself this month, so you get no guild points.")); Equal(net.Points(5, "Hero Dawn"), 0)
     -- Eight levels lower: half.
     local third = Enemy("Weak", { level = 52 }); net.Nominate(1, third); net.Step(8); net.Kill(4, third); net.Step(8); Equal(net.Points(2, "Rexxar Wild"), 5)
@@ -1598,9 +1676,12 @@ Test("kill banner: a kill from The Hunt has its own, while kills count", functio
     local net = GuildNet({ "Hero Dawn", "Jaina Frost", "Thrall Stone", "Rexxar Wild" })
     local function Banner(i) return net.worlds[i].env.GrudgeHyperKillBanner end
     net.Nominate(1, Enemy("Gank")); net.Nominate(3, Enemy("Mine")); net.Step(8); Equal(#net.Summary(2).list, 2)
-    net.Kill(2, Enemy("Gank")); Equal(Banner(2).titleText:GetText(), "HUNT TARGET SLAIN", "without a grudge of the killer")
+    local shots = {}
+    for i = 1, 4 do shots[i] = 0; net.worlds[i].env.Screenshot = function() shots[i] = shots[i] + 1 end end
+    HonorKill(net.worlds[2], "Nobody-Razor"); net.Step(5); Equal(shots[2], 0, "no picture of an ordinary kill")
+    net.Kill(2, Enemy("Gank")); Equal(shots[2], 0, "not before the banner is open"); Equal(Banner(2).titleText:GetText(), "HUNT TARGET SLAIN", "without a grudge of the killer")
     True(Banner(2).subText:GetText():find("Nominated by Hero Dawn. Your guild is avenged.", 1, true), Banner(2).subText:GetText())
-    net.Step(15); Equal(#net.Summary(2).list, 1, "off the list"); True(not (Banner(1) and Banner(1).shown), "only the killer sees it")
+    net.Step(15); Equal(#net.Summary(2).list, 1, "off the list"); Equal(table.concat(shots, ","), "0,1,0,0", "only the killer, once"); True(ChatHas(net.worlds[2], "Trophy screenshot saved")); True(not (Banner(1) and Banner(1).shown), "only the killer sees it")
     net.Kill(3, Enemy("Mine")); True(Banner(3).subText:GetText():find("You put them on The Hunt, and you ended it.", 1, true), Banner(3).subText:GetText())
     -- With too few guildmates online the kill does not count, so it is an ordinary one.
     net.Step(15); net.Nominate(4, Enemy("Late")); net.Step(8); Equal(#net.Summary(1).list, 1)
@@ -1721,9 +1802,9 @@ Test("guild demo: works alone, saves and sends nothing", function()
         local sent = #world.outbox
         Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills")); True(Shows(world, "Penalties")); Click(world, "Month:"); world:Advance(1)
         world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "leaderboard") end
-        Click(world, "The Hunt"); local foe = Enemy("Practice"); Target(world, foe); Click(world, "Nominate Your Target"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1)
+        Click(world, "The Hunt"); local foe = Enemy("Practice"); Target(world, foe); True(not world:Button("Nominate Your Target")); world:Slash("/ghyper", "nominate"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1)
         True(Shows(world, "Nominated by you")); True(world.env.GrudgeHyperTargetBadge.shown, "badge")
-        True(Shows(world, "Locked")); True(not world:Button("Nominate Your Target"):Click(), "no free slot while one is active")
+        True(Shows(world, "Locked")); True(not world.wanted.CanNominate(nil, true), "no free slot while one is active")
         Target(world, Enemy("Vexa", { realm = "Gravewhisper" })); True(world.env.GrudgeHyperTargetBadge.heading:GetText() == "THE HUNT")
         world:HoverAll(Frame(world))
         for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "guild tab") end
@@ -1824,19 +1905,19 @@ end)
 Test("guild: nominations are asked first, final, and need a free slot", function()
     local net = GuildNet(); local hero = net.worlds[1]; local foe = Enemy("Gank")
     Target(hero, foe); hero:Slash("/grudge", "x"); hero:Slash("/ghyper", "guild"); Click(hero, "The Hunt"); local _, hint = Hovered(hero, "Empty Slot"); True(hint:find("Grudge List", 1, true))
-    Click(hero, "Empty Slot"); True(Shows(hero, "YOUR GRUDGES")); Click(hero, "Nominate in Guild")
+    Click(hero, "Empty Slot"); True(Shows(hero, "YOUR GRUDGES")); Click(hero, "Guild Hunt")
     -- Asked first; saying no changes nothing.
     local dialog = hero.env.GrudgeHyperConfirmDialog; local asked = table.concat(hero:VisibleText(dialog), " ")
     True(asked:find("Nominate Gank Razor?", 1, true)); True(asked:find("you can't take it back or change it", 1, true)); True(asked:find("2 nominations left", 1, true))
     for _, label in ipairs(hero:VisibleText(dialog)) do CheckWording(label, "nomination dialog") end
     dialog:Hide(); net.Step(8); Equal(#net.Summary(2).list, 0, "not without a yes"); True(Shows(hero, "YOUR GRUDGES"))
     -- Yes: nominated, and The Hunt opens.
-    Click(hero, "Nominate in Guild"); dialog.accept:Click(); net.Step(8); hero:Advance(1)
+    Click(hero, "Guild Hunt"); dialog.accept:Click(); net.Step(8); hero:Advance(1)
     True(Shows(hero, "YOUR NOMINATIONS THIS WEEK"), "back on The Hunt"); True(Shows(hero, "Gank Razor")); True(Shows(hero, "Locked")); True(not Shows(hero, "Empty Slot"))
     Click(hero, "Locked"); True(Shows(hero, "YOUR NOMINATIONS THIS WEEK"), "a locked slot does nothing"); True(not pcall(Hovered, hero, "Withdraw Nomination"), "final")
-    True(not hero:Button("Nominate Your Target"):Click(), "no free slot")
-    Bookmark(hero, "grudge"); True(not hero:Button("Nominate in Guild"):Click(), "no free slot")
-    local _, why = Hovered(hero, "Nominate in Guild"); True(why:find("one nomination at a time", 1, true), why)
+    True(not hero.wanted.CanNominate(nil, true), "no free slot")
+    Bookmark(hero, "grudge"); True(not hero:Button("Guild Hunt"):Click(), "no free slot")
+    local _, why = Hovered(hero, "Guild Hunt"); True(why:find("one nomination at a time", 1, true), why)
     -- Nobody takes it back, not even with a forged message.
     for i = 1, 5 do net.worlds[i]:Fire("CHAT_MSG_ADDON", "GrudgeHyper", ("1~EV~" .. math.floor(hero.now) .. "~2~WITHDRAW~Gank Razor"):gsub("~", "\t"), "GUILD", "Hero Dawn", "", 0, 0, "", 0) end
     net.Step(8); Equal(#net.Summary(2).list, 1, "still hunted")
@@ -1844,8 +1925,8 @@ Test("guild: nominations are asked first, final, and need a free slot", function
     net.Kill(2, foe); net.Step(10); Bookmark(hero, "guild"); True(Shows(hero, "Killed by Jaina Frost")); True(Shows(hero, "Empty Slot"))
     local second = Enemy("Sly"); net.Nominate(1, second); net.Step(8); net.Kill(2, second); net.Step(10)
     net.Nominate(1, Enemy("Third")); net.Step(8); net.Kill(2, Enemy("Third")); net.Step(10); hero:Advance(1)
-    True(not Shows(hero, "Empty Slot"), "all three used"); True(not Shows(hero, "Locked")); True(not hero:Button("Nominate Your Target"):Click())
-    Bookmark(hero, "grudge"); local _, used = Hovered(hero, "Nominate in Guild"); True(used:find("used your 3 nominations", 1, true), used)
+    True(not Shows(hero, "Empty Slot"), "all three used"); True(not Shows(hero, "Locked")); True(not hero.wanted.CanNominate(nil, true))
+    Bookmark(hero, "grudge"); local _, used = Hovered(hero, "Guild Hunt"); True(used:find("used your 3 nominations", 1, true), used)
     net.Finish()
 end)
 

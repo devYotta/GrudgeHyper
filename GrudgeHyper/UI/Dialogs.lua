@@ -7,6 +7,13 @@ function ns.CreateDialogs(deps)
     local widgets, grudges, identity, settings = deps.widgets, deps.grudges, deps.identity, deps.settings
     local noteDialog, confirmDialog, choiceDialog, reasonDialog
     local dialogs = {}
+    local created, scale = {}, 1
+
+    --- The size follows the main window.
+    function dialogs.SetScale(value)
+        scale = value
+        for _, dialog in ipairs(created) do dialog:SetScale(scale) end
+    end
 
     --- Background opacity follows the main window's slider.
     function dialogs.ApplyOpacity()
@@ -32,6 +39,8 @@ function ns.CreateDialogs(deps)
     local function CreateDialog(name, width, height, acceptWidth, cancelWidth)
         local dialog = CreateFrame("Frame", ns.FRAME_PREFIX .. name, UIParent, "BackdropTemplate")
         dialog:SetSize(width, height)
+        dialog:SetScale(scale)
+        created[#created + 1] = dialog
         dialog:SetPoint("CENTER")
         dialog:SetFrameStrata("DIALOG")
         widgets.MakeDraggable(dialog)

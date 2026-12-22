@@ -6,9 +6,11 @@ local HELP = {
     "Commands:",
     "/grudge \"note\" puts your target on the Grudge List",
     "/ghyper opens or closes the window, /ghyper vh goes straight to the Vengeance Hall",
+    "/ghyper size 100 sets the size of the window, from 70 to 130 percent",
     "/ghyper stats and /ghyper vp show your record and your rank",
     "/ghyper banner previews the kill banner, a different one each time. Pick one with a number:",
     "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Pact, 5 The Hunt, 6 Giant, 7 Nemesis, 8 Comeback",
+    "/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt",
     "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
     "/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned",
     "/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example",
@@ -68,10 +70,12 @@ function ns.CreateSlashCommands(deps)
 
     local COMMANDS = {
         stats = diagnostics.Stats,
+        size = function() window.SetSize() end,
         probe = diagnostics.Probe,
         log = diagnostics.Log,
         trace = diagnostics.ToggleTrace,
         banner = killBanner.Preview,
+        screenshot = killBanner.TestScreenshot,
         badge = badges.Preview,
         profile = deps.profilePanel.Run,
         guild = function() window.ShowTab("guild") end,
@@ -154,6 +158,8 @@ function ns.CreateSlashCommands(deps)
             window.Toggle()
         elseif COMMANDS[command] then
             COMMANDS[command]()
+        elseif command:match("^size %d+%%?$") then
+            window.SetSize(tonumber(command:match("%d+")))
         else
             for _, line in ipairs(HELP) do log.Print(line) end
         end

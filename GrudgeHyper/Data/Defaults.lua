@@ -40,6 +40,9 @@ ns.DEFAULTS = {
     minMapPinSize = 60,
     maxMapPinSize = 200,
     -- Window and minimap
+    windowSize = 100,         -- percent
+    minWindowSize = 70,
+    maxWindowSize = 130,
     minUiAlpha = 0.45,
     maxUiAlpha = 1.00,
     defaultUiAlpha = 0.94,
@@ -54,5 +57,6 @@ ns.DEFAULTS = {
     -- Kill banner
     killBannerEnabled = true,
     killBannerSound = true,
+    killScreenshot = true,    -- a picture of the user's own Hunt and pact kills
     killBannerVoice = true,   -- a spoken word together with the sound
 }

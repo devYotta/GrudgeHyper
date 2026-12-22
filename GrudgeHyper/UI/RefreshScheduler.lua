@@ -51,6 +51,13 @@ function ns.CreateRefreshScheduler(deps)
     for event, tabId in pairs(DIRTY_TABS) do
         bus.Subscribe(event, function() scheduler.MarkDirty(tabId) end)
     end
+    -- The buttons below a dossier depend on the guild's Hunt and on the pact.
+    for _, event in ipairs({ E.GUILD_DATA_CHANGED, E.PACT_CHANGED }) do
+        bus.Subscribe(event, function()
+            scheduler.MarkDirty("grudge")
+            scheduler.MarkDirty("vengeance")
+        end)
+    end
     bus.Subscribe(E.SETTING_CHANGED, function(key)
         if key == "vhShowChallenges" then scheduler.MarkDirty("vengeance") end
         if key == "shareGuild" then scheduler.MarkDirty("guild") end

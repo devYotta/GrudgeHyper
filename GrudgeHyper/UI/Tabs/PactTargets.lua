@@ -40,7 +40,7 @@ function ns.CreatePactNaming(deps)
         if units.IsOpposingPlayer("target") then
             naming.Ask(wanted.TargetEnemy(), index)
         else
-            deps.log.Print("Pick a player from your Grudge List and click \"Name in Pact\", or target an enemy player first.")
+            deps.log.Print("Pick a player from your Grudge List and click \"Pact Target\", or target an enemy player first.")
             view.ShowTab("grudge")
         end
     end

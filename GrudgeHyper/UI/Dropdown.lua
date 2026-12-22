@@ -11,8 +11,9 @@ local BORDER, BORDER_ACTIVE = { 0.50, 0.38, 0.18, 0.85 }, { 0.98, 0.78, 0.34, 1.
 
 --- Adds widgets.CreateDropdown to the widget library.
 function ns.InstallDropdown(widgets)
-    -- The list of choices below a field, or without one at the mouse. Clicking anywhere else closes it.
-    local function CreateMenu(field, width, onChoose, onClose)
+    -- The list of choices below a field, or without one at the mouse. Clicking anywhere else closes it. It is as large as
+    -- its owner, the field or the frame that was clicked.
+    local function CreateMenu(owner, field, width, onChoose, onClose)
         local menu, rows, options, current, offset = {}, {}, {}, nil, 0
         local catcher = CreateFrame("Frame", nil, UIParent)
         catcher:SetAllPoints(UIParent)
@@ -78,13 +79,14 @@ function ns.InstallDropdown(widgets)
             frame:SetSize(width, math.min(#options, MENU_MAX_ROWS) * MENU_ROW + 2 * MENU_PADDING + (scrolls and 16 or 0))
             more:SetText(scrolls and "Scroll for more" or "")
             Draw()
+            frame:SetScale(owner:GetEffectiveScale() / UIParent:GetEffectiveScale())
             catcher:Show()
             frame:Show()
         end
 
         function menu.MoveToMouse()
             local x, y = GetCursorPosition()
-            local scale = UIParent:GetEffectiveScale()
+            local scale = owner:GetEffectiveScale()
             frame:ClearAllPoints()
             frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 4, y / scale)
         end
@@ -95,7 +97,7 @@ function ns.InstallDropdown(widgets)
     --- A menu that opens at the mouse, for a right click. menu.Open(options), each { label, run }, or { label, isOff } for a
     --- line that cannot be clicked. owner: the menu closes when this frame is hidden.
     function widgets.CreateContextMenu(owner, width)
-        local menu = CreateMenu(nil, width, function(option) option.run() end, function() end)
+        local menu = CreateMenu(owner, nil, width, function(option) option.run() end, function() end)
         owner:HookScript("OnHide", menu.Hide)
         function menu.Open(options)
             menu.Hide()
@@ -155,7 +157,7 @@ function ns.InstallDropdown(widgets)
             widgets.SetBorderColor(field, (open or hovered) and BORDER_ACTIVE or BORDER)
             arrow:SetButtonState(open and "PUSHED" or "NORMAL")
         end
-        menu = CreateMenu(field, math.max(width, config.menuWidth or 0), function(option)
+        menu = CreateMenu(field, field, math.max(width, config.menuWidth or 0), function(option)
             field.SetLabel(option.label)
             config.onSelect(option.value, option.label)
         end, ShowState)
