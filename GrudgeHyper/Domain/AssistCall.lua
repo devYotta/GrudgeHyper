@@ -8,10 +8,54 @@ local AssistCall = {
     OFFER_SECONDS = 300,    -- after a death, the player can call this long
     CALL_SECONDS = 1200,    -- a call ends by itself
     JOIN_SECONDS = 300,     -- a helper has this long to join the caller's group
-    PAUSE_SECONDS = 7200,   -- between two calls of one player, whether somebody helped or not
+    PAUSE_SECONDS = 1800,   -- between two calls of one player to the guild, whether somebody helped or not
+    PACT_PAUSE_SECONDS = 300, -- the same for a pact
     KEEP_SECONDS = 120,     -- an ended call is remembered, so the kill that ended it can still be stored
+    HISTORY_SECONDS = 30 * 86400,
 }
 ns.AssistCall = AssistCall
+
+local RESULTS = { killed = true, canceled = true, expired = true }
+
+--- The well-formed entries of a saved history (Services/RallyHistory.lua) that are still kept: call ID -> entry
+function AssistCall.ReadHistory(saved, now)
+    local history = {}
+    for id, entry in pairs(type(saved) == "table" and saved or {}) do
+        if type(entry) == "table" and type(id) == "string" and type(entry.at) == "number" and now - entry.at < AssistCall.HISTORY_SECONDS
+            and type(entry.caller) == "string" and type(entry.enemy) == "string" then
+            local helpers = {}
+            for _, name in ipairs(type(entry.helpers) == "table" and entry.helpers or {}) do
+                if type(name) == "string" then helpers[#helpers + 1] = name end
+            end
+            history[id] = {
+                id = id, at = entry.at, caller = entry.caller, enemy = entry.enemy,
+                class = GuildBoard.ReadClass(type(entry.class) == "string" and entry.class or nil), level = tonumber(entry.level) or 0,
+                zone = type(entry.zone) == "string" and entry.zone or "", helpers = helpers, isOwn = entry.isOwn == true,
+                isAnswered = entry.isAnswered == true, killer = type(entry.killer) == "string" and entry.killer or nil,
+                result = RESULTS[entry.result] and entry.result or nil,
+            }
+        end
+    end
+    return history
+end
+
+--- Example entries. lines: { caller, seconds ago, enemy, class, level, zone, helpers, result, killer }. Name(who) returns
+--- a name; "me" is the user.
+function AssistCall.ExampleHistory(lines, Name, now)
+    local history = {}
+    for i, line in ipairs(lines) do
+        local entry = {
+            id = "demo:" .. i, at = now - line[2], caller = Name(line[1]), enemy = line[3], class = line[4], level = line[5], zone = line[6],
+            helpers = {}, result = line[8], killer = line[9] and Name(line[9]) or nil, isOwn = line[1] == "me",
+        }
+        for j, helper in ipairs(line[7]) do
+            entry.helpers[j] = Name(helper)
+            if helper == "me" then entry.isAnswered = true end
+        end
+        history[entry.id] = entry
+    end
+    return history
+end
 
 --- Position from three text fields, or nil. Map 0 means that the sender's position is not known.
 function AssistCall.ReadPosition(mapId, x, y)

@@ -50,6 +50,7 @@ function ns.CreateGuildRepository(deps)
             if type(call) == "table" and type(call.at) == "number" and calendar.Now() - call.at <= CALL_SECONDS then calls[id] = call end
         end
         store.calls = calls
+        store.rallies = ns.AssistCall.ReadHistory(store.rallies, calendar.Now())
         local standings = {}
         for key, entry in pairs(type(store.standings) == "table" and store.standings or {}) do
             if type(entry) == "table" and type(entry.name) == "string" and type(entry.points) == "number" and type(entry.unlocked) == "number"
@@ -81,7 +82,7 @@ function ns.CreateGuildRepository(deps)
     --- { events, seen, asked (month -> when the user was asked about payment), reports (for reviewers), ownReports,
     --- standings (member -> { name, points, unlocked, at }: Vengeance Points and achievements),
     --- calls (calls for help the user saw: call ID -> { at, isAccepted, isOver, isAvenged }), calledAt (member -> time of their last call),
-    --- told (calls the user was told about: call ID -> { at, isAnswered, isOver }) }
+    --- rallies (the history, see Services/RallyHistory.lua), told (calls the user was told about: call ID -> { at, isAnswered, isOver }) }
     function repo.Store()
         if demo then return demo end
         local server, guild = servers.Active(), units.Guild("player")
@@ -170,8 +171,8 @@ function ns.CreateGuildRepository(deps)
     function repo.IsDemoMaster() return demo ~= nil and demo.isMaster end
 
     --- Example events and reports that are never saved or sent. Nil returns to the real data.
-    function repo.SetDemo(events, reports, isMaster)
-        demo = events and { events = events, seen = {}, asked = {}, reports = reports, ownReports = {}, calls = {}, calledAt = {}, told = {},
+    function repo.SetDemo(events, reports, isMaster, rallies)
+        demo = events and { events = events, seen = {}, asked = {}, reports = reports, ownReports = {}, calls = {}, calledAt = {}, told = {}, rallies = rallies or {},
             standings = {}, isMaster = isMaster == true } or nil
         board = nil
     end

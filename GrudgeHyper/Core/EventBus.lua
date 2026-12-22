@@ -32,6 +32,11 @@ ns.Events = {
     GUILD_STANDINGS_CHANGED = "GUILD_STANDINGS_CHANGED", -- Vengeance Points or achievements of a guildmate changed
     GUILDS_MET_CHANGED = "GUILDS_MET_CHANGED",       -- a player told about their guild, or a search began or ended
     ASSIST_CHANGED = "ASSIST_CHANGED",               -- call or nil, isNew: a new call, or the user may call now
+    PACT_CHANGED = "PACT_CHANGED",                   -- what: "members", "targets", "invitations", "online" or "ended"
+    PACT_ASKED = "PACT_ASKED",                       -- { kind, id, from }: a member says that the user belongs to a pact, or that it is over
+    PACT_RALLY_CHANGED = "PACT_RALLY_CHANGED",       -- like ASSIST_CHANGED, for the pact
+    KINDRED_CHANGED = "KINDRED_CHANGED",             -- the players nearby, or their warnings
+    KINDRED_WARNING = "KINDRED_WARNING",             -- warning: a player nearby was killed just now
 }
 
 --- deps.onError(event, err): receives every subscriber error.

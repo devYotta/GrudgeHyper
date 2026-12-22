@@ -55,6 +55,9 @@ function W:Hide()
 end
 function W:SetShown(shown) assert(type(shown) == "boolean", "SetShown needs a boolean"); if shown then self:Show() else self:Hide() end end
 function W:IsShown() return self.shown end
+function W:GetScript(name) return self.scripts[name] end
+function W:IsOwned(owner) return self.shown and self.owner == owner end
+function W:IsMouseOver() return self.world.over == self end
 function W:SetScript(name, fn)
     if name == "OnUpdate" and not self.scripts[name] then table.insert(self.world.updated, self) end
     self.scripts[name] = fn
@@ -251,7 +254,7 @@ function Mock.NewWorld(start)
         NewTicker = function(seconds, fn) local t = { every = seconds, at = world.now + seconds, fn = fn }; table.insert(world.tickers, t); return t end,
     }
 
-    -- world.place = { mapId, x, y }; world.markers, world.invited and world.asked record what a click did.
+    -- world.place = { mapId, x, y }; world.invited and world.asked record what a click did.
     world.markers, world.invited, world.asked = {}, {}, {}
     env.C_Map = {
         GetBestMapForUnit = function(token) assert(token == "player"); return world.place and world.place[1] end,
@@ -310,10 +313,14 @@ function Mock.NewWorld(start)
     function world:Advance(seconds)
         for _ = 1, seconds * 4 do
             self.now = self.now + 0.25
+            local due -- run in the order they were started, like messages of one sender in the game
             for i = #self.timers, 1, -1 do
-                local timer = self.timers[i]
-                if timer.at <= self.now then table.remove(self.timers, i); timer.fn() end
+                if self.timers[i].at <= self.now then
+                    due = due or {}
+                    due[#due + 1] = table.remove(self.timers, i)
+                end
             end
+            for i = due and #due or 0, 1, -1 do due[i].fn() end
             for _, ticker in ipairs(self.tickers) do
                 if ticker.at <= self.now then ticker.at = ticker.at + ticker.every; ticker.fn() end
             end

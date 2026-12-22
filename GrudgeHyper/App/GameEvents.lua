@@ -3,6 +3,8 @@
 -- translated into one or two service calls; what happens next travels on the internal bus.
 local _, ns = ...
 
+local KINDRED_SECONDS = 10 -- how often the addon looks for players nearby
+
 --- Plumbing: one frame, guarded registration, isolated handlers. deps: log
 function ns.CreateGameEvents(deps)
     local log = deps.log
@@ -36,7 +38,8 @@ function ns.CreateGameEvents(deps)
 end
 
 --- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
----       layers, environment, sounds, minimap, messages, profiles, guildSync, assistDuty, moderation, rewards, profilePanel, database, clock, bus, log
+---       layers, environment, sounds, minimap, messages, profiles, guildSync, assistDuty, moderation, rewards, kindred,
+---       pactSync, pactTargets, suggestions, profilePanel, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
@@ -77,6 +80,8 @@ function ns.CreateEventRouter(deps)
             ns.VERSION, servers.OwnCharacterName(), servers.ActiveKey())
         messages.Start()
         profiles.ShowNotice()
+        deps.kindred.ShowNotice()
+        clock.Every(KINDRED_SECONDS, deps.kindred.Tick)
         -- A random moment, so a guild that logs in together does not send everything at once.
         local function TickGuild()
             deps.guildSync.Tick()
@@ -86,6 +91,12 @@ function ns.CreateEventRouter(deps)
         end
         clock.After(5 + math.random() * 15, TickGuild)
         clock.Every(60, TickGuild)
+        local function TickPact()
+            deps.pactSync.Tick()
+            deps.pactTargets.Tick()
+        end
+        clock.After(8 + math.random() * 10, TickPact)
+        clock.Every(60, TickPact)
         profilePanel.AttachToInspect() -- only if the inspect window was loaded before this addon
     end)
 
@@ -151,6 +162,10 @@ function ns.CreateEventRouter(deps)
     -- Other players with the addon --------------------------------------------------------------------
 
     on("CHAT_MSG_ADDON", messages.OnMessage)
+    -- Only the name is used, to suggest it when inviting to a pact.
+    for _, event in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM" }) do
+        on(event, function(_, name) deps.suggestions.OnWhisper(name) end)
+    end
 
     return { Initialize = Initialize }
 end

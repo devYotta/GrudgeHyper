@@ -54,6 +54,19 @@ local CALLS = {
     { 70, true, false }, { 100, false, false }, { 130, true, true }, { 300, true, true }, { 420, true, true }, { 560, false, false },
 }
 
+-- caller, seconds ago, enemy, class, level, zone, helpers, result, killer
+local RALLIES = {
+    { 1, 800, "Uzgar Splitskull", "SHAMAN", 57, "Ashenvale", { 2, "me" }, "killed", 2 },
+    { 4, 5 * 3600, "Nyx Duskthorn", "ROGUE", 60, "Hillsbrad Foothills", { "me" }, "killed", "me" },
+    { "me", 20 * 3600, "Skarn Bloodeye", "HUNTER", 60, "Duskwood", { 1, 2, 3 }, "killed", 3 },
+    { 3, 40 * 3600, "Garm Steelgut", "WARRIOR", 60, "Stranglethorn Vale", {}, "expired" },
+    { 2, 4 * DAY, "Ashra Windtusk", "SHAMAN", 59, "Ashenvale", { 1 }, "expired" },
+    { 1, 9 * DAY, "Korzul Mudfist", "WARRIOR", 58, "Arathi Highlands", {}, "canceled" },
+}
+function GuildDemo.Rallies(ownName, now)
+    return ns.AssistCall.ExampleHistory(RALLIES, function(who) return who == "me" and ownName or MEMBERS[who] end, now)
+end
+
 --- Saved data of Services/GuildOverviewService.lua.
 function GuildDemo.Standings(now)
     local standings = {}

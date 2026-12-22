@@ -65,6 +65,9 @@ function ns.CreateWantedService(deps)
         return (sync.Status()) and wanted.Find(key, name, realm) or nil
     end
 
+    --- Whether the user nominated this entry.
+    function wanted.IsOwn(entry) return entry.byKey == OwnKey() end
+
     --- What the Guild Vendetta tab shows, or nil without a guild.
     function wanted.Summary(month)
         local board, now, key = repo.Board(), calendar.Now(), OwnKey()
@@ -236,7 +239,7 @@ function ns.CreateWantedService(deps)
             local months = { current = calendar.Month(now) }
             months.last = calendar.MonthBefore(months.current)
             local events, reports = ns.GuildDemo.Create(units.OwnFullName(), identity.Canonical, now, calendar.MonthStart(now), months, isMaster)
-            repo.SetDemo(events, reports, isMaster)
+            repo.SetDemo(events, reports, isMaster, ns.GuildDemo.Rallies(units.OwnFullName(), calendar.Now()))
         end
         ownNominations = {}
         bus.Publish(ns.Events.GUILD_DATA_CHANGED)

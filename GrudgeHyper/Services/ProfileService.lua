@@ -96,6 +96,16 @@ function ns.CreateProfileService(deps)
         return messages.Whisper(fullName, WireFormat.Encode("ASK", withAchievements and 1 or 0, Profile.SummaryFields(own)))
     end
 
+    --- Asks a player by name, also for their achievements.
+    function profiles.AskPlayer(fullName)
+        local own = profiles.Own()
+        if not IsSharing() or units.InCombat() or not own or messages.BlockReason() or messages.Waiting() >= MAX_WAITING
+            or not IsDue(asked, fullName:lower() .. "+", ANSWER_AGAIN_SECONDS) then
+            return false
+        end
+        return messages.Whisper(fullName, WireFormat.Encode("ASK", 1, Profile.SummaryFields(own)))
+    end
+
     messages.Handle("ASK", function(fields, sender, channel)
         local summary = Profile.ReadSummary(fields[2], fields[3], fields[4])
         local own = profiles.Own()

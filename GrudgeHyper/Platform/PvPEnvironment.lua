@@ -67,6 +67,9 @@ function ns.CreatePvPEnvironment(deps)
         return context
     end
 
+    --- In a city or an inn.
+    function env.IsResting() return api.QueryBool(IsResting) == true end
+
     function env.RefreshZone()
         local okZone, rawZone = api.Call(GetRealZoneText)
         local zone = okZone and api.ToString(rawZone) or ""

@@ -3,7 +3,7 @@
 -- SETTING_CHANGED; this file never talks to the features it configures.
 local _, ns = ...
 
-local RETENTION_STEP, BADGE_SIZE_STEP = 30, 5
+local RETENTION_STEP, BADGE_SIZE_STEP, PIN_SIZE_STEP = 30, 5, 10
 local BADGE_SIDES = {
     { value = "RIGHT", label = "Right" }, { value = "LEFT", label = "Left" },
     { value = "ABOVE", label = "Above" }, { value = "BELOW", label = "Below" },
@@ -18,7 +18,7 @@ function ns.CreateConfigTab(deps)
     local tab = { id = "config" }
     local panel, rulesetStatus, characterStatus, rulesetField, characterList
     local soundField, lifetimeText, retentionSlider, retentionLabel
-    local sideField, sizeSlider, sizeLabel
+    local sideField, sizeSlider, sizeLabel, pinSlider, pinLabel
     local checkboxes = {}
 
     local function AddCheckbox(parent, x, y, key, label, width)
@@ -104,20 +104,26 @@ function ns.CreateConfigTab(deps)
 
     -- Right pane: alerts and sound -----------------------------------------------------------------
 
+    local function ShowPinSize(percent)
+        if pinLabel then pinLabel:SetText(string.format("Map markers: %d%%", percent)) end
+    end
+
     local function BuildAlertsPane()
         Shared.CreateHeading(widgets, panel, 420, 0, 408, "ALERTS & SOUNDS")
         local pane = Shared.CreatePanel(widgets, panel, 420, -32, 408, 262)
-        AddCheckbox(pane, 12, -8, "playTargetSound", "Play a sound when you target a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -36, "announceTargetInChat", "Chat message when you target a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -64, "announceMouseoverInChat", "Chat message when you mouse over a grudge (30s cooldown)")
-        AddCheckbox(pane, 12, -92, "showMinimapButton", "Minimap button")
-        AddCheckbox(pane, 12, -120, "killBannerEnabled", "Banner for grudge and revenge kills", 250)
-        AddCheckbox(pane, 12, -148, "killBannerSound", "Play a sound with the kill banner", 250)
-        AddCheckbox(pane, 292, -148, "killBannerVoice", "With voice", 80)
-        AddCheckbox(pane, 12, -176, "deathSound", "Play a sound when a grudge kills you", 250)
-        AddCheckbox(pane, 292, -176, "vhRankSound", "Rank-up sound", 90)
+        AddCheckbox(pane, 12, -6, "playTargetSound", "Play a sound when you target a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -32, "announceTargetInChat", "Chat message when you target a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -58, "announceMouseoverInChat", "Chat message when you mouse over a grudge (30s cooldown)")
+        AddCheckbox(pane, 12, -84, "showMinimapButton", "Minimap button", 100)
+        AddCheckbox(pane, 150, -84, "shareKindred", "Kindred warnings", 110)
+        AddCheckbox(pane, 292, -84, "pactInvites", "Pact invites", 80)
+        AddCheckbox(pane, 12, -110, "killBannerEnabled", "Banner for grudge, revenge and Hunt kills", 250)
+        AddCheckbox(pane, 12, -136, "killBannerSound", "Play a sound with the kill banner", 250)
+        AddCheckbox(pane, 292, -136, "killBannerVoice", "With voice", 80)
+        AddCheckbox(pane, 12, -162, "deathSound", "Play a sound when a grudge kills you", 250)
+        AddCheckbox(pane, 292, -162, "vhRankSound", "Rank-up sound", 90)
         widgets.CreateButton(pane, 100, "Preview", killBanner.Preview)
-            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -120)
+            :SetPoint("TOPLEFT", pane, "TOPLEFT", 296, -110)
 
         local options = {}
         for i, preset in ipairs(ns.SOUND_PRESETS) do
@@ -131,10 +137,15 @@ function ns.CreateConfigTab(deps)
                 sounds.Play()
             end,
         })
-        soundField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -214)
+        soundField:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -192)
         widgets.CreateButton(pane, 112, "Test Sound", function() sounds.Play() end)
             :SetPoint("LEFT", soundField, "RIGHT", 10, 0)
-        lifetimeText = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 14, -246, 380)
+        local low, high
+        pinSlider, pinLabel, low, high = CreateSlider(pane, "MapPinSizeSlider", 14, -238, 170, "mapPinSize",
+            settings.Number("minMapPinSize"), settings.Number("maxMapPinSize"), PIN_SIZE_STEP, ShowPinSize)
+        if low then low:SetText("") end
+        if high then high:SetText("") end
+        lifetimeText = widgets.CreateText(pane, "GameFontHighlightSmall", "TOPLEFT", pane, "TOPLEFT", 198, -239, 204)
     end
 
     -- Bottom pane: retention and data --------------------------------------------------------------
@@ -238,8 +249,9 @@ function ns.CreateConfigTab(deps)
         end
         sizeSlider:SetValue(settings.Number("targetBadgeSize"))
         ShowBadgeSize(settings.Number("targetBadgeSize"))
-        lifetimeText:SetText(string.format("Lifetime record (%s): %s", ruleset,
-            ns.Theme.ColoredRecord(lifetime.totalKills, lifetime.totalDeaths)))
+        pinSlider:SetValue(settings.Number("mapPinSize"))
+        ShowPinSize(settings.Number("mapPinSize"))
+        lifetimeText:SetText(string.format("Lifetime record: %s", ns.Theme.ColoredRecord(lifetime.totalKills, lifetime.totalDeaths)))
         local retention = settings.Number("historyRetentionSeconds")
         retentionSlider:SetValue(retention)
         ShowRetention(retention)

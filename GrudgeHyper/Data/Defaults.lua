@@ -29,6 +29,16 @@ ns.DEFAULTS = {
     profileNoticeShown = false,
     shareGuild = false,       -- Most Wanted and the leaderboard, with guildmates who turned it on as well
     assistWindow = true,      -- the window for calls for assistance opens by itself
+    shareKindred = true,      -- players nearby warn each other when an enemy player kills one of them
+    kindredNoticeShown = false,
+    kindredWindow = true,     -- a small window for each warning
+    kindredSound = true,
+    pactInvites = true,       -- other players may invite the user to a pact
+    pactSound = true,         -- for sightings and invitations
+    -- World map
+    mapPinSize = 100,         -- percent
+    minMapPinSize = 60,
+    maxMapPinSize = 200,
     -- Window and minimap
     minUiAlpha = 0.45,
     maxUiAlpha = 1.00,

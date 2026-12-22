@@ -48,6 +48,9 @@ Domain\GuildBoard.lua
 Domain\GuildSummary.lua
 Domain\GuildDemo.lua
 Domain\AssistCall.lua
+Domain\DeathWarning.lua
+Domain\PactBoard.lua
+Domain\PactDemo.lua
 
 # 4. Data: SavedVariables, schema, repositories
 Data\Defaults.lua
@@ -60,6 +63,7 @@ Data\PlayerRepository.lua
 Data\JournalRepository.lua
 Data\VengeanceRepository.lua
 Data\GuildRepository.lua
+Data\PactRepository.lua
 Data\EncounteredGuilds.lua
 
 # 5. Services: use cases
@@ -80,11 +84,20 @@ Services\NetworkTestService.lua
 Services\GuildSyncService.lua
 Services\WantedService.lua
 Services\AssistService.lua
+Services\RallyHistory.lua
 Services\AssistDutyService.lua
 Services\ModerationService.lua
 Services\RewardService.lua
 Services\GuildSummaryService.lua
 Services\GuildOverviewService.lua
+Services\KindredService.lua
+Services\PactSyncService.lua
+Services\PactService.lua
+Services\PactTargetService.lua
+Services\PactRally.lua
+Services\PactRecord.lua
+Services\NameSuggestions.lua
+Services\BloodboundSummary.lua
 Services\MaintenanceService.lua
 Services\DiagnosticsService.lua
 
@@ -107,6 +120,7 @@ UI\Tabs\EncountersTab.lua
 UI\Tabs\DeathsTab.lua
 UI\Tabs\GrudgeTab.lua
 UI\Tabs\VengeanceShared.lua
+UI\Tabs\OverviewParts.lua
 UI\Tabs\VengeanceOverview.lua
 UI\Tabs\VengeanceRivals.lua
 UI\Tabs\VengeanceRecords.lua
@@ -120,10 +134,19 @@ UI\Tabs\GuildRewards.lua
 UI\Tabs\GuildManage.lua
 UI\Tabs\GuildList.lua
 UI\Tabs\GuildTab.lua
+UI\Tabs\BloodboundKindred.lua
+UI\Tabs\PactStart.lua
+UI\Tabs\PactMembers.lua
+UI\Tabs\PactTargets.lua
+UI\Tabs\BloodboundOverview.lua
+UI\Tabs\BloodboundTab.lua
 UI\Tabs\ConfigTab.lua
 UI\PlayerTooltip.lua
 UI\ProfilePanel.lua
 UI\AssistWindow.lua
+UI\KindredWindow.lua
+UI\PactWindow.lua
+UI\PactInvite.lua
 UI\AssistMapPins.lua
 UI\RewardWindow.lua
 UI\MainWindow.lua

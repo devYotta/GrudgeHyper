@@ -105,6 +105,67 @@ Assets.IC_TAB_GUILD = ICON .. "Tabs\\GuildVendetta"
 -- Dimensions: 64 x 64
 Assets.IC_TAB_SETTINGS = ICON .. "Tabs\\Settings"
 
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: two strong forearms reaching in from the lower left and the upper right, each hand gripping
+-- the other's wrist in a warrior's oath, plain pale teal skin tones and dark leather bracers, on a deep teal glow.
+-- Shape: one thick diagonal bar with a knot in the middle. Only color tone: teal.
+-- Dimensions: 64 x 64
+Assets.IC_TAB_BLOODBOUND = ICON .. "Tabs\\Bloodbound"
+
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: one large drop of blood seen from the front, held inside a thick closed ring of dark iron, on
+-- a deep violet glow. Shape: a ring with a drop in the middle. Main colors crimson and violet.
+-- Dimensions: 64 x 64
+Assets.IC_BLOOD_OVERVIEW = ICON .. "Bloodbound\\Overview"
+
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: three hooded figures standing close together, seen from the front as simple dark shapes with a
+-- bright teal light behind them, the middle one a little taller. Main colors teal and dark blue-gray.
+-- Dimensions: 64 x 64
+Assets.IC_BLOOD_KINDRED = ICON .. "Bloodbound\\Kindred"
+
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: a rolled-out parchment with one large round wax seal in deep violet at its lower middle, no
+-- readable writing on it, on a dark violet glow. Main colors parchment beige and violet.
+-- Dimensions: 64 x 64
+Assets.IC_BLOOD_PACT = ICON .. "Bloodbound\\Pact"
+
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: one skull seen from the front with a dagger driven down through its top, pale bone and dark
+-- steel, on a deep violet glow. Main colors violet and bone white.
+-- Dimensions: 64 x 64
+Assets.IC_PACT_TARGETS = ICON .. "Bloodbound\\Targets"
+
+-- Square game icon in the style of World of Warcraft spell and item icons: hand-painted, light from the top left,
+-- rich saturated colors. Very simple: one single large object with a bold, clean silhouette that fills about 80
+-- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
+-- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
+-- background, easy to recognize at 20 x 20 pixels. No border, no frame, no rounded corners, no transparency, no
+-- text. The picture: three round shields side by side, overlapping, the middle one in front, plain dark iron with
+-- a thick silver rim, on a deep violet glow. Main colors violet and silver.
+-- Dimensions: 64 x 64
+Assets.IC_PACT_MEMBERS = ICON .. "Bloodbound\\Members"
+
 -- Square game icon in the exact style of World of Warcraft spell and item icons: hand-painted digital art with
 -- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
 -- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
@@ -265,8 +326,8 @@ Assets.IC_FACT_MISSED = ICON .. "Guild\\FactMissedRallies"
 -- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
 -- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
 -- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a bone-white skull
--- glowing with a ghost-blue light, on a dark background. Main colors bone white and blue. Marks where a guildmate
--- died on the world map.
+-- glowing with a ghost-blue light, on a dark background. Main colors bone white and blue. Stands for a death in the
+-- list of latest events.
 -- Dimensions: 64 x 64
 Assets.IC_PIN_DEATH = ICON .. "Map\\PinDeath"
 
@@ -274,9 +335,54 @@ Assets.IC_PIN_DEATH = ICON .. "Map\\PinDeath"
 -- visible brush strokes, strong light from the top left, deep shadows, rich saturated colors and a dark, moody
 -- background that fills the whole square to the edges. The subject is large, centered and easy to recognize at
 -- 24 x 24 pixels. No border, no frame, no rounded corners, no transparency, no text. The picture: a glowing red eye
--- with a slit pupil staring out of darkness. Main color red. Marks where the enemy was last seen on the world map.
+-- with a slit pupil staring out of darkness. Main color red. Stands for a sighting in the list of latest
+-- events.
 -- Dimensions: 64 x 64
 Assets.IC_PIN_ENEMY = ICON .. "Map\\PinEnemy"
+
+-- World map markers --------------------------------------------------------------------------------------
+
+local MAP = ns.MEDIA_PATH .. "Map\\"
+
+-- Map marker for a fantasy game that shows where a player was killed: a map pin in the shape of an upside-down drop,
+-- wide and round at the top and tapering to one sharp point at the bottom. The pin is blood red. One large bone-white
+-- skull with black eye sockets, seen from the front, fills the round part. The point is exactly in the middle of the
+-- bottom edge and touches it. The pin fills the full height of the image. Main colors blood red and bone white.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. It is shown at only
+-- 22 x 22 pixels on a busy, light brown and green map, so the shapes are large and flat with very few details, strong
+-- contrast, a thick black outline and a thin bright line just inside of it. Transparent background, no glow, no
+-- shadow, no square behind it. No text.
+-- Dimensions: 128 x 128
+Assets.MAP_PIN_DEATH = MAP .. "PinDeath"
+
+-- Map marker for a fantasy game that shows where an enemy was seen: a round, bright orange eye with a black vertical
+-- slit pupil, inside a thick black iron ring with four short, sharp spikes that point up, down, left and right, like the
+-- sight of a crossbow. The outline is a circle with four points, perfectly centered, and the spikes almost touch the
+-- edges of the image. Main colors bright orange and black.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. It is shown at only
+-- 22 x 22 pixels on a busy, light brown and green map, so the shapes are large and flat with very few details, strong
+-- contrast, a thick black outline and a thin bright line just inside of it. Transparent background, no glow, no
+-- shadow, no square behind it. No text.
+-- Dimensions: 128 x 128
+Assets.MAP_PIN_ENEMY = MAP .. "PinEnemy"
+
+-- Map marker for a fantasy game that shows where a hunted target was seen: a diamond, a square standing on one corner,
+-- with a thick black iron edge and a bright violet face. One large silver-white dagger, blade down, fills the diamond
+-- from top to bottom. Perfectly centered, the four corners almost touch the edges of the image. Main colors bright
+-- violet and silver white.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. It is shown at only
+-- 22 x 22 pixels on a busy, light brown and green map, so the shapes are large and flat with very few details, strong
+-- contrast, a thick black outline and a thin bright line just inside of it. Transparent background, no glow, no
+-- shadow, no square behind it. No text.
+-- Dimensions: 128 x 128
+Assets.MAP_PIN_TARGET = MAP .. "PinTarget"
+
+-- Effect for a map marker: one thin, perfectly round ring of light, exactly centered, like a ripple on water. The line
+-- is about 9 pixels wide with a sharp outer edge and fades softly toward the middle. The outer edge is 3 pixels away
+-- from the edges of the image. The middle is completely empty. Pure white only, because the game adds the color and lets
+-- the ring grow. Transparent background, no sparks, no objects, no text.
+-- Dimensions: 128 x 128
+Assets.MAP_RING = MAP .. "Ring"
 
 -- Vengeance Hall: rank emblems -----------------------------------------------------------------------
 
@@ -458,6 +564,25 @@ Assets.VH_NAV_IDLE = HALL .. "Surfaces\\NavIdle"
 -- Dimensions: 256 x 64
 Assets.VH_NAV_ACTIVE = HALL .. "Surfaces\\NavActive"
 
+-- Small menu button for a fantasy game, not selected: a flat, horizontal strap of dark brown, worn leather. Both short
+-- ends are cut to a point in the middle, like a stretched hexagon; each point is 28 pixels long. A single thin line of
+-- dull stitching runs along the edge. Calm, dark and low in contrast, because light text lies on it.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. The
+-- strap fills the full width and height of the image, its points touch the left and right edges, and the middle part
+-- between the points is straight. Transparent background outside of the strap, no glow, no shadow. No text, no symbols.
+-- Dimensions: 256 x 64
+Assets.NAV_SUB_IDLE = ns.MEDIA_PATH .. "Tabs\\SubIdle"
+
+-- Small menu button for a fantasy game, selected: a flat, horizontal strap of warm, reddish brown leather. Both short
+-- ends are cut to a point in the middle, like a stretched hexagon; each point is 28 pixels long. A thin, bright gold
+-- metal edge runs all around it, and one small round gold rivet sits near each point. The leather is a little lighter in
+-- the middle but still dark enough for light text. Same shape and size as the strap that is not selected.
+-- Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left. The
+-- strap fills the full width and height of the image, its points touch the left and right edges, and the middle part
+-- between the points is straight. Transparent background outside of the strap, no glow, no shadow. No text, no symbols.
+-- Dimensions: 256 x 64
+Assets.NAV_SUB_ACTIVE = ns.MEDIA_PATH .. "Tabs\\SubActive"
+
 -- Guild Vendetta --------------------------------------------------------------------------------------
 
 local GUILD = ns.MEDIA_PATH .. "GuildVendetta\\"
@@ -470,6 +595,43 @@ local GUILD = ns.MEDIA_PATH .. "GuildVendetta\\"
 -- no text.
 -- Dimensions: 1024 x 256
 Assets.GV_BANNER = GUILD .. "Surfaces\\Banner"
+
+-- Wide header background for a fantasy game window: a place of oaths at night, an old stone altar with two daggers
+-- crossed on it and a small bowl, candles burning low, torn banners in deep violet between dark pillars, thin mist on
+-- the floor, a faint violet glow. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the
+-- top left. The left quarter is calm and dark, the middle is low in contrast because text lies on it, and the
+-- details are on the right. Nothing important in the top and bottom 6 pixels. Fills the whole image. No people,
+-- no text.
+-- Dimensions: 1024 x 256
+Assets.BB_BANNER = ns.MEDIA_PATH .. "Bloodbound\\Surfaces\\Banner"
+
+-- Game icon: three hooded figures standing shoulder to shoulder, the middle one in front, dark blue-gray
+-- cloaks with bright teal light along their edges. Main color teal. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the
+-- top left. One bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a
+-- transparent background, with no glow and no square behind it. No text.
+-- Dimensions: 128 x 128
+Assets.BB_STAT_KINDRED = ns.MEDIA_PATH .. "Bloodbound\\Icons\\Kindred"
+
+-- Game icon: two strong hands gripping each other's wrists in a warrior's oath, dark leather bracers with
+-- silver studs and a violet cloth band around them. Main colors warm skin and violet. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the
+-- top left. One bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a
+-- transparent background, with no glow and no square behind it. No text.
+-- Dimensions: 128 x 128
+Assets.BB_STAT_MEMBERS = ns.MEDIA_PATH .. "Bloodbound\\Icons\\Members"
+
+-- Game icon: one pale human skull seen from the front with a steel dagger driven down through its top, a
+-- violet ribbon tied around the handle. Main colors bone white and violet. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the
+-- top left. One bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a
+-- transparent background, with no glow and no square behind it. No text.
+-- Dimensions: 128 x 128
+Assets.BB_STAT_TARGETS = ns.MEDIA_PATH .. "Bloodbound\\Icons\\Targets"
+
+-- Game icon: two crossed steel daggers with blood on their blades, points up, bound together in the middle
+-- by a violet cord. Main colors steel and crimson. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the
+-- top left. One bold object with a dark outline and no frame, easy to recognize at 56 x 56 pixels. Centered on a
+-- transparent background, with no glow and no square behind it. No text.
+-- Dimensions: 128 x 128
+Assets.BB_STAT_SLAIN = ns.MEDIA_PATH .. "Bloodbound\\Icons\\Slain"
 
 -- Guild crest for a fantasy game, front view: a round black iron medallion with a torn war banner in its center,
 -- a skull painted on the banner, two crossed spears behind it and small bronze rivets on the rim. It stands for
@@ -607,6 +769,22 @@ Assets.KB_EMBLEM_GIANT = BANNER .. "Emblems\\Giant"
 -- Dimensions: 256 x 256
 Assets.KB_EMBLEM_NEMESIS = BANNER .. "Emblems\\Nemesis"
 
+-- Round medallion for a kill notification in a fantasy game, front view: a skull pierced by one thick hunting
+-- arrow, in front of a hanging guild banner. It stands for an enemy the whole guild hunted down. Main color
+-- emerald green with gold trim. Hand-painted dark fantasy game art in the style of World of Warcraft, light from
+-- the top left. Heavy black iron rim with bronze rivets, 234 pixels across. One clear shape in the middle,
+-- recognized at a glance. Centered on a transparent background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_HUNT = BANNER .. "Emblems\\Hunt"
+
+-- Round medallion for a kill notification in a fantasy game, front view: two strong hands clasped at the wrist in a
+-- warrior's oath, with a broken arrow below them. It stands for an enemy that a sworn group hunted down. Main color
+-- deep violet with silver trim. Hand-painted dark fantasy game art in the style of World of Warcraft, light from
+-- the top left. Heavy black iron rim with silver rivets, 234 pixels across. One clear shape in the middle,
+-- recognized at a glance. Centered on a transparent background. No text.
+-- Dimensions: 256 x 256
+Assets.KB_EMBLEM_PACT = BANNER .. "Emblems\\Pact"
+
 -- Kill banner: plate and effects ---------------------------------------------------------------------
 
 -- Round ornament that sits behind a medallion in a fantasy game: a wreath of iron spikes and laurel leaves with
@@ -668,6 +846,14 @@ local TARGET = ns.MEDIA_PATH .. "TargetBadge\\"
 -- because it is shown at only 41 x 41 pixels. Centered on a transparent background. No text.
 -- Dimensions: 128 x 128
 Assets.TB_EMBLEM_GUILD = TARGET .. "Emblems\\GuildBounty"
+
+-- Small round medallion that marks an enemy player in a fantasy game, front view: two strong hands clasped at the
+-- wrist in a warrior's oath. It stands for an enemy that a sworn group of friends is hunting. Main color deep violet
+-- with silver trim. Hand-painted dark fantasy game art in the style of World of Warcraft, light from the top left.
+-- Slim black iron rim, 110 to 116 pixels across. One bold, simple shape in the middle with high contrast, because it
+-- is shown at only 41 x 41 pixels. Centered on a transparent background. No text.
+-- Dimensions: 128 x 128
+Assets.TB_EMBLEM_PACT = TARGET .. "Emblems\\Pact"
 
 -- Small round medallion that marks an enemy player in a fantasy game, front view: a crowned skull with
 -- ghost-blue fire in its eyes. It stands for an arch-enemy, and is the most ornate of its set. Main color ghost
@@ -796,6 +982,20 @@ Assets.VOICE_COMEBACK = ns.MEDIA_PATH .. "Sounds\\Voice\\Redemption.ogg"
 -- drums. Starts after 0.2 seconds of silence, loud and clear.
 -- Length: up to 2.0 seconds
 Assets.VOICE_GIANT = ns.MEDIA_PATH .. "Sounds\\Voice\\Giantslayer.ogg"
+
+-- A deep male voice says one word: "Hunted!" An old, battle-worn warlord, very deep bass, rough and gravelly,
+-- clear English. Cold and satisfied, like a pack leader over his prey. A low, growling start, then a hard, short
+-- end. Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2
+-- seconds of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_HUNT = ns.MEDIA_PATH .. "Sounds\\Voice\\Hunted.ogg"
+
+-- A deep male voice says one word: "Bloodbound!" An old, battle-worn warlord, very deep bass, rough and gravelly,
+-- clear English. Solemn and proud, like sealing an oath over a fallen enemy. A heavy "blood", then a long, low
+-- "bound". Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2
+-- seconds of silence, loud and clear.
+-- Length: up to 2.0 seconds
+Assets.VOICE_PACT = ns.MEDIA_PATH .. "Sounds\\Voice\\Bloodbound.ogg"
 
 -- A deep male voice says one word: "Vengeance!" An old, battle-worn warlord, very deep bass, rough and
 -- gravelly, clear English. Pure wrath, a powerful, controlled roar with a drawn-out end. A quiet ghostly

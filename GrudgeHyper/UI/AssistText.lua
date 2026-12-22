@@ -29,7 +29,7 @@ function AssistText.Enemy(enemy, others)
 end
 
 function AssistText.EnemyOf(call)
-    return AssistText.Enemy({ name = call.enemy, class = call.class, level = call.level }, call.others)
+    return AssistText.Enemy({ name = call.enemy, class = call.class, level = call.level }, call.others or 0)
 end
 
 --- Where the caller died.
@@ -53,7 +53,7 @@ function AssistText.Status(assist, call)
         return left and string.format("Join their group within |cffff9955%s|r.", AssistText.Timer(left)) or "|cffa3e635You're ready to help.|r"
     end
     if #helpers == 0 then
-        return role == "own" and "Waiting for guildmates to answer..." or "Nobody is helping yet."
+        return role == "own" and "Waiting for answers..." or "Nobody is helping yet."
     end
     local names = {}
     for i = 1, math.min(3, #helpers) do names[i] = helpers[i].name end
@@ -76,9 +76,6 @@ function AssistText.Actions(assist, call)
                 break
             end
         end
-    end
-    if role ~= "own" and assist.Place(call) then
-        Add("Set Marker", function() assist.SetMarker(call) end)
     end
     if role == "helping" then Add("Stop Helping", assist.Stop) end
     if role == "own" then Add("Cancel Call", assist.Cancel) end

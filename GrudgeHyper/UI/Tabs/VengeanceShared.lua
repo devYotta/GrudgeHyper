@@ -67,10 +67,10 @@ function Shared.ShowClassIcon(icon, nameText, class)
     nameText:SetPoint("TOPLEFT", icon.parent, "TOPLEFT", isShown and icon.x + 30 or icon.x, icon.y)
 end
 
---- Section title with an ornamental line below it; content starts 32 below y.
+--- Section title with an ornamental line below it; content starts 32 below y. Returns the title's text.
 function Shared.CreateHeading(widgets, parent, x, y, width, title)
-    widgets.CreateText(parent, "GameFontNormal", "TOPLEFT", parent, "TOPLEFT", x + 2, y, width - 4)
-        :SetText("|cfff0d394" .. title .. "|r")
+    local text = widgets.CreateText(parent, "GameFontNormal", "TOPLEFT", parent, "TOPLEFT", x + 2, y, width - 4)
+    text:SetText("|cfff0d394" .. title .. "|r")
     local line = parent:CreateTexture(nil, "ARTWORK")
     if line:SetTexture(ns.Assets.VH_DIVIDER) == false then
         line:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - 20)
@@ -87,6 +87,7 @@ function Shared.CreateHeading(widgets, parent, x, y, width, title)
         rest:SetPoint("TOPLEFT", line, "TOPRIGHT", 0, 0)
         rest:SetSize(width - 16, 16)
     end
+    return text
 end
 
 --- Dark progress bar with the shared filling; values from 0 to 1.
@@ -101,6 +102,53 @@ function Shared.CreateBar(parent, width, height)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(0)
     return bar
+end
+
+-- Slots ---------------------------------------------------------------------------------------------
+
+local SLOT_BRIGHT, SLOT_DARK = { 0.78, 0.58, 0.22, 0.95 }, { 0.40, 0.34, 0.26, 0.80 }
+
+--- A clickable place for one player: icon, name, detail and status. fillTooltip(slot, tooltip)
+function Shared.CreateSlot(widgets, parent, x, y, width, height, onClick, fillTooltip)
+    local slot = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    local iconSize, top = math.min(60, height - 24), height / 2 - 24
+    slot:SetSize(width, height)
+    slot:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    widgets.ApplyBackdrop(slot, { edge = 12, inset = 3, bg = { 0.05, 0.04, 0.03, 0.92 }, border = SLOT_BRIGHT })
+    slot.art = Shared.AddArt(slot, ns.Assets.VH_CARD, { 16 / 256, 240 / 256, 0, 1 })
+    local hover = slot:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(0.90, 0.70, 0.30, 0.08)
+    slot.icon = slot:CreateTexture(nil, "ARTWORK")
+    slot.icon:SetSize(iconSize, iconSize)
+    slot.icon:SetPoint("LEFT", slot, "LEFT", 14, 0)
+    slot.name = widgets.CreateText(slot, "GameFontNormal", "TOPLEFT", slot, "TOPLEFT", iconSize + 28, -top, width - iconSize - 68)
+    slot.detail = widgets.CreateText(slot, "GameFontHighlightSmall", "TOPLEFT", slot, "TOPLEFT", iconSize + 28, -top - 20, width - iconSize - 42)
+    slot.status = widgets.CreateText(slot, "GameFontHighlightSmall", "TOPLEFT", slot, "TOPLEFT", iconSize + 28, -top - 38, width - iconSize - 42)
+    slot:SetScript("OnClick", function() onClick(slot) end)
+    widgets.AddTooltip(slot, "ANCHOR_LEFT", fillTooltip)
+    return slot
+end
+
+--- A small X in the slot's corner that only shows while the mouse is over the slot. slot.canRemove turns it on.
+function Shared.AddSlotRemove(widgets, slot, title, onRemove)
+    local button = CreateFrame("Button", nil, slot, "UIPanelCloseButton")
+    button:SetSize(24, 24)
+    button:SetPoint("TOPRIGHT", slot, "TOPRIGHT", -4, -4)
+    button:SetScript("OnClick", function() onRemove(slot) end)
+    button:Hide()
+    local function Update() button:SetShown(slot.canRemove == true and (slot:IsMouseOver() or button:IsMouseOver())) end
+    widgets.AddTooltip(button, "ANCHOR_RIGHT", function(_, tooltip) tooltip:SetText(title, 1, 0.82, 0.35) end, Update)
+    slot:HookScript("OnEnter", Update)
+    slot:HookScript("OnLeave", Update)
+    slot.remove, slot.UpdateRemove = button, Update
+end
+
+--- isFilled: a player is in it. isUsable: it is not locked or over.
+function Shared.StyleSlot(widgets, slot, isFilled, isUsable)
+    slot.icon:SetAlpha(isFilled and 1 or 0.3)
+    widgets.SetBorderColor(slot, isUsable and SLOT_BRIGHT or SLOT_DARK)
+    if slot.art then slot.art:SetAlpha(isUsable and 1 or 0.45) end
 end
 
 -- Navigation bar -------------------------------------------------------------------------------------
@@ -127,16 +175,14 @@ function Shared.StyleNavButton(widgets, button, isActive)
     if button.idleArt then button.idleArt:SetShown(not isActive) end
 end
 
---- Button of a navigation bar. item: { label, icon, tip }; isActive(): whether its page is open. height: optional,
---- for a smaller bar.
-function Shared.CreateNavButton(widgets, bar, width, item, onClick, isActive, height)
+--- Button of a navigation bar. item: { label, icon, tip }; isActive(): whether its page is open.
+function Shared.CreateNavButton(widgets, bar, width, item, onClick, isActive)
     local button = CreateFrame("Button", nil, bar, "BackdropTemplate")
-    button:SetSize(width, height or Shared.NAV_BUTTON_HEIGHT)
+    button:SetSize(width, Shared.NAV_BUTTON_HEIGHT)
     button.idleArt = Shared.AddArt(button, ns.Assets.VH_NAV_IDLE)
     button.activeArt = Shared.AddArt(button, ns.Assets.VH_NAV_ACTIVE)
     button.icon = button:CreateTexture(nil, "ARTWORK")
-    local iconSize = math.min(24, (height or Shared.NAV_BUTTON_HEIGHT) - 10)
-    button.icon:SetSize(iconSize, iconSize)
+    button.icon:SetSize(24, 24)
     button.icon:SetPoint("LEFT", button, "LEFT", 9, 0)
     ns.Icons.Apply(button.icon, item.icon)
     button.label = widgets.CreateText(button, "GameFontNormal", "LEFT", button.icon, "RIGHT", 7, 0, width - 46)
@@ -148,6 +194,65 @@ function Shared.CreateNavButton(widgets, bar, width, item, onClick, isActive, he
         tooltip:AddLine(item.tip, 0.85, 0.82, 0.75, true)
     end, function(self)
         widgets.SetBorderColor(self, (isActive() and NAV_STYLES.active or NAV_STYLES.idle).border)
+    end)
+    return button
+end
+
+-- Pages inside of a page: smaller straps of leather with pointed ends instead of framed iron plates.
+Shared.SUB_BUTTON_HEIGHT, Shared.SUB_GAP = 28, 4
+local SUB_CUT = { 0.025, 0.975, 0.152, 0.848 } -- the strap in both images, without the empty space around it
+local SUB_STYLES = {
+    active = { text = { 1.0, 0.90, 0.62 }, icon = { 1, 1, 1, 1 }, fill = { 0.36, 0.20, 0.08, 0.9 } },
+    idle = { text = { 0.70, 0.62, 0.50 }, icon = { 0.62, 0.57, 0.50, 0.85 }, fill = { 0.16, 0.10, 0.06, 0.7 } },
+}
+
+function Shared.StyleSubButton(button, isActive)
+    local style = isActive and SUB_STYLES.active or SUB_STYLES.idle
+    button.label:SetTextColor(unpack(style.text))
+    button.icon:SetVertexColor(unpack(style.icon))
+    if button.hasArt then
+        button.back:SetTexture(isActive and ns.Assets.NAV_SUB_ACTIVE or ns.Assets.NAV_SUB_IDLE)
+        button.back:SetTexCoord(unpack(SUB_CUT))
+    else
+        button.back:SetColorTexture(unpack(style.fill))
+        button.line:SetShown(isActive)
+    end
+end
+
+--- Button for a page inside of a page. item: { label, icon, tip }. Without the images it is a plain strip with a gold
+--- line below the open page.
+function Shared.CreateSubButton(widgets, bar, width, item, onClick)
+    local button = CreateFrame("Button", nil, bar)
+    button:SetSize(width, Shared.SUB_BUTTON_HEIGHT)
+    button.back = button:CreateTexture(nil, "BACKGROUND", nil, 1)
+    button.back:SetAllPoints()
+    button.hasArt = button.back:SetTexture(ns.Assets.NAV_SUB_ACTIVE) ~= false and button.back:SetTexture(ns.Assets.NAV_SUB_IDLE) ~= false
+    button.line = button:CreateTexture(nil, "BORDER")
+    button.line:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    button.line:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    button.line:SetHeight(2)
+    button.line:SetColorTexture(1.0, 0.72, 0.25, 1)
+    button.line:Hide()
+    local hover = button:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    if button.hasArt then
+        hover:SetTexture(ns.Assets.NAV_SUB_ACTIVE)
+        hover:SetTexCoord(unpack(SUB_CUT))
+        hover:SetBlendMode("ADD")
+        hover:SetAlpha(0.35)
+    else
+        hover:SetColorTexture(0.90, 0.70, 0.30, 0.14)
+    end
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetSize(16, 16)
+    button.icon:SetPoint("LEFT", button, "LEFT", 16, 0)
+    ns.Icons.Apply(button.icon, item.icon)
+    button.label = widgets.CreateText(button, "GameFontNormalSmall", "LEFT", button.icon, "RIGHT", 6, 0, width - 50)
+    button.label:SetText(item.label)
+    button:SetScript("OnClick", onClick)
+    widgets.AddTooltip(button, "ANCHOR_TOP", function(_, tooltip)
+        tooltip:SetText(item.label, 1, 0.82, 0.38)
+        tooltip:AddLine(item.tip, 0.85, 0.82, 0.75, true)
     end)
     return button
 end

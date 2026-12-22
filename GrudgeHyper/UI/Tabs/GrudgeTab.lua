@@ -5,7 +5,7 @@ local _, ns = ...
 local Theme = ns.Theme
 local HISTORY_LINES = 5
 
---- deps: widgets, dialogs, view, players, queries, grudges, wanted, nominations, servers, identity
+--- deps: widgets, dialogs, view, players, queries, grudges, wanted, nominations, pactTargets, pactNaming, servers, identity
 function ns.CreateGrudgeTab(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
     local Shared = ns.VengeanceUI -- loaded after this file, so looked up here
@@ -13,7 +13,7 @@ function ns.CreateGrudgeTab(deps)
     local servers, identity = deps.servers, deps.identity
     local tab = { id = "grudge" }
     local filters = { class = "ALL", zone = "ALL", titleId = "ALL", search = "" }
-    local panel, list, dossier, classIcon, editButton, removeButton, nominateButton
+    local panel, list, dossier, classIcon, editButton, removeButton, nominateButton, pactButton
 
     --- plural "Classes", filter field, menu width, function returning the choices after "All ..."
     local function AddFilter(x, plural, key, menuWidth, choices)
@@ -84,6 +84,18 @@ function ns.CreateGrudgeTab(deps)
             tooltip:AddLine(isOpen and "Puts this player on your guild's Hunt. You'll be asked first, because a nomination is final."
                 or why or "Pick a player first.", 0.9, 0.9, 0.9, true)
         end)
+        pactButton = widgets.CreateButton(inset, 140, "Name in Pact", function()
+            local entry = grudges.Find(view.grudgeKey)
+            if entry then deps.pactNaming.Ask(deps.wanted.GrudgeEnemy(entry)) end
+        end)
+        pactButton:SetPoint("BOTTOMLEFT", nominateButton, "TOPLEFT", 0, 6)
+        widgets.AddTooltip(pactButton, "ANCHOR_TOP", function(_, tooltip)
+            local entry = grudges.Find(view.grudgeKey)
+            local isOpen, why = deps.pactTargets.CanName(entry and deps.wanted.GrudgeEnemy(entry), view.pactSlot)
+            tooltip:SetText("Name in Pact", 1.00, 0.78, 0.39)
+            tooltip:AddLine(entry and (isOpen and "Makes this player a target of your pact. You can change it at any time." or why)
+                or "Pick a player first.", 0.9, 0.9, 0.9, true)
+        end)
     end
 
     function tab.Build(parent)
@@ -148,6 +160,7 @@ function ns.CreateGrudgeTab(deps)
         editButton:SetEnabled(entry ~= nil)
         removeButton:SetEnabled(entry ~= nil)
         nominateButton:SetEnabled(entry ~= nil and deps.wanted.CanNominate(deps.wanted.GrudgeEnemy(entry), true))
+        pactButton:SetEnabled(entry ~= nil and (deps.pactTargets.CanName(deps.wanted.GrudgeEnemy(entry), view.pactSlot)))
         if not entry then
             ShowNoSelection()
             return

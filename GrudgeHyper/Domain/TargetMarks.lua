@@ -19,8 +19,15 @@ TargetMarks.KINDS = {
         id = "GUILD", rgb = { 0.36, 0.90, 0.52 }, pulse = true,
         matches = function(f) return f.guildBy ~= nil end,
         heading = function() return "THE HUNT" end,
-        line = function(f) return "Nominated by " .. f.guildBy end,
+        line = function(f) return f.pactBy and "Also a pact target" or "Nominated by " .. f.guildBy end,
         sample = { guildBy = "a guildmate", isGrudge = true },
+    },
+    {
+        id = "PACT", rgb = { 0.72, 0.50, 1.00 }, pulse = true,
+        matches = function(f) return f.pactBy ~= nil end,
+        heading = function() return "PACT TARGET" end,
+        line = function(f) return f.pactReason ~= "" and "\"" .. Util.Truncate(f.pactReason, 40) .. "\"" or "Nominated by " .. f.pactBy end,
+        sample = { pactBy = "a pact member", isGrudge = true },
     },
     {
         id = "NEMESIS", rgb = { 0.45, 0.78, 1.00 }, pulse = true,
@@ -70,12 +77,14 @@ TargetMarks.KINDS = {
     },
 }
 
---- facts: { title, kills, deaths, debts, bounty, settled, pardoned, isGrudge, note, guildBy }. title is an ID from
---- VengeanceRules.NemesisTitle, guildBy the member who put them on the guild's Most Wanted list. Anything unknown may be left out.
+--- facts: { title, kills, deaths, debts, bounty, settled, pardoned, isGrudge, note, guildBy, pactBy, pactReason }. title is an ID from
+--- VengeanceRules.NemesisTitle, guildBy the member who put them on the guild's Most Wanted list,
+--- pactBy and pactReason who named them a target of the pact, and why. Anything unknown may be left out.
 --- Returns { id, rgb, pulse, marked, heading, line }, or nil for a player who needs no badge. marked: the player is
 --- on the Grudge List although the badge is about something else.
 function TargetMarks.Describe(facts)
-    local f = { title = facts.title or "", isGrudge = facts.isGrudge == true, note = facts.note or "", guildBy = facts.guildBy }
+    local f = { title = facts.title or "", isGrudge = facts.isGrudge == true, note = facts.note or "", guildBy = facts.guildBy,
+        pactBy = facts.pactBy, pactReason = facts.pactReason or "" }
     for _, field in ipairs({ "kills", "deaths", "debts", "bounty", "settled", "pardoned" }) do
         f[field] = Util.Number(facts[field], 0)
     end

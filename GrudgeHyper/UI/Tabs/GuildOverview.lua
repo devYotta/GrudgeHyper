@@ -6,62 +6,24 @@ local _, ns = ...
 local Theme, GuildBoard, Rules = ns.Theme, ns.GuildBoard, ns.VengeanceRules
 local Shared, Icons, Assets = ns.VengeanceUI, ns.Icons, ns.Assets
 local COPIES, POINTS = GuildBoard.REQUIRED_COPIES, GuildBoard.POINTS
-local ACCENTS = {
-    gold = { 1.0, 0.76, 0.30 }, green = { 0.48, 0.88, 0.52 }, red = { 1.0, 0.34, 0.25 }, blue = { 0.58, 0.72, 1.0 },
-}
+local Parts = ns.OverviewParts
+local ACCENTS, COLUMN, RIGHT, LISTS_Y, LIST_HEIGHT = Parts.ACCENTS, Parts.COLUMN, Parts.RIGHT, Parts.LISTS_Y, Parts.LIST_HEIGHT
 local HUNT_COLORS = { open = { 0.35, 0.95, 0.40 }, closed = { 1.0, 0.30, 0.22 } }
 local TOP = 5
 local TABARD_SIZE = 112
 local GUILD_FACTS = { "Kills", "The Hunt", "Busiest zone", "Members", "Rewards" }
 local OWN_FACTS = { "Kills", "Next place", "Nominations", "Rally", "Missed rallies" }
 
--- Layout: two columns on an 800 wide page, as in the Vengeance Hall.
-local WIDTH, GAP = 800, 16
-local COLUMN = (WIDTH - GAP) / 2
-local RIGHT = COLUMN + GAP
-local HERO_HEIGHT = 190
-local CARD_WIDTH, CARD_HEIGHT = (WIDTH - 3 * GAP) / 4, 100
-local CARDS_Y = -(HERO_HEIGHT + GAP)
-local LISTS_Y = CARDS_Y - CARD_HEIGHT - 24
-local LIST_HEIGHT = 218
 local ROW_HEIGHT, ROW_STEP = 36, 38
-local FACTS_Y = LISTS_Y - 32 - LIST_HEIGHT - 24
-local FACTS_HEIGHT = 132
-local PAGE_HEIGHT = -FACTS_Y + 32 + FACTS_HEIGHT + 8
 local BAR_COLUMNS = { { "accepted", "ACCEPTED", 150, ACCENTS.gold }, { "avenged", "AVENGED", 268, ACCENTS.green } }
 
 --- deps: widgets, overview, moderation, guildSync, rewards, guildRepo. nav: { ShowPage(pageId) }
 function ns.CreateGuildOverview(deps, nav)
     local widgets, overview, moderation, sync = deps.widgets, deps.overview, deps.moderation, deps.guildSync
-    local hugeFont = _G.GameFontNormalHuge and "GameFontNormalHuge" or "GameFontNormalLarge"
     local section = {}
     local scroll, hero, cards, topHint
-    local topRows, callRows, guildFacts, ownFacts = {}, {}, {}, {}
+    local topRows, callRows, guildFacts, ownFacts = {}, {}, nil, nil
     local tips = {} -- tooltip lines that change with the numbers
-
-    --- Tooltip plus optional click; lines is a table, or a function returning one.
-    local function MakeInteractive(frame, title, lines, clickHint, onClick, anchor)
-        frame:EnableMouse(true)
-        local highlight
-        if onClick then
-            highlight = frame:CreateTexture(nil, "OVERLAY", nil, 6)
-            highlight:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
-            highlight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
-            highlight:SetColorTexture(1, 0.85, 0.5, 0.07)
-            highlight:Hide()
-            frame:SetScript("OnMouseUp", function(_, button)
-                if button == "LeftButton" then onClick() end
-            end)
-        end
-        widgets.AddTooltip(frame, anchor or "ANCHOR_RIGHT", function(_, tooltip)
-            if highlight then highlight:Show() end
-            tooltip:SetText(type(title) == "function" and title() or title, 1, 0.82, 0.35)
-            for _, line in ipairs(type(lines) == "function" and lines() or lines) do
-                tooltip:AddLine(line, 0.88, 0.86, 0.80, true)
-            end
-            if clickHint then tooltip:AddLine(clickHint, 0.55, 0.85, 1.0, true) end
-        end, highlight and function() highlight:Hide() end)
-    end
 
     local function OpenPage(pageId)
         return function() nav.ShowPage(pageId) end
@@ -91,31 +53,6 @@ function ns.CreateGuildOverview(deps, nav)
         tooltip:AddLine(string.format("Kills only count while at least %d guildmates with GrudgeHyper are online to record them.", COPIES), 0.9, 0.9, 0.9, true)
     end
 
-    -- The guild crest with a slowly pulsing light in the hunt's color.
-    local function BuildCrest(frame)
-        local glow = frame:CreateTexture(nil, "ARTWORK", nil, 1)
-        glow:SetSize(230, 230)
-        glow:SetPoint("CENTER", frame, "TOPLEFT", 104, -74)
-        if glow:SetTexture(Assets.VH_RANK_GLOW) == false then
-            glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-        end
-        glow:SetBlendMode("ADD")
-        glow:SetAlpha(0.35)
-        local pulse = glow:CreateAnimationGroup()
-        pulse:SetLooping("BOUNCE")
-        local fade = pulse:CreateAnimation("Alpha")
-        fade:SetFromAlpha(0.25)
-        fade:SetToAlpha(0.55)
-        fade:SetDuration(2.4)
-        fade:SetSmoothing("IN_OUT")
-        pulse:Play()
-        local crest = frame:CreateTexture(nil, "ARTWORK", nil, 2)
-        crest:SetSize(124, 124)
-        crest:SetPoint("CENTER", frame, "TOPLEFT", 104, -74)
-        Icons.Apply(crest, Icons.GUILD_CREST)
-        return glow, crest
-    end
-
     -- The guild's own tabard, in place of the crest. Each of its six images holds one half of a layer, made to wrap
     -- around a character, so every one is shown twice: as it is on the right and mirrored on the left.
     local function BuildTabard(frame)
@@ -136,102 +73,24 @@ function ns.CreateGuildOverview(deps, nav)
         return tabard
     end
 
-    local function BuildStatus(frame)
-        local area = CreateFrame("Frame", nil, frame)
-        area:SetSize(176, 20)
-        area:SetPoint("TOP", frame, "TOPLEFT", 104, -162)
-        area:EnableMouse(true)
-        widgets.AddTooltip(area, "ANCHOR_RIGHT", StatusTooltip)
-        hero.text = widgets.CreateText(area, "GameFontNormal", "CENTER", area, "CENTER", 10, 0, 150)
-        hero.text:SetJustifyH("CENTER")
-        hero.light = area:CreateTexture(nil, "ARTWORK")
-        hero.light:SetSize(24, 24)
-        hero.light:SetPoint("RIGHT", hero.text, "CENTER", -38, 0)
-    end
-
-    -- Own place, large, at the right end of the title.
-    local function BuildPlace(frame)
-        hero.place = widgets.CreateText(frame, hugeFont, "TOPRIGHT", frame, "TOPRIGHT", -52, -26, 180)
-        hero.placeCaption = widgets.CreateText(frame, "GameFontNormalSmall", "TOPRIGHT", frame, "TOPRIGHT", -52, -54, 220)
-        hero.points = widgets.CreateText(frame, "GameFontHighlightSmall", "TOPRIGHT", frame, "TOPRIGHT", -52, -70, 260)
-        for _, text in ipairs({ hero.place, hero.placeCaption, hero.points }) do text:SetJustifyH("RIGHT") end
-    end
-
-    -- Guildmates with the addon, at the bottom left of the text column.
-    local function BuildUsers(frame)
-        local area = CreateFrame("Frame", nil, frame)
-        area:SetSize(330, 24)
-        area:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 190, 16)
-        local icon = area:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(24, 24)
-        icon:SetPoint("LEFT", area, "LEFT", 0, 0)
-        Icons.Apply(icon, Icons.GUILD_MEMBERS)
-        hero.users = widgets.CreateText(area, "GameFontHighlightSmall", "LEFT", icon, "RIGHT", 6, 0) -- as wide as its text
-        local shade = area:CreateTexture(nil, "BACKGROUND")
-        shade:SetPoint("TOPLEFT", area, "TOPLEFT", -6, 2)
-        shade:SetPoint("BOTTOMRIGHT", hero.users, "BOTTOMRIGHT", 10, -8)
-        shade:SetColorTexture(0.04, 0.03, 0.025, 0.72)
-        MakeInteractive(area, "Guildmates with GrudgeHyper", function() return tips.users or {} end)
-    end
-
     local function BuildHero(parent)
-        local frame = widgets.CreateInset(parent, 0, 0, WIDTH, HERO_HEIGHT)
-        local hasArt = Shared.AddArt(frame, Assets.GV_BANNER, { 0, 1, 6 / 256, 250 / 256 }) ~= nil
-        local shade = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-        shade:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3)
-        shade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
-        shade:SetColorTexture(0.05, 0.035, 0.03, hasArt and 0.25 or 0.80)
-        if not hasArt then
-            -- Crimson glow along the bottom edge: three additive strips of { height, strength }.
-            for _, strip in ipairs({ { 44, 0.07 }, { 26, 0.09 }, { 10, 0.11 } }) do
-                local ember = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
-                ember:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3)
-                ember:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
-                ember:SetHeight(strip[1])
-                ember:SetBlendMode("ADD")
-                ember:SetColorTexture(0.75, 0.12, 0.08, strip[2])
-            end
-        end
+        local frame = Parts.CreateBanner(widgets, parent, Assets.GV_BANNER, { 0.75, 0.12, 0.08 })
         hero = {}
-        hero.glow, hero.crest = BuildCrest(frame)
+        hero.glow, hero.crest = Parts.CreateCrest(frame, Icons.GUILD_CREST) -- the light has the hunt's color
         hero.tabard = BuildTabard(frame)
         hero.guild = widgets.CreateText(frame, "GameFontNormalLarge", "TOP", frame, "TOPLEFT", 104, -140, 176)
         hero.guild:SetJustifyH("CENTER")
-        BuildStatus(frame)
-        widgets.CreateText(frame, hugeFont, "TOPLEFT", frame, "TOPLEFT", 193, -30, 330)
-            :SetText("|cffffe2a0GUILD VENDETTA|r")
-        widgets.CreateText(frame, "GameFontHighlight", "TOPLEFT", frame, "TOPLEFT", 194, -66, 330)
-            :SetText("Nobody kills one of us for free.")
-        BuildPlace(frame)
-        BuildUsers(frame)
-        local help = widgets.CreateButton(frame, 26, "?", nil, 24)
-        help:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -14)
-        widgets.AddTooltip(help, "ANCHOR_LEFT", function(_, tooltip) FillHelpTooltip(tooltip) end)
+        hero.text, hero.light = Parts.CreateStatus(widgets, frame, StatusTooltip)
+        Parts.CreateTitle(widgets, frame, "GUILD VENDETTA", "Nobody kills one of us for free.", FillHelpTooltip)
+        hero.place, hero.placeCaption, hero.points = Parts.CreateStanding(widgets, frame)
+        hero.users = Parts.CreateFootnote(widgets, frame, Icons.GUILD_MEMBERS, "Guildmates with GrudgeHyper",
+            function() return tips.users or {} end)
     end
 
     -- Cards --------------------------------------------------------------------------------------------
 
-    --- Icon and large number, caption below. Returns the number's text.
     local function BuildCard(parent, index, icon, accent, caption, title, tipKey, clickHint, onClick)
-        local card = widgets.CreateInset(parent, (index - 1) * (CARD_WIDTH + GAP), CARDS_Y, CARD_WIDTH, CARD_HEIGHT)
-        if not Shared.AddArt(card, Assets.VH_CARD, { 16 / 256, 240 / 256, 0, 1 }) then
-            local tint = card:CreateTexture(nil, "BACKGROUND", nil, 1)
-            tint:SetPoint("TOPLEFT", card, "TOPLEFT", 4, -4)
-            tint:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -4, 4)
-            tint:SetColorTexture(accent[1], accent[2], accent[3], 0.08)
-        end
-        local image = card:CreateTexture(nil, "ARTWORK")
-        image:SetSize(56, 56)
-        image:SetPoint("TOPLEFT", card, "TOPLEFT", 18, -12)
-        Icons.Apply(image, icon)
-        local value = widgets.CreateText(card, hugeFont, "LEFT", image, "RIGHT", 16, 0, CARD_WIDTH - 102)
-        value:SetTextColor(accent[1], accent[2], accent[3])
-        local label = widgets.CreateText(card, "GameFontHighlightSmall", "BOTTOM", card, "BOTTOM", 0, 12, CARD_WIDTH - 16)
-        label:SetJustifyH("CENTER")
-        label:SetTextColor(0.77, 0.70, 0.56)
-        label:SetText(caption)
-        MakeInteractive(card, title, function() return tips[tipKey] or {} end, clickHint, onClick)
-        return value
+        return Parts.CreateCard(widgets, parent, index, icon, accent, caption, title, function() return tips[tipKey] or {} end, clickHint, onClick)
     end
 
     local function BuildCards(parent)
@@ -278,7 +137,7 @@ function ns.CreateGuildOverview(deps, nav)
         trophy:SetPoint("RIGHT", row, "RIGHT", -56, 0)
         Icons.Apply(trophy, Icons.MEDAL.unlocked)
         row.unlocked = widgets.CreateText(row, "GameFontHighlightSmall", "LEFT", trophy, "RIGHT", 4, 0, 50)
-        MakeInteractive(row, function() return row.entry and row.entry.name or "" end, function() return row.tip or {} end)
+        Parts.MakeInteractive(widgets, row, function() return row.entry and row.entry.name or "" end, function() return row.tip or {} end)
         return row
     end
 
@@ -322,35 +181,15 @@ function ns.CreateGuildOverview(deps, nav)
             :SetText("Rallies you were online for, without canceled ones.")
     end
 
-    -- This month ----------------------------------------------------------------------------------------
-
-    local function BuildFacts(page, x, title, labels, icons, facts)
-        Shared.CreateHeading(widgets, page, x, FACTS_Y, COLUMN, title)
-        local panel = Shared.CreatePanel(widgets, page, x, FACTS_Y - 32, COLUMN, FACTS_HEIGHT)
-        for i, label in ipairs(labels) do
-            local y = -12 - (i - 1) * 23
-            local icon = panel:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(18, 18)
-            icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, y + 3)
-            Icons.Apply(icon, icons[i])
-            widgets.CreateText(panel, "GameFontNormalSmall", "TOPLEFT", panel, "TOPLEFT", 40, y, 96):SetText(label)
-            facts[i] = widgets.CreateText(panel, "GameFontHighlightSmall", "TOPLEFT", panel, "TOPLEFT", 138, y, COLUMN - 152)
-        end
-    end
-
     function section.Build(parent)
-        scroll = CreateFrame("ScrollFrame", ns.FRAME_PREFIX .. "GuildOverviewScroll", parent, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-        scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -26, 0)
-        local page = CreateFrame("Frame", nil, scroll)
-        page:SetSize(WIDTH, PAGE_HEIGHT)
-        scroll:SetScrollChild(page)
+        local page
+        scroll, page = Parts.CreatePage(parent, "GuildOverviewScroll")
         BuildHero(page)
         BuildCards(page)
         BuildTop(page)
         BuildCalls(page)
-        BuildFacts(page, 0, "YOUR GUILD THIS MONTH", GUILD_FACTS, Icons.GUILD_FACTS.guild, guildFacts)
-        BuildFacts(page, RIGHT, "YOU THIS MONTH", OWN_FACTS, Icons.GUILD_FACTS.own, ownFacts)
+        guildFacts = Parts.CreateFacts(widgets, page, 0, "YOUR GUILD THIS MONTH", GUILD_FACTS, Icons.GUILD_FACTS.guild)
+        ownFacts = Parts.CreateFacts(widgets, page, RIGHT, "YOU THIS MONTH", OWN_FACTS, Icons.GUILD_FACTS.own)
         return scroll
     end
 

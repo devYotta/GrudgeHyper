@@ -8,20 +8,26 @@ local HELP = {
     "/ghyper opens or closes the window, /ghyper vh goes straight to the Vengeance Hall",
     "/ghyper stats and /ghyper vp show your record and your rank",
     "/ghyper banner previews the kill banner, a different one each time. Pick one with a number:",
-    "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Giant, 5 Nemesis, 6 Comeback",
+    "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Pact, 5 The Hunt, 6 Giant, 7 Nemesis, 8 Comeback",
     "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
-    "/ghyper badge 1 The Hunt, 2 Nemesis, 3 Wanted, 4 Rival, 5 Grudge, 6 Avenged, 7 Pardoned",
+    "/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned",
     "/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example",
     "/ghyper guild master is the same example from the guild master's side",
     "/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death",
+    "/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper bloodbound demo shows an example",
+    "/ghyper kindred shows players nearby. To try it alone: /ghyper kindred demo and /ghyper kindred death",
+    "/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target",
+    "To try a pact alone: /ghyper pact demo, then /ghyper pact found, invitation, sighting, rally demo or death",
     "/ghyper nominate puts your target on your guild's Hunt",
     "/ghyper profile shows the GrudgeHyper profile of your target, or your own",
     "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
     "/ghyper debug, probe, log and trace help with troubleshooting",
     "/ghyper net tests the connection to your target and your guild, /ghyper net burst tests its speed",
+    "/ghyper net offline tests what the game does with a message to a player who is not online",
 }
 
---- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, nominations, assist, view, maintenance,
+--- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, nominations,
+---       assist, kindred, pact, pactTargets, pactNaming, pactRally, pactInvite, bloodboundSummary, view, maintenance,
 ---       diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
@@ -31,6 +37,25 @@ function ns.CreateSlashCommands(deps)
 
     local function OpenVengeanceHall()
         window.ShowTab("vengeance")
+    end
+
+    local function OpenBloodbound()
+        deps.view.bloodboundPage = "overview"
+        window.ShowTab("bloodbound")
+    end
+
+    local function OpenKindred()
+        deps.view.bloodboundPage = "kindred"
+        window.ShowTab("bloodbound")
+    end
+
+    -- Opens a page of the pact; run is called first.
+    local function OpenPact(page, run)
+        return function()
+            if run then run() end
+            deps.view.bloodboundPage, deps.view.pactPage = "pact", page
+            window.ShowTab("bloodbound")
+        end
     end
 
     local function Import()
@@ -65,9 +90,31 @@ function ns.CreateSlashCommands(deps)
             deps.view.guildPage = "reports"
             window.ShowTab("guild")
         end,
+        kindred = OpenKindred,
+        bloodbound = OpenBloodbound,
+        ["bloodbound demo"] = function()
+            deps.bloodboundSummary.ToggleDemo()
+            OpenBloodbound()
+        end,
+        ["kindred demo"] = function()
+            deps.kindred.ToggleDemo()
+            OpenKindred()
+        end,
+        ["kindred death"] = deps.kindred.RunDemoWarning,
+        pact = OpenPact("targets"),
+        ["pact demo"] = OpenPact("targets", deps.pact.ToggleDemo),
+        ["pact found"] = OpenPact("members", deps.pact.RunDemoFounding),
+        ["pact invitation"] = deps.pact.RunDemoInvitation,
+        ["pact sighting"] = deps.pactTargets.RunDemoSighting,
+        ["pact rally"] = OpenPact("rally"),
+        ["pact rally demo"] = OpenPact("rally", deps.pactRally.RunDemo),
+        ["pact death"] = deps.pactRally.RunDemoDeath,
+        ["pact invite"] = deps.pactInvite.OpenForTarget,
+        ["pact target"] = deps.pactNaming.AskTarget,
         nominate = deps.nominations.AskTarget,
         net = deps.networkTest.Run,
         ["net burst"] = deps.networkTest.Burst,
+        ["net offline"] = deps.networkTest.Offline,
         vp = vengeance.PrintSummary,
         vh = OpenVengeanceHall,
         vengeance = OpenVengeanceHall,

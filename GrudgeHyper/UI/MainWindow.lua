@@ -8,6 +8,8 @@ local BOOKMARKS = {
       desc = "Your rank, Blood Debts, rivals and achievements." },
     { id = "guild", title = "Guild Vendetta",
       desc = "The Hunt, rallies, rewards and the race among your guildmates." },
+    { id = "bloodbound", title = "Bloodbound",
+      desc = "Players near you who warn each other, and your sworn pact." },
     { id = "encounters", title = "PvP History",
       desc = "Enemies you've come across lately, and your kills." },
     { id = "deaths", title = "Death Recaps",
@@ -21,12 +23,12 @@ local GOLD, BRONZE = { 0.98, 0.78, 0.34, 1.0 }, { 0.66, 0.48, 0.20, 1.0 }
 local TAB_LINE_IDLE = { 0.85, 0.85, 0.85, 0.14 } -- barely visible
 local TAB_OVERLAP = 6 -- how far the side tabs reach over the window's edge
 
---- deps: widgets, dialogs, view, settings, servers, log, vengeanceTab, encountersTab, deathsTab, grudgeTab, guildTab, configTab
+--- deps: widgets, dialogs, view, settings, servers, log, vengeanceTab, encountersTab, deathsTab, grudgeTab, guildTab, bloodboundTab, configTab
 function ns.CreateMainWindow(deps)
     local widgets, dialogs, view = deps.widgets, deps.dialogs, deps.view
     local settings, servers, log = deps.settings, deps.servers, deps.log
     local tabs = {}
-    for _, name in ipairs({ "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "guildTab", "configTab" }) do
+    for _, name in ipairs({ "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "guildTab", "bloodboundTab", "configTab" }) do
         tabs[deps[name].id] = deps[name]
     end
     local frame, rulesetText, opacityValue

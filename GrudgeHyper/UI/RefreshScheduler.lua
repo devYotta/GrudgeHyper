@@ -45,7 +45,8 @@ function ns.CreateRefreshScheduler(deps)
         [E.LOGGING_STATE_CHANGED] = "encounters", [E.VENGEANCE_CHANGED] = "vengeance",
         [E.GUILD_DATA_CHANGED] = "guild", [E.HUNT_STATUS_CHANGED] = "guild",
         [E.ASSIST_CHANGED] = "guild", [E.GUILDS_MET_CHANGED] = "guild",
-        [E.GUILD_STANDINGS_CHANGED] = "guild",
+        [E.GUILD_STANDINGS_CHANGED] = "guild", [E.KINDRED_CHANGED] = "bloodbound",
+        [E.PACT_CHANGED] = "bloodbound", [E.PACT_RALLY_CHANGED] = "bloodbound",
     }
     for event, tabId in pairs(DIRTY_TABS) do
         bus.Subscribe(event, function() scheduler.MarkDirty(tabId) end)
@@ -53,6 +54,7 @@ function ns.CreateRefreshScheduler(deps)
     bus.Subscribe(E.SETTING_CHANGED, function(key)
         if key == "vhShowChallenges" then scheduler.MarkDirty("vengeance") end
         if key == "shareGuild" then scheduler.MarkDirty("guild") end
+        if key == "shareKindred" then scheduler.MarkDirty("bloodbound") end
     end)
 
     return scheduler

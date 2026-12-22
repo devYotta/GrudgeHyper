@@ -143,6 +143,29 @@ function ns.CreateNetworkTestService(deps)
         end
     end
 
+    -- A guildmate who is not online, or else a name that nobody has.
+    local function OfflineName()
+        local ok, count = api.Call(GetNumGuildMembers)
+        for i = 1, ok and api.ToNumber(count) or 0 do
+            local okInfo, rawName, _, _, _, _, _, _, _, isOnline = api.Call(GetGuildRosterInfo, i)
+            local name = okInfo and api.ToString(rawName) or nil
+            if name and api.IsReadable(isOnline) and isOnline == false then return identity.Spaced(name) end
+        end
+        return "Nobody Nowhere"
+    end
+
+    --- /ghyper net offline: whether the game writes an error into the chat when the receiver is not online.
+    function test.Offline()
+        local reason = messages.BlockReason()
+        if reason then
+            log.Printf("Nothing can be sent: %s.", reason)
+            return
+        end
+        local name = OfflineName()
+        log.Printf("Sending a hidden message to %s, who isn't online. Watch whether the game writes a line of its own below.", name)
+        messages.Whisper(name, WireFormat.Encode("PING", 0), function(status) log.Printf("The game answered: %s.", status) end)
+    end
+
     messages.Handle("BURST", function(_, sender)
         burst[sender] = (burst[sender] or 0) + 1
     end)

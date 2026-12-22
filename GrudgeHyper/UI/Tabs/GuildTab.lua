@@ -24,7 +24,7 @@ local LEADERBOARD_PAGES = {
 local IN_LEADERBOARD = { scores = true, rewards = true, reports = true, settings = true }
 
 local BAR_WIDTH, CONTENT_TOP, CONTENT_HEIGHT = 828, -(Shared.NAV_HEIGHT + 8), 410
-local SUB_HEIGHT, SUB_BUTTON_HEIGHT, SUB_BUTTON_WIDTH = 40, 30, 130
+local SUB_HEIGHT, SUB_BUTTON_WIDTH = 40, 130
 local FINDER_HEIGHT = 84
 
 local INTRO = "Hunt the same enemies as your guildmates.\n\n"
@@ -39,7 +39,7 @@ local PRIVACY = "While this is on, guildmates with GrudgeHyper see your nominati
     .. "Players of other guilds you meet see your guild's name, its active members, and its record of rallies and rewards. "
     .. "If you report a player, your officers and guild master see your name. Your grudges, notes and other deaths stay private."
 
---- deps: widgets, dialogs, view, wanted, nominations, assist, moderation, rewards, summaries, overview, guildRepo, guildSync, calendar, settings
+--- deps: widgets, dialogs, view, wanted, nominations, assist, rallyHistory, moderation, rewards, summaries, overview, guildRepo, guildSync, calendar, settings
 function ns.CreateGuildTab(deps)
     local widgets, wanted, repo = deps.widgets, deps.wanted, deps.guildRepo
     local assist, view = deps.assist, deps.view
@@ -68,13 +68,12 @@ function ns.CreateGuildTab(deps)
         content = CreateFrame("Frame", nil, board)
         content:SetPoint("TOPLEFT", board, "TOPLEFT", 0, CONTENT_TOP)
         content:SetSize(BAR_WIDTH, CONTENT_HEIGHT)
-        subBar = Shared.CreatePanel(widgets, content, 0, 0, 16 + #LEADERBOARD_PAGES * SUB_BUTTON_WIDTH + (#LEADERBOARD_PAGES - 1) * Shared.NAV_GAP, SUB_HEIGHT)
+        subBar = Shared.CreatePanel(widgets, content, 0, 0, 16 + #LEADERBOARD_PAGES * SUB_BUTTON_WIDTH + (#LEADERBOARD_PAGES - 1) * Shared.SUB_GAP, SUB_HEIGHT)
         subBar:SetFrameLevel(content:GetFrameLevel() + 10)
         for i, page in ipairs(LEADERBOARD_PAGES) do
             local item = { label = page.label, tip = page.tip, icon = ns.Icons.GUILD_PAGES[page.id] }
-            subButtons[page.id] = Shared.CreateNavButton(widgets, subBar, SUB_BUTTON_WIDTH, item, function() nav.ShowPage(page.id) end,
-                function() return view.guildPage == page.id end, SUB_BUTTON_HEIGHT)
-            subButtons[page.id]:SetPoint("LEFT", subBar, "LEFT", 8 + (i - 1) * (SUB_BUTTON_WIDTH + Shared.NAV_GAP), 0)
+            subButtons[page.id] = Shared.CreateSubButton(widgets, subBar, SUB_BUTTON_WIDTH, item, function() nav.ShowPage(page.id) end)
+            subButtons[page.id]:SetPoint("LEFT", subBar, "LEFT", 8 + (i - 1) * (SUB_BUTTON_WIDTH + Shared.SUB_GAP), 0)
         end
         board.leave = widgets.CreateButton(board, 120, "Close Example", function() wanted.ToggleDemo() end, 18)
         board.leave:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
@@ -150,10 +149,10 @@ function ns.CreateGuildTab(deps)
         end
         subBar:SetShown(IN_LEADERBOARD[view.guildPage] == true)
         local shown = 2 + (mayReview and 1 or 0) + (isMaster and 1 or 0)
-        subBar:SetWidth(16 + shown * SUB_BUTTON_WIDTH + (shown - 1) * Shared.NAV_GAP)
+        subBar:SetWidth(16 + shown * SUB_BUTTON_WIDTH + (shown - 1) * Shared.SUB_GAP)
         for _, page in ipairs(LEADERBOARD_PAGES) do
             local button = subButtons[page.id]
-            Shared.StyleNavButton(widgets, button, page.id == view.guildPage)
+            Shared.StyleSubButton(button, page.id == view.guildPage)
             Shared.SetNavCount(widgets, button, page.label, page.id ~= "scores" and counts[page.id] or 0)
         end
         subButtons.reports:SetShown(mayReview)

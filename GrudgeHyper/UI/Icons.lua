@@ -39,6 +39,7 @@ Icons.TABS = {
     grudge = Assets.IC_TAB_GRUDGES,
     guild = Assets.IC_TAB_GUILD,
     config = Assets.IC_TAB_SETTINGS,
+    bloodbound = Assets.IC_TAB_BLOODBOUND,
 }
 
 -- Vengeance Hall section buttons
@@ -83,6 +84,7 @@ local STAND_INS = {
     [Assets.KB_EMBLEM_COMEBACK] = "INV_Sword_27",
     [Assets.KB_EMBLEM_GIANT] = "ability_hunter_snipershot",
     [Assets.KB_EMBLEM_NEMESIS] = "ability_rogue_deadlybrew",
+    [Assets.KB_EMBLEM_HUNT] = Assets.TB_EMBLEM_GUILD,
     [Assets.TB_EMBLEM_GUILD] = Assets.KB_EMBLEM_GIANT,
     [Assets.TB_EMBLEM_NEMESIS] = Assets.KB_EMBLEM_NEMESIS,
     [Assets.TB_EMBLEM_WANTED] = Assets.KB_EMBLEM_REVENGE,
@@ -105,6 +107,18 @@ local STAND_INS = {
     [Assets.IC_TAB_GRUDGES] = "ability_hunter_snipershot",
     [Assets.IC_TAB_GUILD] = "inv_shirt_guildtabard_01",
     [Assets.IC_TAB_SETTINGS] = "inv_10_engineering_manufacturedparts_gear_firey",
+    [Assets.IC_TAB_BLOODBOUND] = "Spell_Holy_SealOfSacrifice",
+    [Assets.IC_BLOOD_OVERVIEW] = Assets.IC_TAB_BLOODBOUND,
+    [Assets.BB_STAT_KINDRED] = Assets.IC_BLOOD_KINDRED,
+    [Assets.BB_STAT_MEMBERS] = Assets.IC_PACT_MEMBERS,
+    [Assets.BB_STAT_TARGETS] = Assets.IC_PACT_TARGETS,
+    [Assets.BB_STAT_SLAIN] = Assets.IC_FACT_KILLS,
+    [Assets.IC_BLOOD_KINDRED] = "Spell_Holy_PrayerOfHealing02",
+    [Assets.IC_BLOOD_PACT] = "INV_Misc_Note_01",
+    [Assets.IC_PACT_TARGETS] = Assets.IC_GUILD_HUNT,
+    [Assets.IC_PACT_MEMBERS] = Assets.IC_GUILD_GUILDS,
+    [Assets.KB_EMBLEM_PACT] = Assets.TB_EMBLEM_PACT,
+    [Assets.TB_EMBLEM_PACT] = Assets.TB_EMBLEM_GUILD,
     [Assets.IC_HALL_OVERVIEW] = "spell_arcane_teleportironforge",
     [Assets.IC_HALL_DEBTS] = "spell_shadow_lifedrain",
     [Assets.IC_HALL_NEMESES] = "ability_hunter_aspectoftheviper",
@@ -123,12 +137,30 @@ local STAND_INS = {
     [Assets.IC_FACT_OWN_KILLS] = "Ability_Warrior_Revenge",
     [Assets.IC_FACT_NOMINATIONS] = "INV_Misc_Note_01",
     [Assets.IC_FACT_MISSED] = "spell_shadow_lifedrain",
+    [Assets.MAP_PIN_DEATH] = Assets.TB_EMBLEM_NEMESIS,
+    [Assets.MAP_PIN_ENEMY] = Assets.TB_EMBLEM_RIVAL,
+    [Assets.MAP_PIN_TARGET] = Assets.TB_EMBLEM_PACT,
+    [Assets.MAP_RING] = Assets.VH_RANK_GLOW,
     [Assets.IC_PIN_DEATH] = "INV_Misc_Bone_HumanSkull_01",
     [Assets.IC_PIN_ENEMY] = "ability_hunter_snipershot",
 }
 for key, path in pairs(Assets) do
     if key:find("^VH_RANK_") then STAND_INS[path] = Assets.ADDON_ICON end
 end
+
+-- Bloodbound page buttons
+Icons.BLOODBOUND_PAGES = { overview = Assets.IC_BLOOD_OVERVIEW, kindred = Assets.IC_BLOOD_KINDRED, pact = Assets.IC_BLOOD_PACT }
+
+Icons.PACT_PAGES = { targets = Assets.IC_PACT_TARGETS, members = Assets.IC_PACT_MEMBERS, rally = Assets.IC_GUILD_RALLY }
+
+-- Bloodbound overview: the four cards, latest events, and in front of each line of the box at the bottom
+Icons.BLOODBOUND_CARDS = {
+    kindred = Assets.BB_STAT_KINDRED, members = Assets.BB_STAT_MEMBERS, targets = Assets.BB_STAT_TARGETS, kills = Assets.BB_STAT_SLAIN,
+}
+Icons.EVENTS = { death = Assets.IC_PIN_DEATH, seen = Assets.IC_PIN_ENEMY, kill = Assets.IC_FACT_KILLS, rally = Assets.IC_GUILD_RALLY }
+Icons.BLOODBOUND_FACTS = {
+    Assets.IC_PACT_TARGETS, Assets.IC_BLOOD_PACT, Assets.IC_FACT_OWN_KILLS, Assets.IC_GUILD_RALLY, Assets.IC_FACT_NOMINATIONS, Assets.IC_BLOOD_KINDRED,
+}
 
 -- Guild Vendetta page buttons
 Icons.GUILD_PAGES = {
@@ -159,7 +191,7 @@ Icons.GUILD_FACTS = {
 Icons.STATUS = { open = Assets.GV_HUNT_OPEN, closed = Assets.GV_HUNT_CLOSED }
 
 -- Outside the main window
-Icons.MAP_PINS = { death = Assets.IC_PIN_DEATH, enemy = Assets.IC_PIN_ENEMY }
+Icons.MAP_PINS = { death = Assets.MAP_PIN_DEATH, enemy = Assets.MAP_PIN_ENEMY, target = Assets.MAP_PIN_TARGET, ring = Assets.MAP_RING }
 Icons.GRUDGE_MARK = Assets.TB_GRUDGE_MARK
 
 --- Emblem of a kind from Domain/TargetMarks.lua.
@@ -174,6 +206,8 @@ Icons.KILL_EMBLEMS = {
     STREAK = Assets.KB_EMBLEM_STREAK,
     COMEBACK = Assets.KB_EMBLEM_COMEBACK,
     GIANT = Assets.KB_EMBLEM_GIANT,
+    HUNT = Assets.KB_EMBLEM_HUNT,
+    PACT = Assets.KB_EMBLEM_PACT,
     NEMESIS = Assets.KB_EMBLEM_NEMESIS,
 }
 
@@ -193,9 +227,8 @@ end
 --- Shows an icon on a texture, or its stand-in. The built-in border of WoW icons is cropped; images given by
 --- path are shown whole.
 function Icons.Apply(texture, icon)
-    if not TrySet(texture, icon) then
-        icon = STAND_INS[icon] or Icons.FALLBACK
-        TrySet(texture, icon)
+    while not TrySet(texture, icon) and icon ~= Icons.FALLBACK do
+        icon = STAND_INS[icon] or Icons.FALLBACK -- a stand-in may be missing as well
     end
     if type(icon) == "string" and icon:find("\\", 1, true) then
         texture:SetTexCoord(0, 1, 0, 1)

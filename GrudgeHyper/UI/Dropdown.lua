@@ -11,7 +11,7 @@ local BORDER, BORDER_ACTIVE = { 0.50, 0.38, 0.18, 0.85 }, { 0.98, 0.78, 0.34, 1.
 
 --- Adds widgets.CreateDropdown to the widget library.
 function ns.InstallDropdown(widgets)
-    -- The list of choices below a field. Clicking anywhere else closes it.
+    -- The list of choices below a field, or without one at the mouse. Clicking anywhere else closes it.
     local function CreateMenu(field, width, onChoose, onClose)
         local menu, rows, options, current, offset = {}, {}, {}, nil, 0
         local catcher = CreateFrame("Frame", nil, UIParent)
@@ -22,7 +22,7 @@ function ns.InstallDropdown(widgets)
         local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
         frame:SetFrameStrata("TOOLTIP")
         frame:SetClampedToScreen(true)
-        frame:SetPoint("TOPLEFT", field, "BOTTOMLEFT", 0, -1)
+        if field then frame:SetPoint("TOPLEFT", field, "BOTTOMLEFT", 0, -1) end
         frame:Hide()
         widgets.ApplyBackdrop(frame, { edge = 10, bg = { 0.08, 0.05, 0.03, 0.97 }, border = BORDER_ACTIVE })
         local more = widgets.CreateText(frame, "GameFontDisableSmall", "BOTTOM", frame, "BOTTOM", 0, 5, width - 10)
@@ -39,6 +39,7 @@ function ns.InstallDropdown(widgets)
 
         local function Choose(row)
             local option = row.item
+            if option.isOff then return end
             menu.Hide()
             onChoose(option)
         end
@@ -81,6 +82,26 @@ function ns.InstallDropdown(widgets)
             frame:Show()
         end
 
+        function menu.MoveToMouse()
+            local x, y = GetCursorPosition()
+            local scale = UIParent:GetEffectiveScale()
+            frame:ClearAllPoints()
+            frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 4, y / scale)
+        end
+
+        return menu
+    end
+
+    --- A menu that opens at the mouse, for a right click. menu.Open(options), each { label, run }, or { label, isOff } for a
+    --- line that cannot be clicked. owner: the menu closes when this frame is hidden.
+    function widgets.CreateContextMenu(owner, width)
+        local menu = CreateMenu(nil, width, function(option) option.run() end, function() end)
+        owner:HookScript("OnHide", menu.Hide)
+        function menu.Open(options)
+            menu.Hide()
+            menu.MoveToMouse()
+            menu.Show(options)
+        end
         return menu
     end
 

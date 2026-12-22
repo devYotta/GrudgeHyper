@@ -1,6 +1,7 @@
 -- GrudgeHyper Services/AssistService.lua
 -- Calls for assistance: a killed player asks the guild for help against their killer. Calls, helpers and sightings
--- live only during the session. The kill that ends a call is a guild event and follows GuildBoard's rules.
+-- live only during the session. The rallies of a pact use the same code with their own terms (Services/PactRally.lua).
+-- The kill that ends a call is a guild event and follows GuildBoard's rules.
 -- A sighting is the position of the member who saw the enemy.
 local _, ns = ...
 
@@ -11,11 +12,20 @@ local JOIN_DELAY = 3              -- until every member has stored the kill
 local MAX_HELPERS, MAX_CALLS = 40, 30
 local CLOCK_TOLERANCE = 120
 
---- deps: guildSync, guildRepo, wanted, calendar, identity, units, worldMap, groupActions, environment, clock, bus, log
+-- whom, mate and paused are words for messages. event is published after every change, resetOn may end a session.
+-- pause: seconds between two calls of one player. label comes first in the chat line for a call. hasPoints: kills for a caller are stored and pay guild points.
+local GUILD_TERMS = {
+    whom = "your guild", mate = "guildmate", paused = "Guild features are paused right now.", command = "/ghyper assist",
+    event = ns.Events.ASSIST_CHANGED, resetOn = { ns.Events.GUILD_DATA_CHANGED, ns.Events.HUNT_STATUS_CHANGED }, setting = "shareGuild",
+    hasPoints = true, pause = AssistCall.PAUSE_SECONDS,
+}
+
+--- deps: terms (optional), guildSync, guildRepo, wanted, calendar, identity, units, worldMap, groupActions, environment, clock, bus, log
 function ns.CreateAssistService(deps)
     local sync, repo, wanted, calendar = deps.guildSync, deps.guildRepo, deps.wanted, deps.calendar
     local identity, units, worldMap, group = deps.identity, deps.units, deps.worldMap, deps.groupActions
     local environment, clock, bus, log = deps.environment, deps.clock, deps.bus, deps.log
+    local terms = deps.terms or GUILD_TERMS
     local calls = {}          -- call ID -> call
     local offer               -- { deathId, killer, others, position, zone, at }: the user died and may call
     local lastSightingAt = {}
@@ -25,7 +35,7 @@ function ns.CreateAssistService(deps)
     local Tick, DemoHelp      -- completed below
 
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
-    local function Changed(call, isNew) bus.Publish(ns.Events.ASSIST_CHANGED, call, isNew == true) end
+    local function Changed(call, isNew) bus.Publish(terms.event, call, isNew == true) end
 
     local function Say(text)
         log.Print((repo.IsDemo() and "|cff9c907a(Demo)|r " or "") .. text)
@@ -79,7 +89,7 @@ function ns.CreateAssistService(deps)
     --- Seconds until the user may call again, 0 when they may.
     function assist.WaitLeft()
         local store = not repo.IsDemo() and repo.Store()
-        return store and math.max(0, (store.calledAt[OwnKey()] or 0) + AssistCall.PAUSE_SECONDS - calendar.Now()) or 0
+        return store and math.max(0, (store.calledAt[OwnKey()] or 0) + terms.pause - calendar.Now()) or 0
     end
 
     --- The user's recent death, while calling for help is possible: { killer, others, left }
@@ -109,15 +119,13 @@ function ns.CreateAssistService(deps)
         return math.max(0, own.at + AssistCall.JOIN_SECONDS - calendar.Now())
     end
 
+    --- Whether the user is on the caller's map. Where the game gave the caller no position, the zone's name decides.
     function assist.IsOnSameMap(call)
-        return call.position ~= nil and call.position.mapId == worldMap.CurrentId()
+        if call.position then return call.position.mapId == worldMap.CurrentId() end
+        return call.zone ~= "" and call.zone == ns.Util.Truncate(deps.environment.Zone() or "", 40)
     end
 
-    --- Where to go and since when: the last sighting, otherwise the place of the death.
-    function assist.Place(call)
-        if call.sighting then return call.sighting.position, call.sighting.at end
-        return call.position, call.at
-    end
+    assist.PAUSE_SECONDS = terms.pause
 
     -- State changes, for messages of others and for the user's own clicks ------------------------------
 
@@ -138,6 +146,7 @@ function ns.CreateAssistService(deps)
         if not IsActive(call) then return end
         local role = assist.Role(call)
         call.endedAt, call.result = calendar.Now(), how
+        call.killer = how == "killed" and (name == "You" and units.OwnFullName() or name) or nil
         if how == "killed" then
             Say(string.format("%s killed %s. %s rally is over.", name, call.enemy, role == "own" and "Your" or call.caller .. "'s"))
         elseif role == "own" then
@@ -180,11 +189,14 @@ function ns.CreateAssistService(deps)
     sync.HandleLive("CALL", function(fields, member)
         local call, now = AssistCall.Read(member.name, member.key, unpack(fields)), calendar.Now()
         if not call or calls[call.id] or math.abs(call.at - now) > CLOCK_TOLERANCE or #assist.Calls() >= MAX_CALLS
-            or call.at - (repo.Store().calledAt[member.key] or 0) < AssistCall.PAUSE_SECONDS then
+            or call.at - (repo.Store().calledAt[member.key] or 0) < terms.pause then
             return
         end
-        Say(string.format("%s needs help against %s in %s. Type /ghyper assist to see the rally.", call.caller, call.enemy,
-            ns.Theme.ZoneName(call.zone)))
+        for _, old in ipairs(assist.Calls()) do
+            if old.callerKey == call.callerKey then End(old, "canceled") end -- the message that it was over got lost
+        end
+        Say(string.format("%s%s needs help against %s in %s. Type %s to see the rally.", terms.label or "", call.caller, call.enemy,
+            ns.Theme.ZoneName(call.zone), terms.command))
         AddCall(call)
     end)
 
@@ -225,22 +237,24 @@ function ns.CreateAssistService(deps)
         end
     end)
 
-    -- Every member who saw the call checks that a kill belongs to it before storing the kill.
-    sync.SetLiveCheck("AID", function(event)
-        local call = calls[event.callId]
-        local isValid = call and call.helpers[event.authorKey] and call.enemy:lower() == event.enemy:lower()
-            and identity.Canonical(event.caller) == call.callerKey and event.time <= call.endsAt
-            and (not call.endedAt or event.time <= call.endedAt + AssistCall.KEEP_SECONDS)
-        return not isValid and "nocall" or nil
-    end)
+    if terms.hasPoints then
+        -- Every member who saw the call checks that a kill belongs to it before storing the kill.
+        sync.SetLiveCheck("AID", function(event)
+            local call = calls[event.callId]
+            local isValid = call and call.helpers[event.authorKey] and call.enemy:lower() == event.enemy:lower()
+                and identity.Canonical(event.caller) == call.callerKey and event.time <= call.endsAt
+                and (not call.endedAt or event.time <= call.endedAt + AssistCall.KEEP_SECONDS)
+            return not isValid and "nocall" or nil
+        end)
 
-    -- A bounty kill can avenge a call as well. Members who know the call check that the killer was helping.
-    sync.SetLiveCheck("KILL", function(event)
-        local call = calls[event.callId]
-        local isWrong = call and not (call.helpers[event.authorKey] and call.enemy:lower() == event.enemy:lower()
-            and event.time <= (call.endedAt or call.endsAt) + AssistCall.KEEP_SECONDS)
-        return isWrong and "nocall" or nil
-    end)
+        -- A bounty kill can avenge a call as well. Members who know the call check that the killer was helping.
+        sync.SetLiveCheck("KILL", function(event)
+            local call = calls[event.callId]
+            local isWrong = call and not (call.helpers[event.authorKey] and call.enemy:lower() == event.enemy:lower()
+                and event.time <= (call.endedAt or call.endsAt) + AssistCall.KEEP_SECONDS)
+            return isWrong and "nocall" or nil
+        end)
+    end
 
     -- Calling for help ----------------------------------------------------------------------------------
 
@@ -261,6 +275,13 @@ function ns.CreateAssistService(deps)
             position = (not isNew and offer.position) or worldMap.OwnPosition(),
         }
         Changed(nil, isNew)
+        -- The wait may end while the offer still stands.
+        local wait, current = assist.WaitLeft(), offer
+        if isNew and wait > 0 and wait < AssistCall.OFFER_SECONDS then
+            clock.After(wait + 1, function()
+                if offer == current and assist.Offer() then Changed(nil, true) end
+            end)
+        end
     end
     bus.Subscribe(ns.Events.DEATH_RECORDED, OnDeath)
     bus.Subscribe(ns.Events.DEATH_IDENTIFIED, OnDeath)
@@ -272,10 +293,10 @@ function ns.CreateAssistService(deps)
             Say("Your rally is already out.")
             return
         elseif assist.WaitLeft() > 0 then
-            Say(string.format("You can rally your guild again in %s.", ns.AssistText.Duration(assist.WaitLeft())))
+            Say(string.format("You can rally %s again in %s.", terms.whom, ns.AssistText.Duration(assist.WaitLeft())))
             return
         elseif not assist.Offer() then
-            Say("You can rally your guild during the 5 minutes after an enemy player killed you.")
+            Say(string.format("You can rally %s during the 5 minutes after an enemy player killed you.", terms.whom))
             return
         end
         local killer = offer.killer
@@ -284,13 +305,13 @@ function ns.CreateAssistService(deps)
             zone = offer.zone or "", position = offer.position,
         }))
         if not call or not sync.Broadcast("CALL", AssistCall.Fields(call)) then
-            Say("Your rally couldn't be sent. Guild features are paused right now.")
+            Say("Your rally couldn't be sent. " .. terms.paused)
             return
         end
         offer.isUsed = true
         local count = sync.Available()
-        Say(count > 0 and string.format("You rallied your guild. %s with GrudgeHyper can see it.", ns.Util.CountOf(count, "guildmate"))
-            or "You rallied your guild, but no guildmate with GrudgeHyper seems to be online.")
+        Say(count > 0 and string.format("You rallied %s. %s with GrudgeHyper can see it.", terms.whom, ns.Util.CountOf(count, terms.mate))
+            or string.format("You rallied %s, but no %s with GrudgeHyper seems to be online.", terms.whom, terms.mate))
         AddCall(call)
         if repo.IsDemo() then DemoHelp(call) end
     end
@@ -316,7 +337,7 @@ function ns.CreateAssistService(deps)
         if helping then
             Say(string.format("You're already helping %s. Stop that first.", helping.caller))
         elseif not sync.Broadcast("HELP", call.id) then
-            Say("Your answer couldn't be sent. Guild features are paused right now.")
+            Say("Your answer couldn't be sent. " .. terms.paused)
         else
             Say(string.format("You're helping %s. Join their group within %d minutes.", call.caller, AssistCall.JOIN_SECONDS / 60))
             AddHelper(call, OwnKey(), units.OwnFullName())
@@ -349,18 +370,6 @@ function ns.CreateAssistService(deps)
     end
     function assist.Invite(name)
         RunGroupAction(group.Invite, name, "The game didn't send the invitation. Try inviting them by hand.")
-    end
-
-    --- Only from a click.
-    function assist.SetMarker(call)
-        local position = assist.Place(call)
-        if not position then
-            Say("There is no position for this rally.")
-        elseif worldMap.SetMarker(position) then
-            Say("Marker placed on your map.")
-        else
-            Say(string.format("The game doesn't allow a marker there. The position is %s.", AssistCall.Coordinates(position)))
-        end
     end
 
     -- Ends the time limit once the helper is in the group, and the help when time is up.
@@ -443,7 +452,7 @@ function ns.CreateAssistService(deps)
         for _, call in ipairs(assist.Calls()) do
             local role = assist.Role(call)
             if role ~= "open" and identity.Canonical(call.enemy) == victim then
-                if role == "helping" then
+                if role == "helping" and terms.hasPoints then
                     if wanted.Find(record.victim) then wanted.AnswerCall(call.id) else SendKill(call, record) end
                 end
                 sync.Broadcast("DONE", call.id, "killed")
@@ -453,7 +462,7 @@ function ns.CreateAssistService(deps)
     end, 10)
 
     bus.Subscribe(ns.Events.GUILD_EVENT_STORED, function(event, isOwn)
-        if event.kind ~= "AID" then return end
+        if event.kind ~= "AID" or not terms.hasPoints then return end
         if isOwn then
             local points = repo.Board().PointsOf(event.id)
             Say(points > 0 and string.format("%s for avenging %s.", ns.Util.CountOf(points, "guild point"), event.caller)
@@ -528,10 +537,10 @@ function ns.CreateAssistService(deps)
             StartOver()
         end
     end
-    bus.SubscribeMany({ ns.Events.GUILD_DATA_CHANGED, ns.Events.HUNT_STATUS_CHANGED }, CheckSession)
+    bus.SubscribeMany(terms.resetOn, CheckSession)
     bus.Subscribe(ns.Events.DATA_RESET, StartOver)
     bus.Subscribe(ns.Events.SETTING_CHANGED, function(setting)
-        if setting == "shareGuild" then StartOver() end
+        if setting == terms.setting then StartOver() end
     end)
 
     return assist

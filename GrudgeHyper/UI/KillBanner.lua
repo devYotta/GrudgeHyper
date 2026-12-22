@@ -9,9 +9,9 @@ local MAX_AGE_SECONDS = 10 -- older notices are worthless
 local SAFETY_SECONDS = 1.5
 local VOICE_DELAY = 0.5     -- the hit of the sound fades first, otherwise it covers the word
 
---- deps: widgets, players, rivals, identity, environment, settings, sounds, clock, bus, log
+--- deps: widgets, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, clock, bus, log
 function ns.CreateKillBanner(deps)
-    local players, rivals, identity = deps.players, deps.rivals, deps.identity
+    local players, rivals, wanted, identity = deps.players, deps.rivals, deps.wanted, deps.identity
     local environment, settings, sounds = deps.environment, deps.settings, deps.sounds
     local clock, bus, log = deps.clock, deps.bus, deps.log
     local view = ns.CreateKillBannerView({ widgets = deps.widgets })
@@ -112,11 +112,12 @@ function ns.CreateKillBanner(deps)
         return moment
     end
 
-    -- nil for an ordinary kill: no grudge, no revenge and no comeback.
+    -- nil for an ordinary kill: no grudge, no revenge, no comeback, not on The Hunt and no target of the pact.
     local function FromKill(kill)
         local grudge = players.FindGrudge(identity.Split(kill.victim))
         local event = rivals.KillEvent(kill) or {}
-        if not (grudge or event.revenge or event.comeback) then
+        local hunted, pactTarget = wanted.FindOpen(kill.victim), deps.pactTargets.FindOpen(kill.victim)
+        if not (grudge or event.revenge or event.comeback or hunted or pactTarget) then
             return nil
         end
         local victim = grudge and identity.Display(identity.DisplayKey(grudge), grudge.name, grudge.realm) or kill.victim
@@ -126,6 +127,8 @@ function ns.CreateKillBanner(deps)
             revenge = event.revenge, settled = event.settled, streak = event.streak, comeback = event.comeback,
             kills = math.max(count, event.kills or 0), deaths = event.deaths, levelGap = kill.levelGap, vp = event.vp,
             note = EscapePipes((note:gsub("[%c]", " "))),
+            huntedBy = hunted and EscapePipes(hunted.by), isOwnHunt = hunted and wanted.IsOwn(hunted),
+            pactBy = pactTarget and EscapePipes(pactTarget.by), isOwnPact = pactTarget and deps.pactTargets.IsOwn(pactTarget),
         }, victim, kill.class, count, rivals.Points())
     end
 
@@ -147,7 +150,8 @@ function ns.CreateKillBanner(deps)
         Enqueue(Compose(sample, "Some Ganker", "ROGUE", sample.kills, 120))
     end
 
-    -- Below VengeanceService (100), which decides whether this kill settled a Blood Debt.
+    -- Below VengeanceService (100), which decides whether this kill settled a Blood Debt, and above WantedService and
+    -- PactTargetService (0), which take the player off their lists.
     bus.Subscribe(ns.Events.KILL_RECORDED, killBanner.OnKill, 50)
 
     return killBanner

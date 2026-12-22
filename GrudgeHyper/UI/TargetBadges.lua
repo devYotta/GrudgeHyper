@@ -6,7 +6,7 @@ local _, ns = ...
 local Theme = ns.Theme
 local PREVIEW_SECONDS = 6
 
---- deps: widgets, players, queries, rivals, wanted, identity, units, settings, database, safeApi, clock, bus
+--- deps: widgets, players, queries, rivals, wanted, pactTargets, identity, units, settings, database, safeApi, clock, bus
 function ns.CreateTargetBadges(deps)
     local players, queries, rivals = deps.players, deps.queries, deps.rivals
     local identity, units, settings = deps.identity, deps.units, deps.settings
@@ -40,6 +40,12 @@ function ns.CreateTargetBadges(deps)
             end
             if rival.lastAt > 0 then tooltip:AddLine("Last fight: " .. Theme.Clock(rival.lastAt), 0.7, 0.7, 0.7) end
         end
+        local hunted, pactTarget = current.hunted, current.pactTarget
+        if hunted then tooltip:AddLine("On The Hunt, nominated by " .. hunted.by, 0.36, 0.90, 0.52) end
+        if pactTarget then
+            tooltip:AddLine(string.format("Pact target, nominated by %s%s", pactTarget.by,
+                pactTarget.reason ~= "" and ". Reason: " .. OneLine(pactTarget.reason) or ""), 0.72, 0.50, 1.00, true)
+        end
         if grudge then
             tooltip:AddLine("On your Grudge List", 1, 0.4, 0.33)
             if grudge.note and grudge.note ~= "" then
@@ -70,15 +76,17 @@ function ns.CreateTargetBadges(deps)
         local grudge = settings.Get("showTargetBadge") and players.FindGrudge(key, name, realm) or nil
         local rival = settings.Get("vhTargetStatus") and rivals.Find(key, name, realm) or nil
         local bounty = (settings.Get("showTargetBadge") or settings.Get("vhTargetStatus")) and deps.wanted.FindOpen(key, name, realm) or nil
-        if not grudge and not rival and not bounty then return nil end
+        local pactTarget = (settings.Get("showTargetBadge") or settings.Get("vhTargetStatus")) and deps.pactTargets.FindOpen(key, name, realm) or nil
+        if not grudge and not rival and not bounty and not pactTarget then return nil end
         local tally = players.Tally(key)
         local mark = ns.TargetMarks.Describe({
-            guildBy = bounty and bounty.by, isGrudge = grudge ~= nil, note = grudge and OneLine(grudge.note),
+            guildBy = bounty and bounty.by, pactBy = pactTarget and pactTarget.by, pactReason = pactTarget and OneLine(pactTarget.reason), isGrudge = grudge ~= nil, note = grudge and OneLine(grudge.note),
             kills = tally.kills, deaths = tally.deaths,
             title = rival and rival.titleId, debts = rival and rival.activeCount, bounty = rival and rival.activeValue,
             settled = rival and rival.settled, pardoned = rival and rival.pardoned,
         })
-        return mark and { mark = mark, key = key, name = identity.Display(key, name, realm), grudge = grudge, rival = rival }
+        return mark and { mark = mark, key = key, name = identity.Display(key, name, realm), grudge = grudge, rival = rival,
+            hunted = bounty, pactTarget = pactTarget }
     end
 
     --- Re-evaluates the badge for the current target.
@@ -110,7 +118,7 @@ function ns.CreateTargetBadges(deps)
     end, 10)
     bus.SubscribeMany({
         E.TARGET_STALE, E.GRUDGE_CHANGED, E.VENGEANCE_CHANGED, E.RULESET_CHANGED, E.DATA_RESET, E.WORLD_ENTERED,
-        E.GUILD_DATA_CHANGED, E.HUNT_STATUS_CHANGED,
+        E.GUILD_DATA_CHANGED, E.HUNT_STATUS_CHANGED, E.PACT_CHANGED,
     }, badges.Refresh, 10)
     bus.Subscribe(E.SETTING_CHANGED, function(setting)
         if setting == "showTargetBadge" or setting == "vhTargetStatus" then

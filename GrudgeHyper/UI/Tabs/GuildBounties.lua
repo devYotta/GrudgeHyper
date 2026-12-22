@@ -5,7 +5,6 @@ local _, ns = ...
 
 local Theme, GuildBoard, Icons, Shared = ns.Theme, ns.GuildBoard, ns.Icons, ns.VengeanceUI
 local SLOT_HEIGHT, SLOT_STEP = 108, 116
-local GOLD, GRAY = { 0.78, 0.58, 0.22, 0.95 }, { 0.40, 0.34, 0.26, 0.80 }
 
 --- deps: dialogs, wanted, view
 function ns.CreateNominations(deps)
@@ -76,26 +75,8 @@ function ns.CreateGuildBounties(deps)
         end
     end
 
-    local function BuildSlot(index)
-        local slot = CreateFrame("Button", nil, page, "BackdropTemplate")
-        slot:SetSize(312, SLOT_HEIGHT)
-        slot:SetPoint("TOPLEFT", page, "TOPLEFT", 516, -32 - (index - 1) * SLOT_STEP)
-        widgets.ApplyBackdrop(slot, { edge = 12, inset = 3, bg = { 0.05, 0.04, 0.03, 0.92 }, border = GOLD })
-        slot.art = Shared.AddArt(slot, ns.Assets.VH_CARD, { 16 / 256, 240 / 256, 0, 1 })
-        local hover = slot:CreateTexture(nil, "HIGHLIGHT")
-        hover:SetAllPoints()
-        hover:SetColorTexture(0.90, 0.70, 0.30, 0.08)
-        slot.icon = slot:CreateTexture(nil, "ARTWORK")
-        slot.icon:SetSize(60, 60)
-        slot.icon:SetPoint("LEFT", slot, "LEFT", 14, 0)
-        slot.name = widgets.CreateText(slot, "GameFontNormal", "TOPLEFT", slot, "TOPLEFT", 88, -30, 184)
-        slot.detail = widgets.CreateText(slot, "GameFontHighlightSmall", "TOPLEFT", slot, "TOPLEFT", 88, -50, 210)
-        slot.status = widgets.CreateText(slot, "GameFontHighlightSmall", "TOPLEFT", slot, "TOPLEFT", 88, -68, 210)
-        slot:SetScript("OnClick", function()
-            if slot.state == "empty" then view.ShowTab("grudge") end
-        end)
-        widgets.AddTooltip(slot, "ANCHOR_LEFT", SlotTooltip)
-        return slot
+    local function OpenGrudges(slot)
+        if slot.state == "empty" then view.ShowTab("grudge") end
     end
 
     function section.Build(parent)
@@ -108,7 +89,9 @@ function ns.CreateGuildBounties(deps)
         page.nominate = widgets.CreateButton(page, 180, "Nominate Your Target", deps.nominations.AskTarget)
         page.nominate:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -382)
         Shared.CreateHeading(widgets, page, 516, 0, 312, "YOUR NOMINATIONS THIS WEEK")
-        for i = 1, GuildBoard.NOMINATIONS_PER_WEEK do slots[i] = BuildSlot(i) end
+        for i = 1, GuildBoard.NOMINATIONS_PER_WEEK do
+            slots[i] = Shared.CreateSlot(widgets, page, 516, -32 - (i - 1) * SLOT_STEP, 312, SLOT_HEIGHT, OpenGrudges, SlotTooltip)
+        end
         widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 520, -388, 300)
             :SetText("One at a time, and final. New slots at the weekly reset.")
         return page
@@ -137,9 +120,7 @@ function ns.CreateGuildBounties(deps)
         slot.entry, slot.state = entry, nomination and nomination.state or hasActive and "locked" or "empty"
         local isActive, isEmpty = slot.state == "active", slot.state == "empty"
         Icons.Apply(slot.icon, slot.state == "locked" and Icons.MEDAL.locked or Icons.TargetEmblem("GUILD"))
-        slot.icon:SetAlpha(isActive and 1 or 0.3)
-        widgets.SetBorderColor(slot, (isActive or isEmpty) and GOLD or GRAY)
-        if slot.art then slot.art:SetAlpha((isActive or isEmpty) and 1 or 0.45) end
+        Shared.StyleSlot(widgets, slot, isActive, isActive or isEmpty)
         if entry then
             slot.name:SetText((isActive and Theme.ClassColor(entry.class) or "|cff8a8172") .. entry.enemy .. "|r")
             slot.detail:SetText((isActive and "|cffc4b28e" or "|cff8a8172") .. LevelAndClass(entry) .. "|r")

@@ -142,6 +142,9 @@ function ns.CreateUnitInspector(deps)
         return api.QueryBool(UnitIsUnit, "player", unit) == true or units.FullName(unit) == units.OwnFullName()
     end
 
+    --- False for a group member who is too far away to be drawn.
+    function units.IsNearby(unit) return api.QueryBool(UnitIsVisible, unit) ~= false end
+
     function units.IsOwnFaction(unit)
         local ok, faction = api.Call(UnitFactionGroup, unit)
         return units.Allegiance(ok and api.ToString(faction) or nil) == "own"

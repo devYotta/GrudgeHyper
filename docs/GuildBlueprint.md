@@ -45,7 +45,7 @@ back, with a short message.
 5. The call ends when the enemy who killed the caller is killed, or **20 minutes** after it was made. A helper can cancel
    their own help at any time.
 
-One active call per player, and one call every **2 hours**, whether somebody helped or not. Nobody is removed from the group when a call ends.
+One active call per player, and one call every **30 minutes**, whether somebody helped or not. Nobody is removed from the group when a call ends.
 
 As built:
 
@@ -83,6 +83,9 @@ A sighting is the position of the **member who saw the enemy**. The game does no
 A kill or nomination counts only if **3 other members with the addon store it right away**. Solo kills count and no witness
 is needed. A green or red circle shows the status, and hovering over it shows the reason. While the hunt is closed or paused,
 The Hunt badge is hidden.
+
+Killing a target of The Hunt shows its own kill banner, "Hunt Target Slain", to the killer, also without a personal grudge.
+It is not shown while the hunt is closed or paused.
 
 | Status | When | Text |
 |---|---|---|
@@ -404,8 +407,9 @@ servers[ruleset].guilds[guildName] = {
     asked   = { [month] = time },                                        -- last question about payment
     calls   = { [callId] = { at, isAccepted, isOver, isAvenged } },      -- calls this member saw, 30 days
     standings = { [member] = { name, points, unlocked, at } },           -- Vengeance Points and achievements, 30 days
+    rallies = { [callId] = { at, caller, enemy, zone, helpers, result, killer, ... } }, -- the Rally page's history, 30 days
     told    = { [callId] = { at, isAnswered, isOver } },                 -- calls shown to the user, 24 hours
-    calledAt = { [member] = time },                                      -- last call, for the 2 hours between calls
+    calledAt = { [member] = time },                                      -- last call, for the 30 minutes between calls
     reports, ownReports = { [id] = { month, player, reason, ... } },     -- received by reviewers, sent by the user
 }
 servers[ruleset].encounteredGuilds[guildName] = { at, members = { [key] = { name, at, summary } } }  -- up to 200

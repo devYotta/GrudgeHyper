@@ -1,5 +1,5 @@
 -- GrudgeHyper Platform/WorldMap.lua
--- The user's own position, and the map marker the user can place with a click. The game tells addons nothing about
+-- The user's own position, and where positions lie on a shown map. The game tells addons nothing about
 -- where enemies are. Positions are { mapId, x, y } with x and y from 0 to 1000.
 local _, ns = ...
 
@@ -27,19 +27,24 @@ function ns.CreateWorldMap(deps)
         return { mapId = mapId, x = ns.Util.Round(x * 1000), y = ns.Util.Round(y * 1000) }
     end
 
-    --- Places the game's own map marker. Only after a click. Returns whether it worked.
-    function worldMap.SetMarker(position)
-        if not api.Has(C_Map, "SetUserWaypoint") or not api.Has(C_Map, "CanSetUserWaypointOnMap")
-            or not api.Has(UiMapPoint, "CreateFromCoordinates")
-            or api.QueryBool(C_Map.CanSetUserWaypointOnMap, position.mapId) ~= true then
-            return false
-        end
-        local ok, point = api.Call(UiMapPoint.CreateFromCoordinates, position.mapId, position.x / 1000, position.y / 1000)
-        if not ok or not (api.Call(C_Map.SetUserWaypoint, point)) then return false end
-        if api.Has(C_SuperTrack, "SetSuperTrackedUserWaypoint") then
-            api.Call(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
-        end
-        return true
+    --- Opens the game's map at a zone. The game does not allow it in combat. Returns whether it worked.
+    function worldMap.Open(mapId)
+        if not api.Has(C_Map, "OpenWorldMap") or api.QueryBool(InCombatLockdown) then return false end
+        return (api.Call(C_Map.OpenWorldMap, mapId)) == true
+    end
+
+    --- Where a position lies on a map that is shown, as x and y from 0 to 1, or nil. Works for the map itself and, where
+    --- the game tells how maps lie on each other, for maps around it such as the continent.
+    function worldMap.OnMap(position, mapId)
+        if position.mapId == mapId then return position.x / 1000, position.y / 1000 end
+        if not api.Has(C_Map, "GetMapRectOnMap") then return nil end
+        local ok, rawLeft, rawRight, rawTop, rawBottom = api.Call(C_Map.GetMapRectOnMap, position.mapId, mapId)
+        if not ok then return nil end
+        local left, right, top, bottom = api.ToNumber(rawLeft), api.ToNumber(rawRight), api.ToNumber(rawTop), api.ToNumber(rawBottom)
+        if not left or not right or not top or not bottom or right <= left or bottom <= top then return nil end
+        local x, y = left + position.x / 1000 * (right - left), top + position.y / 1000 * (bottom - top)
+        if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
+        return x, y
     end
 
     return worldMap

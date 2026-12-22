@@ -5,7 +5,7 @@ local _, ns = ...
 --- deps: widgets, grudges, identity, settings, log
 function ns.CreateDialogs(deps)
     local widgets, grudges, identity, settings = deps.widgets, deps.grudges, deps.identity, deps.settings
-    local noteDialog, confirmDialog, choiceDialog
+    local noteDialog, confirmDialog, choiceDialog, reasonDialog
     local dialogs = {}
 
     --- Background opacity follows the main window's slider.
@@ -18,6 +18,10 @@ function ns.CreateDialogs(deps)
         if choiceDialog then
             widgets.ApplyBackdrop(choiceDialog, { edge = 14, inset = 4,
                 bg = { 0.14, 0.08, 0.05, math.min(0.98, alpha + 0.05) }, border = { 0.86, 0.46, 0.20, 0.98 } })
+        end
+        if reasonDialog then
+            widgets.ApplyBackdrop(reasonDialog, { edge = 14, inset = 4,
+                bg = { 0.13, 0.09, 0.05, math.min(0.97, alpha + 0.04) }, border = { 0.60, 0.42, 0.86, 0.98 } })
         end
         if confirmDialog then
             widgets.ApplyBackdrop(confirmDialog, { edge = 14, inset = 4,
@@ -82,6 +86,38 @@ function ns.CreateDialogs(deps)
         noteDialog:Show()
         noteDialog.edit:SetFocus()
         noteDialog.edit:HighlightText()
+    end
+
+    --- A line of text that the pact will read. options: { title, player, value, confirmLabel, onConfirm(text) }. For
+    --- something else than a reason about a player, prompt and maxLetters.
+    function dialogs.Reason(options)
+        if not reasonDialog then
+            reasonDialog = CreateDialog("ReasonDialog", 390, 170, 116, 95)
+            reasonDialog.player = widgets.CreateText(reasonDialog, "GameFontHighlight", "TOPLEFT", reasonDialog, "TOPLEFT", 16, -38, 355)
+            reasonDialog.prompt = widgets.CreateText(reasonDialog, "GameFontDisableSmall", "TOPLEFT", reasonDialog, "TOPLEFT", 16, -60, 355)
+            local edit = CreateFrame("EditBox", ns.FRAME_PREFIX .. "ReasonEditBox", reasonDialog, "InputBoxTemplate")
+            edit:SetSize(354, 24)
+            edit:SetPoint("TOPLEFT", reasonDialog, "TOPLEFT", 20, -80)
+            edit:SetAutoFocus(true)
+            edit:SetScript("OnEscapePressed", function() reasonDialog:Hide() end)
+            reasonDialog.edit = edit
+        end
+        dialogs.ApplyOpacity()
+        local function Submit()
+            reasonDialog:Hide()
+            options.onConfirm(reasonDialog.edit:GetText() or "")
+        end
+        reasonDialog.accept:SetScript("OnClick", Submit)
+        reasonDialog.edit:SetScript("OnEnterPressed", Submit)
+        reasonDialog.accept:SetText(options.confirmLabel)
+        reasonDialog.title:SetText("|cffcfa6ff" .. options.title .. "|r")
+        reasonDialog.player:SetText(options.player and "Player: |cffffc864" .. options.player .. "|r" or "")
+        reasonDialog.prompt:SetText(options.prompt or "Why? Your pact can read this. (optional)")
+        reasonDialog.edit:SetMaxLetters(options.maxLetters or ns.PactBoard.MAX_REASON)
+        reasonDialog.edit:SetText(options.value or "")
+        reasonDialog:Show()
+        reasonDialog.edit:SetFocus()
+        reasonDialog.edit:HighlightText()
     end
 
     --- options: { title, message, confirmLabel, onConfirm }

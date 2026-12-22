@@ -95,8 +95,8 @@ function ns.CreateProfilePanel(deps)
         end)
     end
 
-    -- unit: whom to ask for the achievements, nil for the user's own profile.
-    local function Open(profile, unit)
+    -- ask: asks the player for the achievements and returns whether it could, nil when nobody needs to be asked.
+    local function Open(profile, ask)
         if not profile then
             return
         end
@@ -109,14 +109,15 @@ function ns.CreateProfilePanel(deps)
         end
         request = request + 1
         shown = profile
-        if unit then
+        emptyText:SetText("")
+        if ask then
             local number = request
             local function GiveUp()
                 if number == request then
                     emptyText:SetText("No answer yet. They may be busy, so try again in a moment.")
                 end
             end
-            if profiles.Ask(unit, true) then
+            if ask() then
                 emptyText:SetText("Waiting for their achievements...")
                 clock.After(ANSWER_SECONDS, GiveUp)
             else
@@ -127,11 +128,20 @@ function ns.CreateProfilePanel(deps)
         frame:Show()
     end
 
+    local function OpenUnit(profile, unit)
+        Open(profile, function() return profiles.Ask(unit, true) end)
+    end
+
+    --- A profile that is known already. isExample: nobody is asked for a newer one.
+    function panel.Show(profile, isExample)
+        Open(profile, not isExample and function() return profiles.AskPlayer(profile.displayName) end or nil)
+    end
+
     --- /ghyper profile: the target's profile, otherwise the user's own.
     function panel.Run()
         local profile = profiles.For("target")
         if profile then
-            Open(profile, "target")
+            OpenUnit(profile, "target")
         elseif units.IsPlayer("target") and units.IsOwnFaction("target") and not units.IsSelf("target") then
             log.Print("No profile from your target yet. They may not have GrudgeHyper, or they don't share their profile.")
         else
@@ -158,7 +168,7 @@ function ns.CreateProfilePanel(deps)
         inspectButton = widgets.CreateButton(InspectFrame, 160, "GrudgeHyper Profile", function()
             local unit = InspectedUnit()
             local profile = unit and profiles.For(unit)
-            if profile then Open(profile, unit) end
+            if profile then OpenUnit(profile, unit) end
         end)
         inspectButton:SetPoint("TOPRIGHT", InspectFrame, "BOTTOMRIGHT", -4, -2)
         inspectButton:Hide()

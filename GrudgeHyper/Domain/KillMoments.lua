@@ -38,6 +38,24 @@ KillMoments.KINDS = {
         sample = { revenge = true, settled = 1, streak = 1, kills = 1, deaths = 1, levelGap = 8, vp = 45 },
     },
     {
+        id = "HUNT", rgb = { 0.36, 0.90, 0.52 }, seconds = 3.2, grand = true,
+        matches = function(f) return f.huntedBy ~= nil end,
+        heading = function() return "HUNT TARGET SLAIN" end,
+        line = function(f)
+            return f.isOwnHunt and "You put them on The Hunt, and you ended it." or string.format("Nominated by %s. Your guild is avenged.", f.huntedBy)
+        end,
+        sample = { huntedBy = "a guildmate", kills = 1, deaths = 1, vp = 25 },
+    },
+    {
+        id = "PACT", rgb = { 0.72, 0.50, 1.00 }, seconds = 3.2, grand = true,
+        matches = function(f) return f.pactBy ~= nil end,
+        heading = function() return "PACT TARGET SLAIN" end,
+        line = function(f)
+            return f.isOwnPact and "You named them, and you ended it." or string.format("Nominated by %s. The pact is avenged.", f.pactBy)
+        end,
+        sample = { pactBy = "a pact member", kills = 1, deaths = 1, vp = 25 },
+    },
+    {
         id = "STREAK", rgb = { 1.00, 0.38, 0.16 }, seconds = 2.9,
         matches = function(f) return f.revenge and f.streak >= KillMoments.STREAK_MIN end,
         heading = function(f) return "REVENGE STREAK x" .. f.streak end,
@@ -64,14 +82,17 @@ KillMoments.KINDS = {
     },
 }
 
---- facts: { revenge, settled, streak, comeback, kills, deaths, levelGap, note }; kills and deaths are the score
---- against this player. Anything unknown may be left out. Returns { id, rgb, seconds, grand, heading, line }.
+--- facts: { revenge, settled, streak, comeback, kills, deaths, levelGap, note, huntedBy, isOwnHunt, pactBy, isOwnPact }; kills and
+--- deaths are the score against this player, huntedBy the member who put them on The Hunt, isOwnHunt true when that
+--- was the user, and pactBy and isOwnPact the same for a target of the pact. Anything unknown may be left out.
+--- Returns { id, rgb, seconds, grand, heading, line }.
 function KillMoments.Describe(facts)
     local f = {
         revenge = facts.revenge == true, comeback = facts.comeback == true, note = facts.note or "",
         settled = Util.Number(facts.settled, 0), streak = Util.Number(facts.streak, 0),
         kills = Util.Number(facts.kills, 0), deaths = Util.Number(facts.deaths, 0),
-        levelGap = Util.Number(facts.levelGap, 0),
+        levelGap = Util.Number(facts.levelGap, 0), huntedBy = facts.huntedBy, isOwnHunt = facts.isOwnHunt == true,
+        pactBy = facts.pactBy, isOwnPact = facts.isOwnPact == true,
     }
     for _, kind in ipairs(KillMoments.KINDS) do
         if kind.matches(f) then
