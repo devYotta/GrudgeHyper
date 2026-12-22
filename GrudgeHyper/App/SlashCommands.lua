@@ -1,10 +1,31 @@
 -- GrudgeHyper App/SlashCommands.lua
--- /ghyper <command> and /grudge "message". Destructive commands need a trailing "confirm".
+-- /ghyper <command>, and /grudge "message" unless another addon uses that one. Destructive commands need a trailing "confirm".
 local _, ns = ...
+
+-- Whether another addon already uses /grudge. The ones known to do so load first, see OptionalDeps in the .toc file.
+local function IsGrudgeTaken()
+    if type(C_AddOns) == "table" and type(C_AddOns.IsAddOnLoaded) == "function" then
+        local ok, isLoaded = pcall(C_AddOns.IsAddOnLoaded, "Grudgekeeper")
+        if ok and isLoaded then return true end
+    end
+    for id in pairs(SlashCmdList) do
+        local number = 1
+        local command = _G["SLASH_" .. tostring(id) .. number]
+        while type(command) == "string" do
+            if command:lower() == "/grudge" then return true end
+            number = number + 1
+            command = _G["SLASH_" .. tostring(id) .. number]
+        end
+    end
+    return false
+end
+
+--- The command that puts the target on the Grudge List, for texts. /ghyper add always works.
+ns.ADD_COMMAND = IsGrudgeTaken() and "/ghyper add" or "/grudge"
 
 local HELP = {
     "Commands:",
-    "/grudge \"note\" puts your target on the Grudge List",
+    ns.ADD_COMMAND .. " \"note\" puts your target on the Grudge List",
     "/ghyper opens or closes the window, /ghyper vh goes straight to the Vengeance Hall",
     "/ghyper size 100 sets the size of the window, from 70 to 130 percent",
     "/ghyper stats and /ghyper vp show your record and your rank",
@@ -156,6 +177,8 @@ function ns.CreateSlashCommands(deps)
             log.Print("Still loading. Try again in a moment.")
         elseif command == "" then
             window.Toggle()
+        elseif command:match("^%S+") == "add" then
+            grudges.AddTarget(identity.Trim(message):match("^%S+%s*(.*)$")) -- the note keeps its capital letters
         elseif COMMANDS[command] then
             COMMANDS[command]()
         elseif command:match("^size %d+%%?$") then
@@ -172,8 +195,10 @@ function ns.CreateSlashCommands(deps)
         _G.SLASH_GRUDGEHYPER_PANEL3 = "/cgrudge" -- old habit; left to CamelGrudge while that is loaded
     end
     SlashCmdList["GRUDGEHYPER_PANEL"] = HandlePanelCommand
-    _G.SLASH_GRUDGEHYPER_ADD1 = "/grudge"
-    SlashCmdList["GRUDGEHYPER_ADD"] = grudges.AddTarget
+    if ns.ADD_COMMAND == "/grudge" then
+        _G.SLASH_GRUDGEHYPER_ADD1 = "/grudge"
+        SlashCmdList["GRUDGEHYPER_ADD"] = grudges.AddTarget
+    end
 
     return { Run = HandlePanelCommand }
 end

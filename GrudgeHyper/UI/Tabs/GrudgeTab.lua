@@ -124,7 +124,7 @@ function ns.CreateGrudgeTab(deps)
         dossier.title:SetText("")
         dossier.record:SetText("")
         dossier.meta:SetText("")
-        dossier.note:SetText("To start a grudge, target an enemy player and type /grudge \"reason\". You can also add players from PvP History and Death Recaps.")
+        dossier.note:SetText("To start a grudge, target an enemy player and type " .. ns.ADD_COMMAND .. " \"reason\". You can also add players from PvP History and Death Recaps.")
         dossier.history:SetText("")
     end
 

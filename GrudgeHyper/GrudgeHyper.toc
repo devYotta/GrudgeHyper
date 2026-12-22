@@ -6,7 +6,7 @@
 ## IconTexture: Interface\AddOns\GrudgeHyper\UI\Assets\Icons\GrudgeHyperIcon
 ## Category: PvP
 ## SavedVariables: GrudgeHyperDB
-## OptionalDeps: CamelGrudge
+## OptionalDeps: CamelGrudge, Grudgekeeper
 
 # 1. Core: namespace, event bus, DI container (no WoW API)
 Core\Namespace.lua

@@ -88,10 +88,10 @@ function ns.CreateGrudgeService(deps)
         log.Printf("%s is off your Grudge List.", identity.Display(identity.DisplayKey(entry), entry.name, entry.realm))
     end
 
-    --- /grudge "message" on the current target.
+    --- /grudge "message" or /ghyper add "message" on the current target.
     function grudges.AddTarget(message)
         if not units.Exists("target") then
-            log.Print("You have no target. Target an enemy player, then type /grudge \"note\".")
+            log.Printf("You have no target. Target an enemy player, then type %s \"note\".", ns.ADD_COMMAND)
             return
         end
         if not units.IsPlayer("target") then

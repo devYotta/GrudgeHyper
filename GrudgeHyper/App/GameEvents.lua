@@ -76,8 +76,8 @@ function ns.CreateEventRouter(deps)
         environment.RefreshZone()
         rulesets.OnLogin()
         bus.Publish(E.TARGET_STALE)
-        log.Printf("Version %s loaded for %s (%s). Type /ghyper to open it, or /grudge \"note\" to mark your target.",
-            ns.VERSION, servers.OwnCharacterName(), servers.ActiveKey())
+        log.Printf("Version %s loaded for %s (%s). Type /ghyper to open it, or %s \"note\" to mark your target.",
+            ns.VERSION, servers.OwnCharacterName(), servers.ActiveKey(), ns.ADD_COMMAND)
         messages.Start()
         profiles.ShowNotice()
         deps.kindred.ShowNotice()

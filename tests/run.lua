@@ -611,6 +611,22 @@ Test("dossiers of rivals: note, pact target and nomination, like on the Grudge L
     end
 end)
 
+Test("commands: /grudge is left to another addon that uses it, /ghyper add always works", function()
+    local function Owner(world) for id in pairs(world.env.SlashCmdList) do if world.env["SLASH_" .. id .. "1"] == "/grudge" then return id end end end
+    local function Check(world, command)
+        Equal(world.ns.ADD_COMMAND, command); True(ChatHas(world, command .. " \"note\""), "login line")
+        world:Slash("/ghyper", "add"); True(ChatHas(world, "then type " .. command)); world:Slash("/ghyper", "help"); True(ChatHas(world, command .. " \"note\" puts"))
+        Target(world, Enemy("Stabby")); world:Slash("/ghyper", "Add  \"Camped ME\"")
+        world:Slash("/ghyper", ""); Bookmark(world, "grudge"); True(Shows(world, "Camped ME")); True(Shows(world, command .. " \"note\" marks"))
+        Bookmark(world, "config"); Click(world, "About"); True(Shows(world, command .. " \"note\" puts")); NoErrors(world)
+    end
+    local world = New(); Check(world, "/grudge"); Equal(Owner(world), "GRUDGEHYPER_ADD")
+    world = New(function(w) w.env.SlashCmdList.OTHER = function() end; w.env.SLASH_OTHER1 = "/grudge" end); Check(world, "/ghyper add"); Equal(Owner(world), "OTHER")
+    -- An addon that is loaded but registers its commands later.
+    world = New(function(w) w.env.C_AddOns = w.env.C_AddOns or {}; w.env.C_AddOns.IsAddOnLoaded = function(name) return name == "Grudgekeeper" end end)
+    Check(world, "/ghyper add"); Equal(Owner(world), nil)
+end)
+
 Test("window: size slider, menus and dialogs, command, screen limit", function()
     local world = New(); world:Slash("/ghyper", ""); Bookmark(world, "config")
     local frame, slider = Frame(world), world.env.GrudgeHyperWindowSizeSlider

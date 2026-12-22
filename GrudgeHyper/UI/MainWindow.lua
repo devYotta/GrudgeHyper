@@ -219,7 +219,7 @@ function ns.CreateMainWindow(deps)
         CreateFrame("Button", nil, frame, "UIPanelCloseButton"):SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
         local hint = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -18, -45, 460)
         hint:SetJustifyH("RIGHT")
-        hint:SetText("/grudge \"note\" marks your target  |  /ghyper help lists all commands")
+        hint:SetText(ns.ADD_COMMAND .. " \"note\" marks your target  |  /ghyper help lists all commands")
     end
 
     local function CreateWindow()

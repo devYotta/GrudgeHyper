@@ -24,7 +24,7 @@ local ABOUT_FACTS = {
         .. "battlegrounds and arenas." },
     { "Your data", "Everything is saved on this computer. What other players can see is up to you: look under Guild & Sharing "
         .. "and Bloodbound." },
-    { "Commands", "/ghyper opens this window. /grudge \"note\" puts your target on the Grudge List. /ghyper help lists the rest." },
+    { "Commands", "/ghyper opens this window. %s \"note\" puts your target on the Grudge List. /ghyper help lists the rest." },
 }
 
 --- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, maintenance, vengeance
@@ -171,7 +171,7 @@ function ns.CreateConfigTab(deps)
         for i, fact in ipairs(ABOUT_FACTS) do
             local y = -204 - (i - 1) * 72
             Shared.CreateHeading(widgets, page, 14, y, PAGE_WIDTH - 28, fact[1])
-            widgets.CreateWrappedText(page, "GameFontHighlight", 18, y - 32, 590):SetText(fact[2])
+            widgets.CreateWrappedText(page, "GameFontHighlight", 18, y - 32, 590):SetText(fact[2]:format(ns.ADD_COMMAND))
         end
     end
 
