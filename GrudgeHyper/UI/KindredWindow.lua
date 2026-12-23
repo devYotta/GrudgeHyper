@@ -1,69 +1,48 @@
 -- GrudgeHyper UI/KindredWindow.lua
--- Small window for a death warning of a nearby player. It closes by itself, and a newer warning takes its place.
+-- The card for a death warning of a nearby player. It closes by itself, and a newer warning takes its place.
 local _, ns = ...
 
-local AssistText = ns.AssistText
-local WIDTH, HEIGHT, MARGIN = 380, 150, 16
-local SHOW_SECONDS = 30
+local AssistText, Icons = ns.AssistText, ns.Icons
+local SHOW_SECONDS = 20
+local RED = { 0.94, 0.34, 0.24 }
 
---- deps: widgets, calendar, settings, bus
+--- deps: notices, calendar, settings, bus
 function ns.CreateKindredWindow(deps)
-    local widgets, calendar, settings = deps.widgets, deps.calendar, deps.settings
-    local frame, title, timer, lines
-    local current, left -- the shown warning, and the seconds until the window closes
-    local window = {}
-
-    local function Draw()
-        timer:SetText(AssistText.Timer(left))
-        lines[2]:SetText(AssistText.Death(current, calendar.Now()))
-    end
+    local settings = deps.settings
+    local current, count = nil, 0 -- the shown warning, and how many there were
+    local window, notice = {}, nil
 
     local function Hide()
         current = nil
-        if frame then frame:Hide() end
+        notice.Hide()
     end
 
-    local function Build()
-        frame = CreateFrame("Frame", ns.FRAME_PREFIX .. "KindredFrame", UIParent, "BackdropTemplate")
-        frame:SetSize(WIDTH, HEIGHT)
-        frame:SetPoint("TOP", UIParent, "TOP", 0, -322)
-        frame:SetFrameStrata("HIGH")
-        frame:SetClampedToScreen(true)
-        widgets.ApplyBackdrop(frame, { edge = 14, inset = 4, bg = { 0.09, 0.065, 0.045, 0.96 }, border = { 0.78, 0.30, 0.22, 0.95 } })
-        widgets.MakeDraggable(frame)
-        title = widgets.CreateText(frame, "GameFontNormalLarge", "TOPLEFT", frame, "TOPLEFT", MARGIN, -15, WIDTH - 110)
-        timer = widgets.CreateText(frame, "GameFontHighlightSmall", "TOPRIGHT", frame, "TOPRIGHT", -36, -18, 50)
-        timer:SetJustifyH("RIGHT")
-        local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-        close:SetScript("OnClick", Hide)
-        lines = {}
-        for i = 1, 3 do
-            lines[i] = widgets.CreateWrappedText(frame, i == 1 and "GameFontHighlight" or "GameFontHighlightSmall", MARGIN, -22 - i * 20,
-                WIDTH - 2 * MARGIN)
-            lines[i]:SetWordWrap(false)
-        end
-        widgets.CreateButton(frame, 116, "Dismiss", Hide):SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", MARGIN, 14)
-        local elapsed = 0
-        frame:SetScript("OnUpdate", function(_, delta)
-            elapsed = elapsed + delta
-            if elapsed < 1 then return end
-            left, elapsed = left - elapsed, 0
-            if left <= 0 then Hide() else Draw() end
-        end)
+    local function Draw()
+        if not current then return end
+        local now, warning = deps.calendar.Now(), current
+        local title = warning.caller .. " Was Killed"
+        local remark = warning.isGrudge and "This enemy is on your Grudge List." or warning.isUnsure and "This might be on another layer." or nil
+        notice.Show({
+            key = count, rgb = RED, icon = Icons.EVENTS.death, title = title, line = AssistText.EnemyOf(warning),
+            detail = AssistText.Spot(warning, now) .. (warning.isGrudge and "  |cffffc864Grudge|r" or ""),
+            seconds = SHOW_SECONDS, isUrgent = true, closeLabel = "Dismiss", onClose = Hide, onExpire = Hide,
+            tip = { title, "By " .. AssistText.EnemyOf(warning), AssistText.Death(warning, now), remark },
+        })
     end
 
-    --- Opens the window for a warning.
+    notice = deps.notices.Create({
+        id = "kindred", label = "Kindred Warning", frameName = "KindredFrame", sound = "kindred", onTick = Draw,
+        Sample = function()
+            return { rgb = RED, icon = Icons.EVENTS.death, title = "Selene Ashwood Was Killed", detail = "Duskwood (42.5, 61.0), 5s ago",
+                line = AssistText.Enemy({ name = "Vexa Gravewhisper", class = "WARLOCK", level = 60 }, 0) }
+        end,
+    })
+
+    --- Opens the card for a warning.
     function window.Show(warning)
         if settings.Get("kindredWindow") ~= true then return end
-        if not frame then Build() end
-        current, left = warning, SHOW_SECONDS
-        title:SetText("|cffff7a66" .. warning.caller .. " Was Killed|r")
-        lines[1]:SetText("By " .. AssistText.EnemyOf(warning))
-        lines[3]:SetText(warning.isGrudge and "|cffffc864This enemy is on your Grudge List.|r"
-            or warning.isUnsure and "|cff9c907aThis might be on another layer.|r" or "")
+        current, count = warning, count + 1
         Draw()
-        frame:Show()
     end
 
     local E = ns.Events

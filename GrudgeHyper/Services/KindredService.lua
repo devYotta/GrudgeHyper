@@ -241,7 +241,7 @@ function ns.CreateKindredService(deps)
         list[MAX_WARNINGS + 1] = nil
         Say(string.format("|cffff6655Kindred warning:|r %s was killed by %s in %s.%s", warning.caller, ns.AssistText.EnemyOf(warning),
             ns.Theme.ZoneName(warning.zone), warning.isUnsure and " This might be on another layer." or ""))
-        if settings.Get("kindredSound") == true then sounds.Play() end
+        if settings.Get("kindredSound") == true then sounds.Alert("kindred") end
         Changed()
         bus.Publish(ns.Events.KINDRED_WARNING, warning)
     end

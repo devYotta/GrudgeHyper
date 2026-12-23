@@ -396,7 +396,7 @@ function ns.CreatePactTargetService(deps)
             alertedAt[target.key] = clock.Now()
             Say(string.format("|cffb880ffPact sighting:|r %s saw |cffffc864%s|r in %s%s.", name, target.enemy, ns.Theme.ZoneName(zone),
                 position and " (" .. AssistCall.Coordinates(position) .. ")" or ""))
-            if settings.Get("pactSound") == true then sounds.Play() end
+            if settings.Get("pactSound") == true then sounds.Alert("sighting") end
         end
         Changed()
     end

@@ -44,7 +44,7 @@ function ns.CreateNearbyService(deps)
         lastAlertAt[found.canonical] = now
         local class, level = units.Metadata(unit)
         deps.log.Trace("nearby: %s (%s)", found.name, found.mark.id)
-        if settings.Get("nearbySound") == true then deps.sounds.Play() end
+        if settings.Get("nearbySound") == true then deps.sounds.Alert("nearby") end
         bus.Publish(ns.Events.ENEMY_NEARBY, {
             name = units.FullName(unit) or found.name, canonical = found.canonical, mark = found.mark, class = class, level = level,
         })

@@ -63,7 +63,7 @@ local function Start(world, addonName)
 end
 
 -- Services the tests ask directly: factory -> field of the world.
-local CAPTURED = { CreateWantedService = "wanted", CreatePactRecord = "pactRecord", CreatePactRallies = "pactRallies", CreateGuildRallies = "guildRallies", CreateNameSuggestions = "suggestions", CreateGuildSyncService = "sync", CreateGuildRepository = "repo", CreateGuildCalendar = "calendar", CreateAssistService = "assist", CreateModerationService = "moderation", CreateRewardService = "rewards", CreateGuildSummaryService = "summaries", CreateGuildOverviewService = "overview", CreateVengeanceRepository = "vengeanceRepo", CreateKindredService = "kindred", CreatePactService = "pact", CreatePactSyncService = "pactSync", CreatePactTargetService = "pactTargets", CreatePactRepository = "pactRepo", CreatePactRally = "pactRally" }
+local CAPTURED = { CreateNotices = "notices", CreateSoundPlayer = "soundPlayer", CreateWantedService = "wanted", CreatePactRecord = "pactRecord", CreatePactRallies = "pactRallies", CreateGuildRallies = "guildRallies", CreateNameSuggestions = "suggestions", CreateGuildSyncService = "sync", CreateGuildRepository = "repo", CreateGuildCalendar = "calendar", CreateAssistService = "assist", CreateModerationService = "moderation", CreateRewardService = "rewards", CreateGuildSummaryService = "summaries", CreateGuildOverviewService = "overview", CreateVengeanceRepository = "vengeanceRepo", CreateKindredService = "kindred", CreatePactService = "pact", CreatePactSyncService = "pactSync", CreatePactTargetService = "pactTargets", CreatePactRepository = "pactRepo", CreatePactRally = "pactRally" }
 
 --- The new addon in a fresh world. world.ns is its private namespace.
 local function New(configure)
@@ -181,7 +181,7 @@ local function PlayEvening(world, slash)
 end
 
 -- Optional fields that 1.8.0 did not record.
-local ADDED = { nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
+local ADDED = { noticeSize = true, minNoticeSize = true, maxNoticeSize = true, quietCombat = true, rallySound = true, popupSound = true, nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
     targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true, killScreenshot = true,
@@ -190,7 +190,7 @@ local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUIL
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
 -- The list of fights was dropped after 1.8.0.
-local REMOVED = { combatSessions = true, sessionSeq = true, maxCombatSessions = true, minCombatDurationSeconds = true }
+local REMOVED = { vhRankSound = true, combatSessions = true, sessionSeq = true, maxCombatSessions = true, minCombatDurationSeconds = true }
 
 -- First difference between two saved tables, or nil.
 local function Difference(a, b, path)
@@ -225,7 +225,8 @@ Test("same evening, same saved data as 1.8.0", function()
 end)
 
 Test("same sounds as 1.8.0, and the kill banner", function()
-    Equal(table.concat(new.sounds, ","):gsub("stop%d+,?", ""), (table.concat(expected180.sounds, ","):gsub("stop%d+,?", "")))
+    local heard = table.concat(new.sounds, ","):gsub(",?Triumph.ogg", "") -- pop-ups were silent in 1.8.0
+    Equal(heard:gsub("stop%d+,?", ""), (table.concat(expected180.sounds, ","):gsub("stop%d+,?", "")))
     local banner = new.env.GrudgeHyperKillBanner
     Equal(banner.titleText:GetText(), "GRUDGE SETTLED AGAIN")
     True(banner.victimText:GetText():find("Stabby-Razor|r  |cffe2ccaa(2 kills)|r", 1, true), banner.victimText:GetText())
@@ -295,7 +296,7 @@ end)
 CheckPage("Grudge List", function(w) Bookmark(w, "grudge") end, { "Level 60 Rogue", "ganked me at the bridge", "named in 2 death recaps", "Showing 1 of 1 grudges" })
 for name, texts in pairs({
     General = { "Playing on |cffe8b85aPVP|r", "Hero, Level 60 Mage", "Lifetime record: " }, ["Alerts & Sounds"] = { "Alert sound", "Sound when a grudge kills you" },
-    ["Target Badge"] = { "Position", "80%" }, ["Kill Banner"] = { "Trophy screenshots" }, ["Vengeance Hall"] = { "Rank-up sound" },
+    ["Target Badge"] = { "Position", "80%" }, ["Kill Banner"] = { "Trophy screenshots" }, ["Vengeance Hall"] = { "Pop-ups" }, Notifications = { "Quiet in combat", "100%" },
     ["Guild & Sharing"] = { "Rally window" }, Bloodbound = { "Pact invitations" }, ["Saved Data"] = { "Remember seen players", "10 min" },
     About = { "keeps score until you get even", "Version 1.0.0-alpha", "Fair play" },
 }) do
@@ -345,7 +346,7 @@ Test("assets: sound and voice comments fit the 450 character prompt limit", func
         end
         if line:find("^%-%-") then comment[#comment + 1] = line else comment = {} end
     end
-    Equal(count, 11, "sounds and voices")
+    Equal(count, 19, "sounds and voices")
 end)
 
 Test("game icons: own icons once their files exist, the WoW icons until then", function()
@@ -394,9 +395,13 @@ Test("assets: every listed file exists and has the documented size", function()
     end
     for seconds, key in source:gmatch("%-%- Length: ([%d%.]+) seconds\nAssets%.([%u_]+) =") do
         count = count + 1
-        local file = assert(io.open(ROOT .. "/" .. world.ns.Assets[key]:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/"), "rb"), "missing file for " .. key)
-        local data = file:read("*a"); file:close()
-        Equal(string.format("%.1f", OggSeconds(data)), seconds, key .. " length")
+        local file = io.open(ROOT .. "/" .. world.ns.Assets[key]:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/"), "rb")
+        if file then
+            local data = file:read("*a"); file:close()
+            Equal(string.format("%.1f", OggSeconds(data)), seconds, key .. " length")
+        else
+            True(NOT_MADE_YET[key], "missing file for " .. key)
+        end
     end
     Equal(Count(world.ns.Assets), count, "assets with a documented size or length")
     Equal(ReadFile("GrudgeHyper/GrudgeHyper.toc"):match("## IconTexture: ([^\n]+)"), world.ns.Assets.ADDON_ICON, "icon in the AddOns list")
@@ -560,7 +565,7 @@ Test("config: every option is saved and takes effect", function()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
     -- Every setting that can be on or off has a box here. From the last to the first, because some need an earlier one.
     local defaults = world.ns.DEFAULTS
-    for _, page in ipairs({ "General", "Alerts & Sounds", "Nearby Enemies", "Target Badge", "Kill Banner", "Vengeance Hall", "Guild & Sharing", "Bloodbound" }) do
+    for _, page in ipairs({ "General", "Alerts & Sounds", "Notifications", "Nearby Enemies", "Target Badge", "Kill Banner", "Vengeance Hall", "Guild & Sharing", "Bloodbound" }) do
         Click(world, page)
         for i = #world.widgets, 1, -1 do
             local widget = world.widgets[i]
@@ -761,9 +766,9 @@ Test("alert sound: an older stop timer does not cut a newer sound", function()
 end)
 
 Test("own sounds: target, kill and death by a grudged player", function()
-    local world = New()
+    local world = New(); DB(world).config.popupSound = false
     for name, path in pairs(world.ns.Assets) do
-        if name:find("^SOUND_") then ReadFile("GrudgeHyper/UI/Assets/" .. path:gsub("\\", "/"):match("UI/Assets/(.+)$")) end
+        if name:find("^SOUND_") and not path:find("Alerts", 1, true) then ReadFile("GrudgeHyper/UI/Assets/" .. path:gsub("\\", "/"):match("UI/Assets/(.+)$")) end
     end
     local function Heard(expected, what) Equal(table.concat(world.sounds, ","), expected, what); world.sounds = {} end
     local foe, stranger = Enemy("Foe"), Enemy("Stranger")
@@ -1878,11 +1883,11 @@ end
 Test("assistance: from death to kill, with points for helpers only", function()
     local net = AssistNet(); local hero, jaina, thrall, rexxar = net.worlds[1], net.worlds[2], net.worlds[3], net.worlds[4]
     local foe = Enemy("Gank"); net.KillPlayer(1, foe)
-    True(net.Says(1, "Rally Your Guild?")); True(net.Says(1, "Killed by |cffffc864Gank Razor|r, Level 60 Rogue")); True(net.Says(1, "4:5"))
+    True(net.Says(1, "Rally Your Guild?")); True(net.Says(1, "|cffffc864Gank Razor|r, Level 60 Rogue")); True(net.Says(1, "Killed you just now.")); True(net.Says(1, "4:5"))
     Click(hero, "Rally Now"); net.Step(3)
     True(ChatHas(hero, "You rallied your guild. 4 guildmates with GrudgeHyper can see it.")); True(net.Says(1, "Waiting for answers..."))
     for i = 2, 5 do True(ChatHas(net.worlds[i], "Hero Dawn needs help against Gank Razor in Duskwood.")) end
-    True(net.Says(2, "Hero Dawn Needs Help")); True(net.Says(2, "Died in Duskwood (41.0, 50.0)")); True(not net.Window(4), "another map: chat only")
+    True(net.Says(2, "Hero Dawn Needs Help")); True(net.Says(2, "Duskwood (41.0, 50.0)")); True(not net.Window(4), "another map: chat only")
     Click(net.worlds[5], "Not Now"); True(not net.Window(5)); net.Step(3); True(not net.Window(5), "stays closed")
     -- The one on another map accepts in the tab.
     rexxar:Slash("/ghyper", "assist"); rexxar:Advance(1); Equal(Seal(rexxar, "Rally"), "1"); True(Shows(rexxar, "Nobody is helping yet."))
@@ -1893,11 +1898,11 @@ Test("assistance: from death to kill, with points for helpers only", function()
     Click(jaina, "Ask to Join"); Equal(jaina.asked[1], "Hero Dawn"); Click(hero, "Invite " .. (hero:Button("Invite Jaina") and "Jaina" or "Rexxar")); Equal(#hero.invited, 1)
     -- Grouped: no time limit. Another copy of the world gives a hint.
     jaina.units.party1 = net.Unit(1); jaina.units.party1.phase = 2; hero.units.party1 = net.Unit(2); net.Step(6)
-    True(ChatHas(jaina, "You and Hero Dawn are in different copies of the world.")); True(net.Says(2, "You're ready to help."))
+    True(ChatHas(jaina, "You and Hero Dawn are in different copies of the world.")); local _, ready = Hovered(jaina, "Helping Hero Dawn"); True(ready:find("You're ready to help.", 1, true), ready); True(net.Says(2, "Duskwood"))
     -- Rexxar cannot join in time.
     net.Step(300); True(ChatHas(rexxar, "You didn't join Hero Dawn's group within 5 minutes")); True(ChatHas(hero, "Rexxar Wild didn't join your group in time")); Equal(#jaina.assist.Helpers(jaina.assist.Helping()), 1)
     -- A sighting is the helper's own position.
-    Target(jaina, foe); net.Step(2); True(net.Says(1, "Enemy last seen near 42.0, 50.0")); True(net.Says(1, "by Jaina Frost"))
+    Target(jaina, foe); net.Step(2); True(net.Says(1, "Seen at 42.0, 50.0"), table.concat(hero:VisibleText(net.Window(1)), " / ")); local _, tip = Hovered(hero, "Your Rally"); True(tip:find("by Jaina Frost", 1, true), tip)
     -- The kill: Jaina 8, Thrall in her group 4, the caller nothing.
     thrall.units.party1 = net.Unit(2)
     net.Kill(2, foe); net.Step(25)
@@ -2543,6 +2548,40 @@ Test("nearby: alert once, icon on the nameplate, no alert for enemies already in
     NoErrors(world)
 end)
 
+Test("edit mode: every alert has an example, is dragged, saved, put back and heard", function()
+    local world = New(function(w) w.env.UIParent.width, w.env.UIParent.height = 1000, 800 end)
+    local spots, env = world.notices.Spots(), world.env; Equal(#spots, 8)
+    world:Slash("/ghyper", ""); Bookmark(world, "config"); Click(world, "Notifications"); Click(world, "Open Edit Mode")
+    True(not Frame(world):IsVisible()); True(env.GrudgeHyperEditMode:IsVisible()); CheckWording(table.concat(world:VisibleText(env.UIParent), " "):gsub("|", ""), "edit mode")
+    for _, spot in ipairs(spots) do
+        True(spot.Frame():IsVisible(), spot.id); world.sounds = {}
+        local cover = Hovered(world, spot.label); cover:Click(); True(#world.sounds >= 1, "sound of " .. spot.id)
+        cover:Run("OnDragStart"); spot.Frame().place = { 300, 700 }; cover:Run("OnDragStop"); local x, y = world.notices.Place(spot.id); Equal(x, -200); Equal(y, -100)
+    end
+    world:Advance(30); for _, spot in ipairs(spots) do True(spot.Frame():IsVisible(), "stays") end
+    local rally = Hovered(world, "Rally"); env.GrudgeHyperAssistFrame.place = { 505, 700 }; rally:Run("OnDragStop"); Equal((world.notices.Place("rally")), 0, "snaps to the middle")
+    rally:Click("RightButton"); Equal(select(2, world.notices.Place("rally")), -308, "put back"); Equal(DB(world).noticePlaces.rally, nil); Equal(DB(world).noticePlaces.nearby.x, -200)
+    -- An alert that comes meanwhile is shown at the end.
+    world:Slash("/ghyper", "corpse"); Click(world, "Done"); True(Frame(world):IsVisible(), "back to the settings"); True(Listed(world, "CorpseFrame"):find("Skarn", 1, true)); Equal(Listed(world, "AssistFrame"), ""); True(not env.GrudgeHyperKillBanner:IsVisible())
+    world:Slash("/ghyper", "edit"); Click(world, "Reset All"); Equal(next(DB(world).noticePlaces), nil); env.GrudgeHyperEditMode:Hide(); Equal(Listed(world, "KindredFrame"), "", "Escape")
+    DB(world).noticePlaces = { rally = "x", popup = { x = "a" } }; Equal(select(2, world.notices.Place("rally")), -308); Equal(select(2, world.notices.Place("popup")), -232); DB(world).noticePlaces = 5; world.notices.Place("rally")
+    NoErrors(world)
+    -- Together with the game's own Edit Mode.
+    local events = {}; world = New(function(w) w.env.EventRegistry = { RegisterCallback = function(_, event, fn) events[event] = fn end } end)
+    events["EditMode.Enter"](); True(world.env.GrudgeHyperNearbyFrame:IsVisible()); Equal(world.env.GrudgeHyperEditMode, nil); events["EditMode.Exit"](); True(not world.env.GrudgeHyperNearbyFrame:IsVisible()); NoErrors(world)
+end)
+
+Test("notifications: quiet in combat, stand-in sounds, mouse holds a card open", function()
+    local world = New(); world.combat = true
+    world:Slash("/ghyper", "pact invitation"); True(not (world.env.GrudgeHyperPactFrame and world.env.GrudgeHyperPactFrame:IsVisible()), "waits"); Equal(#world.sounds, 0)
+    world.combat = false; world:Advance(3); True(world.env.GrudgeHyperPactFrame:IsVisible()); Equal(world.sounds[#world.sounds], "PactInvitation.ogg"); Click(world, "Decline")
+    world.combat = true; world:Slash("/ghyper", "kindred death"); world:Advance(1); local card = world.env.GrudgeHyperKindredFrame; True(card:IsVisible(), "urgent")
+    world.over = card; world:Advance(40); True(card:IsVisible(), "held open"); world.over = nil; world:Advance(21); True(not card:IsVisible())
+    world.combat = false; world.env.PlaySoundFile = function() return false end; world.sounds = {}
+    for id, sound in pairs(world.ns.ALERT_SOUNDS) do if sound.fallbackId then world.soundPlayer.Alert(id); Equal(world.sounds[#world.sounds], sound.kitKey == "PVP_ENTERQUEUE" and 8458 or sound.fallbackId) end end
+    NoErrors(world)
+end)
+
 Test("nearby: names that load late, and the example", function()
     local world = New(function(w) w.env.UNKNOWNOBJECT = "Unknown" end); local foe = Enemy("Stabby")
     Target(world, foe); world:Slash("/grudge", "x"); Target(world, nil); world:Advance(301)
@@ -2568,7 +2607,7 @@ Test("corpse: own sightings, reports of Kindred, distance and coming back to lif
     ann.Plate(3, nil); bob.Plate(1, nil); ann.dead, ann.ghost = true, true; ann.place = { 10, 0.4, 0.5 }; ann:Fire("PLAYER_DEAD"); net.Step(6)
     ann:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tKINSAW\tSly Shade\t10\t400\t500", "WHISPER", "Some Stranger", "", 0, 0, "", 0); Equal(Listed(ann, "CorpseFrame"), "")
     ann:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tKINSAW\tSly Shade\t10\t400\t500", "WHISPER", "Bob Frost", "", 0, 0, "", 0); True(Listed(ann, "CorpseFrame"):find("Sly Shade", 1, true))
-    for _, widget in ipairs(ann.env.GrudgeHyperCorpseFrame.children) do if widget.template == "UIPanelCloseButton" then widget:Click() end end
+    for _, widget in ipairs(ann.env.GrudgeHyperCorpseFrame.children) do if widget.label == "Close" then widget:Click() end end
     net.Step(6); Equal(Listed(ann, "CorpseFrame"), "", "closed"); ann:Slash("/ghyper", "corpse"); True(Listed(ann, "CorpseFrame"):find("Skarn", 1, true)); net.Step(17); Equal(Listed(ann, "CorpseFrame"), "")
     net.Finish()
 end)
@@ -2740,7 +2779,7 @@ Test("pact: roles, leaving, removing and disbanding", function()
     ann:Slash("/ghyper", "pact"); Click(ann, "Members"); Click(ann, "Leave Pact"); ann.env.GrudgeHyperConfirmDialog.accept:Click(); net.Step(70)
     Equal(net.Same(2, 3, 4), "Cid Stone F, Bob Frost C, Dan Hill C"); True(ChatHas(cid, "You're now the founder of your pact.")); True(not ann.pact.Has())
     -- Both must agree to disband.
-    net.Step(5); cid.pact.AskDisband(); net.Step(3); True(ChatHas(bob, "Cid Stone wants to disband your pact.")); True(cid.pact.Has()); Click(bob, "Disband"); net.Step(5)
+    net.Step(5); cid.pact.AskDisband(); net.Step(3); True(ChatHas(bob, "Cid Stone wants to disband your pact.")); True(cid.pact.Has()); Click(bob, "Disband"); net.Step(1); True(cid.pact.Has(), "asks for a second click"); Click(bob, "Disband"); net.Step(5)
     for i = 2, 4 do True(not net.worlds[i].pact.Has(), "over for " .. i); True(ChatHas(net.worlds[i], "Your pact is disbanded.") or ChatHas(net.worlds[i], "disbanded")) end
     net.Finish()
     -- Three players: one goes, and it is over for everybody.

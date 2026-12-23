@@ -2,51 +2,45 @@
 -- Tells a winner about their reward and asks whether they were paid. It comes back every 3 days until they were.
 local _, ns = ...
 
-local Theme = ns.Theme
-local WIDTH, HEIGHT, MARGIN = 400, 150, 16
+local Theme, Icons = ns.Theme, ns.Icons
+local GOLD = { 0.96, 0.72, 0.26 }
 local LOGIN_DELAY = 10
 
---- deps: widgets, rewards, clock, bus
+--- deps: notices, rewards, clock, bus
 function ns.CreateRewardWindow(deps)
-    local widgets, rewards, clock, bus = deps.widgets, deps.rewards, deps.clock, deps.bus
-    local frame, body, question
-    local window = {}
+    local rewards, clock, bus = deps.rewards, deps.clock, deps.bus
+    local window, notice = {}, nil
 
-    local function Build()
-        frame = CreateFrame("Frame", ns.FRAME_PREFIX .. "RewardFrame", UIParent, "BackdropTemplate")
-        frame:SetSize(WIDTH, HEIGHT)
-        frame:SetPoint("TOP", UIParent, "TOP", 0, -330)
-        frame:SetFrameStrata("HIGH")
-        frame:SetClampedToScreen(true)
-        widgets.ApplyBackdrop(frame, { edge = 14, inset = 4, bg = { 0.09, 0.065, 0.045, 0.96 }, border = { 0.78, 0.58, 0.22, 0.95 } })
-        widgets.MakeDraggable(frame)
-        widgets.CreateText(frame, "GameFontNormalLarge", "TOPLEFT", frame, "TOPLEFT", MARGIN, -15, WIDTH - 60)
-            :SetText("|cfff0d394Guild Reward|r")
-        body = widgets.CreateWrappedText(frame, "GameFontHighlight", MARGIN, -44, WIDTH - 2 * MARGIN)
+    local function Content(question)
+        local month = Theme.MonthName(question.month)
         local function Choose(isPaid)
             return function()
-                frame:Hide()
+                notice.Hide()
                 if isPaid == nil then rewards.Postpone(question) else rewards.Answer(question, isPaid) end
             end
         end
-        local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-        close:SetScript("OnClick", Choose(nil))
-        local yes = widgets.CreateButton(frame, 150, "Yes, I Was Paid", Choose(true))
-        yes:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", MARGIN, 16)
-        widgets.CreateButton(frame, 110, "Not Yet", Choose(false)):SetPoint("LEFT", yes, "RIGHT", 10, 0)
+        return {
+            key = question.month .. question.place, rgb = GOLD, icon = Icons.GUILD_PAGES.rewards,
+            title = string.format("Guild Reward: %dg", question.gold),
+            line = string.format("You finished %s in %s", Theme.Ordinal(question.place), month), detail = "Have you been paid?",
+            tip = { "Guild Reward", string.format("You finished %s in %s and won %dg.", Theme.Ordinal(question.place), month, question.gold),
+                "Your guild master pays this reward." },
+            actions = {
+                { label = "Yes, I Was Paid", icon = Icons.ACTIONS.accept, run = Choose(true) },
+                { label = "Not Yet", icon = Icons.ACTIONS.decline, tip = "Your guild master is told, and you are asked again in 3 days.", run = Choose(false) },
+            },
+            closeLabel = "Ask Me Later", onClose = Choose(nil),
+        }
     end
 
+    notice = deps.notices.Create({
+        id = "reward", label = "Guild Reward", frameName = "RewardFrame", sound = "reward", soundSetting = "popupSound", isCalm = true,
+        Sample = function() return Content({ month = "2026-01", place = 1, gold = 60 }) end,
+    })
+
     function window.Refresh()
-        question = rewards.QuestionDue()
-        if not question then
-            if frame then frame:Hide() end
-            return
-        end
-        if not frame then Build() end
-        body:SetText(string.format("You finished %s in %s and won |cffffc864%dg|r.\nYour guild master pays this reward. Have you been paid?",
-            Theme.Ordinal(question.place), Theme.MonthName(question.month), question.gold))
-        frame:Show()
+        local question = rewards.QuestionDue()
+        if question then notice.Show(Content(question)) else notice.Hide() end
     end
 
     bus.Subscribe(ns.Events.GUILD_DATA_CHANGED, window.Refresh)

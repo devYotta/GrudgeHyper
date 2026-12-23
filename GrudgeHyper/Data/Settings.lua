@@ -44,6 +44,24 @@ function ns.CreateSettings(deps)
         return value
     end
 
+    --- Where the user moved an alert: x, y, or nil for its default place.
+    function settings.NoticePlace(id)
+        local db = database.Root()
+        local place = db and type(db.noticePlaces) == "table" and db.noticePlaces[id]
+        if type(place) ~= "table" then return nil end
+        local x, y = tonumber(place.x), tonumber(place.y)
+        if x and y then return x, y end
+        return nil
+    end
+
+    --- Without x and y the alert goes back to its default place.
+    function settings.SetNoticePlace(id, x, y)
+        local db = database.Root()
+        if not db then return end
+        if type(db.noticePlaces) ~= "table" then db.noticePlaces = {} end
+        db.noticePlaces[id] = x and { x = x, y = y } or nil
+    end
+
     function settings.MinimapAngle()
         local db = database.Root()
         return db and tonumber(db.minimapAngle) or ns.DEFAULTS.minimapAngle

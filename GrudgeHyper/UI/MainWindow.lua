@@ -266,6 +266,7 @@ function ns.CreateMainWindow(deps)
     end
 
     view.ShowTab = window.ShowTab
+    function view.HideWindow() if frame then frame:Hide() end end
 
     function window.Toggle()
         if window.IsShown() then

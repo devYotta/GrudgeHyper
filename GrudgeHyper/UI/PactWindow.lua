@@ -2,76 +2,52 @@
 -- Asks the user what another player wants from them: to found or join a pact, to return to one, or to disband theirs.
 local _, ns = ...
 
-local AssistText = ns.AssistText
-local WIDTH, HEIGHT, MARGIN = 420, 178, 16
+local Icons = ns.Icons
+local PURPLE = { 0.70, 0.48, 1.00 }
 local SHARED = "Members see your name, class, when you're online, your targets, rallies and sightings. You can leave at any time."
 local QUESTIONS = {
-    C = { title = "Found a Pact?", text = "|cffffc864%s|r asks you to be a co-founder of a new pact. It takes three players.", note = SHARED },
-    M = { title = "Join a Pact?", text = "|cffffc864%s|r invites you to their pact of %d players.", note = SHARED },
-    R = { title = "Return to Your Pact?", text = "|cffffc864%s|r says that you belong to their pact, but your saved data doesn't know it.",
-        note = "Decline if you don't know them. They are then told that you left." },
-    D = { title = "Disband the Pact?", text = "|cffffc864%s|r wants to disband your pact. It ends for everybody if you agree.",
-        note = "All targets of the pact are deleted." },
+    C = { title = "Found a Pact?", detail = "asks you to be a co-founder", note = "It takes three players. " .. SHARED },
+    M = { title = "Join a Pact?", detail = "invites you to a pact of %d players", note = SHARED },
+    R = { title = "Return to Your Pact?", detail = "says you belong to their pact",
+        note = "Your saved data doesn't know this pact. Decline if you don't know them. They are then told that you left." },
+    D = { title = "Disband the Pact?", detail = "wants to end your pact", confirm = "Click again to end it for everybody",
+        note = "It ends for everybody if you agree, and all targets of the pact are deleted." },
 }
 
---- deps: widgets, pact, bus
+--- deps: notices, pact, bus
 function ns.CreatePactWindow(deps)
-    local widgets, pact = deps.widgets, deps.pact
-    local frame, title, timer, text, note, accept
+    local pact = deps.pact
     local hidden -- the question the user closed without answering: player and kind
-    local window = {}
+    local window, notice = {}, nil
 
-    local function Key(question) return question.kind .. question.from end
-
-    local function Build()
-        frame = CreateFrame("Frame", ns.FRAME_PREFIX .. "PactFrame", UIParent, "BackdropTemplate")
-        frame:SetSize(WIDTH, HEIGHT)
-        frame:SetPoint("TOP", UIParent, "TOP", 0, -480)
-        frame:SetFrameStrata("HIGH")
-        frame:SetClampedToScreen(true)
-        widgets.ApplyBackdrop(frame, { edge = 14, inset = 4, bg = { 0.09, 0.065, 0.045, 0.96 }, border = { 0.60, 0.42, 0.86, 0.95 } })
-        widgets.MakeDraggable(frame)
-        title = widgets.CreateText(frame, "GameFontNormalLarge", "TOPLEFT", frame, "TOPLEFT", MARGIN, -15, WIDTH - 110)
-        timer = widgets.CreateText(frame, "GameFontHighlightSmall", "TOPRIGHT", frame, "TOPRIGHT", -36, -18, 50)
-        timer:SetJustifyH("RIGHT")
-        text = widgets.CreateWrappedText(frame, "GameFontHighlight", MARGIN, -44, WIDTH - 2 * MARGIN)
-        note = widgets.CreateWrappedText(frame, "GameFontDisableSmall", MARGIN, -88, WIDTH - 2 * MARGIN)
-        local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-        close:SetScript("OnClick", function()
-            local question = pact.Question()
-            hidden = question and Key(question)
-            window.Refresh()
-        end)
-        accept = widgets.CreateButton(frame, 130, "", function() pact.Answer(true) end)
-        accept:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", MARGIN, 14)
-        widgets.CreateButton(frame, 110, "Decline", function() pact.Answer(false) end):SetPoint("LEFT", accept, "RIGHT", 10, 0)
-        local elapsed = 0
-        frame:SetScript("OnUpdate", function(_, delta)
-            elapsed = elapsed + delta
-            if elapsed >= 1 then
-                elapsed = 0
+    local function Content(question)
+        local wording = QUESTIONS[question.kind]
+        return {
+            key = question.kind .. question.from, rgb = PURPLE, icon = Icons.BLOODBOUND_PAGES.pact, title = wording.title, left = question.left,
+            line = "|cffffc864" .. question.from .. "|r", detail = string.format(wording.detail, question.count or 0),
+            tip = { wording.title, wording.note },
+            actions = {
+                { label = question.kind == "D" and "Disband" or "Accept", icon = Icons.ACTIONS.accept, tip = wording.note, confirm = wording.confirm,
+                    run = function() pact.Answer(true) end },
+                { label = "Decline", icon = Icons.ACTIONS.decline, run = function() pact.Answer(false) end },
+            },
+            closeLabel = "Answer Later", onClose = function()
+                hidden = question.kind .. question.from
                 window.Refresh()
-            end
-        end)
+            end,
+        }
     end
 
     function window.Refresh()
         local question = pact.Question()
         if not question then hidden = nil end
-        if not question or hidden == Key(question) then
-            if frame then frame:Hide() end
-            return
-        end
-        if not frame then Build() end
-        local wording = QUESTIONS[question.kind]
-        title:SetText("|cffcfa6ff" .. wording.title .. "|r")
-        timer:SetText(AssistText.Timer(question.left))
-        text:SetText(string.format(wording.text, question.from, question.count or 0))
-        note:SetText(wording.note)
-        accept:SetText(question.kind == "D" and "Disband" or "Accept")
-        frame:Show()
+        if not question or hidden == question.kind .. question.from then notice.Hide() else notice.Show(Content(question)) end
     end
+
+    notice = deps.notices.Create({
+        id = "pact", label = "Pact Invitation", frameName = "PactFrame", sound = "invitation", soundSetting = "pactSound", isCalm = true,
+        onTick = window.Refresh, Sample = function() return Content({ kind = "M", from = "Mira Dawnfield", count = 5, left = 95 }) end,
+    })
 
     deps.bus.Subscribe(ns.Events.PACT_CHANGED, window.Refresh)
 

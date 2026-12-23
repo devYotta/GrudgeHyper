@@ -3,7 +3,7 @@
 -- player. Each selected or hovered player alerts at most once per cooldown. Nothing is sent to other players.
 local _, ns = ...
 
-local SOUND_SETTINGS = { playTargetSound = true, deathSound = true, killBannerSound = true, vhRankSound = true }
+local SOUND_SETTINGS = { playTargetSound = true, deathSound = true, killBannerSound = true }
 
 --- deps: players, queries, identity, units, settings, sounds, clock, bus, log
 function ns.CreateAlertService(deps)
@@ -88,9 +88,6 @@ function ns.CreateAlertService(deps)
     bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, alerts.OnMouseoverSettled)
     bus.Subscribe(ns.Events.DEATH_RECORDED, alerts.OnDeath)
     bus.SubscribeMany({ ns.Events.RULESET_CHANGED, ns.Events.DATA_RESET }, ResetCooldowns)
-    bus.Subscribe(ns.Events.RANK_REACHED, function()
-        if settings.Get("vhRankSound") then sounds.Play("debt_paid") end
-    end)
     bus.Subscribe(ns.Events.SETTING_CHANGED, function(key, value)
         if SOUND_SETTINGS[key] and not value then sounds.Stop() end
     end)

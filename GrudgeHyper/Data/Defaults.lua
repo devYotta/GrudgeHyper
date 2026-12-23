@@ -24,9 +24,16 @@ ns.DEFAULTS = {
     deathSound = true,        -- when a player on the Grudge List took part in killing the user
     announceTargetInChat = true,
     announceMouseoverInChat = false,
+    -- Every alert and notification outside the main window
+    noticeSize = 100,         -- percent
+    minNoticeSize = 70,
+    maxNoticeSize = 150,
+    quietCombat = true,       -- pop-ups, invitations and rewards wait until the fight is over
+    rallySound = true,        -- when somebody nearby needs help
+    popupSound = true,        -- for ranks, achievements, challenges and rewards
     -- Enemies nearby
     nearbyAlert = true,       -- a small window for enemies who matter to the user
-    nearbySound = true,
+    nearbySound = true,       -- also for the corpse warning
     nameplateIcons = true,
     nameplateIconSize = 100,  -- percent
     minNameplateIconSize = 60,
@@ -59,7 +66,6 @@ ns.DEFAULTS = {
     showMinimapButton = true,
     -- Vengeance Hall
     vhNotifications = true,   -- toast for rank-ups / achievements / challenges / new debts
-    vhRankSound = false,      -- short sound on rank-up
     vhTargetStatus = true,    -- the target badge also shows Blood Debts and rivalries
     vhShowChallenges = true,  -- daily / weekly challenges on the Overview
     -- Kill banner

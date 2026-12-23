@@ -27,7 +27,7 @@ local ABOUT_FACTS = {
     { "Commands", "/ghyper opens this window. %s \"note\" puts your target on the Grudge List. /ghyper help lists the rest." },
 }
 
---- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, nearbyWindow, nameplateIcons, maintenance,
+--- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, nearbyWindow, nameplateIcons, noticeEditor, maintenance,
 ---       vengeance, log
 function ns.CreateConfigTab(deps)
     local widgets, dialogs, view, settings, servers = deps.widgets, deps.dialogs, deps.view, deps.settings, deps.servers
@@ -196,7 +196,7 @@ function ns.CreateConfigTab(deps)
                     high = settings.Number("maxMapPinSize"), step = 10, format = Percent },
             }, extra = BuildCharacters },
             { id = "alerts", label = "Alerts & Sounds", rows = {
-                { kind = "choice", label = "Alert sound", text = "For targeted grudges, Kindred warnings and your pact.", options = soundOptions,
+                { kind = "choice", label = "Alert sound", text = "Plays when you target a grudge.", options = soundOptions,
                     current = function() return sounds.Preset().id end, onSelect = function(presetId)
                         settings.Set("soundPreset", presetId)
                         sounds.Play()
@@ -210,10 +210,21 @@ function ns.CreateConfigTab(deps)
                     text = "At most every 30 seconds for each player." },
                 { kind = "check", key = "deathSound", label = "Sound when a grudge kills you", text = "Also when they only took part in it." },
             } },
+            { id = "notices", label = "Notifications", rows = {
+                { kind = "button", label = "Position", text = "Drag every alert to where you want it, and hear its sound. Also opens with the game's Edit Mode.",
+                    button = "Open Edit Mode", isTall = true, onClick = function() deps.noticeEditor.Open("config") end },
+                { kind = "slider", key = "noticeSize", name = "NoticeSizeSlider", label = "Size", text = "Of every alert except the kill banner.",
+                    low = settings.Number("minNoticeSize"), high = settings.Number("maxNoticeSize"), step = 5, format = Percent },
+                { kind = "check", key = "quietCombat", label = "Quiet in combat", text = "Pop-ups, invitations and rewards wait until the fight is over." },
+                { kind = "check", key = "nearbySound", label = "Enemy sound", text = "For enemies nearby and near your corpse." },
+                { kind = "check", key = "rallySound", label = "Rally sound", text = "When a guildmate or pact member on your map needs help.", needs = { "assistWindow" } },
+                { kind = "check", key = "kindredSound", label = "Kindred sound", text = "When somebody near you was killed.", needs = { "shareKindred" } },
+                { kind = "check", key = "pactSound", label = "Pact sound", text = "For sightings of pact targets and invitations." },
+                { kind = "check", key = "popupSound", label = "Pop-up sound", text = "For ranks, achievements, challenges and guild rewards." },
+            } },
             { id = "nearby", label = "Nearby Enemies", rows = {
                 { kind = "check", key = "nearbyAlert", label = "Nearby alert", isTall = true,
                     text = "A small window when the nameplate of a grudge, nemesis, Hunt target or pact target appears." },
-                { kind = "check", key = "nearbySound", label = "Sound", text = "Plays your alert sound.", needs = { "nearbyAlert" } },
                 { kind = "check", key = "nameplateIcons", label = "Icons above nameplates", text = "Shows what an enemy is to you, also Blood Debts." },
                 { kind = "slider", key = "nameplateIconSize", name = "NameplateIconSizeSlider", label = "Size of the icons",
                     text = "Applies right away.", low = settings.Number("minNameplateIconSize"),
@@ -250,7 +261,6 @@ function ns.CreateConfigTab(deps)
             } },
             { id = "vengeance", label = "Vengeance Hall", rows = {
                 { kind = "check", key = "vhNotifications", label = "Pop-ups", text = "For new ranks, Blood Debts and achievements." },
-                { kind = "check", key = "vhRankSound", label = "Rank-up sound", text = "Plays when you reach a new rank." },
                 { kind = "check", key = "vhShowChallenges", label = "Daily and weekly challenges", text = "Shown on the Overview of the Vengeance Hall." },
             } },
             { id = "guild", label = "Guild & Sharing", rows = {
@@ -269,9 +279,7 @@ function ns.CreateConfigTab(deps)
                     tip = "Your Kindred see your name, class and level, and after a death who killed you, when, and where, with your layer. "
                         .. "They are also told where you see their killer. Nothing is sent while this is off." },
                 { kind = "check", key = "kindredWindow", label = "Window for warnings", text = "A small window for each warning.", needs = { "shareKindred" } },
-                { kind = "check", key = "kindredSound", label = "Sound for warnings", text = "Plays your alert sound.", needs = { "shareKindred" } },
                 { kind = "check", key = "pactInvites", label = "Pact invitations", text = "Other players may invite you to their pact." },
-                { kind = "check", key = "pactSound", label = "Pact sound", text = "For sightings and invitations." },
             } },
             { id = "data", label = "Saved Data", rows = {
                 { kind = "slider", key = "historyRetentionSeconds", name = "RetentionSlider", label = "Remember seen players",

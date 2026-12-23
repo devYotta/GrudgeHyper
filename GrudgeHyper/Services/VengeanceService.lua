@@ -45,7 +45,7 @@ function ns.CreateVengeanceService(deps)
         pendingRanks = {}
         for _, rank in ipairs(ranks) do
             repo.AddLedger(state, { type = "RANK_REACHED", rank = rank.id, name = rank.label })
-            bus.Publish(ns.Events.TOAST, "New rank: " .. rank.label, "You earned the " .. rank.seal .. ".", rank.rgb)
+            bus.Publish(ns.Events.TOAST, "New rank: " .. rank.label, "You earned the " .. rank.seal .. ".", rank.rgb, "rank", rank.id)
             bus.Publish(ns.Events.RANK_REACHED, rank)
         end
         bus.Publish(ns.Events.VENGEANCE_CHANGED)
@@ -272,7 +272,7 @@ function ns.CreateVengeanceService(deps)
             debt = debt.id, deathEvent = event.id, zone = death.zone, char = death.characterFullName,
         })
         progress.AfterDeath(state, now, ApplyVP)
-        bus.Publish(ns.Events.TOAST, "New Blood Debt", DisplayName(rival) .. " is now Wanted.", DEBT_RGB)
+        bus.Publish(ns.Events.TOAST, "New Blood Debt", DisplayName(rival) .. " is now Wanted.", DEBT_RGB, "debt")
         Finish(state)
     end
 

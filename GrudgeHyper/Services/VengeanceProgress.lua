@@ -55,7 +55,7 @@ function ns.CreateVengeanceProgress(deps)
                 state.lastEpithet = definition.epithet
                 repo.AddLedger(state, { type = "ACHIEVEMENT_UNLOCKED", ach = definition.id, name = definition.title })
                 bus.Publish(ns.Events.TOAST, "Achievement unlocked: " .. definition.title,
-                    definition.desc, ACHIEVEMENT_RGB)
+                    definition.desc, ACHIEVEMENT_RGB, "achievement")
             end
         end
     end
@@ -130,7 +130,7 @@ function ns.CreateVengeanceProgress(deps)
                     ns.Util.PushCapped(state.challengeLog,
                         { id = definition.id, period = period.key, t = item.doneAt }, Rules.LIMITS.CHALLENGE_LOG)
                     bus.Publish(ns.Events.TOAST, "Challenge complete",
-                        string.format("%s (+%d VP)", definition.title, definition.reward), CHALLENGE_RGB)
+                        string.format("%s (+%d VP)", definition.title, definition.reward), CHALLENGE_RGB, "challenge")
                 end
             end
         end

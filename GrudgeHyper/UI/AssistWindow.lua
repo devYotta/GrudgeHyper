@@ -1,53 +1,60 @@
 -- GrudgeHyper UI/AssistWindow.lua
--- Small window for rallies of the guild and the pact. It opens by itself when the user may call for help, when a member on
+-- The card for rallies of the guild and the pact. It opens by itself when the user may call for help, when a member on
 -- the same map needs help, and while the user is calling or helping. One click hides it.
 local _, ns = ...
 
-local AssistText = ns.AssistText
-local WIDTH, HEIGHT, MARGIN, BUTTONS = 400, 172, 16, 3
-local REDRAW_SECONDS = 1
+local AssistText, Icons = ns.AssistText, ns.Icons
+local GOLD, RED, GREEN = { 0.96, 0.72, 0.26 }, { 0.94, 0.34, 0.24 }, { 0.52, 0.82, 0.30 }
+local SHARED = "They see who killed you and where."
 
---- deps: widgets, assist, pactRally, calendar, settings, bus
+--- deps: notices, assist, pactRally, calendar, settings, bus
 function ns.CreateAssistWindow(deps)
-    local widgets, calendar, settings = deps.widgets, deps.calendar, deps.settings
+    local calendar, settings = deps.calendar, deps.settings
     local guild, pact = deps.assist, deps.pactRally
-    local frame, title, timer, lines, buttons
     local hidden = {} -- states the user closed: key -> true
-    local current     -- { key, title, left, lines, actions }
-    local window = {}
+    local window, notice = {}, nil
 
     -- After a death the user may be able to call the guild, the pact, or both.
     local function FromOffers(guildOffer, pactOffer)
         local offer, actions, hasBoth = guildOffer or pactOffer, {}, guildOffer ~= nil and pactOffer ~= nil
-        if guildOffer then actions[1] = { label = hasBoth and "Rally Guild" or "Rally Now", run = guild.CallForHelp } end
-        if pactOffer then actions[#actions + 1] = { label = hasBoth and "Rally Pact" or "Rally Now", run = pact.CallForHelp } end
-        actions[#actions + 1] = { label = "Not Now", run = function()
-            if guildOffer then guild.DismissOffer() end
-            if pactOffer then pact.DismissOffer() end
-        end }
+        if guildOffer then
+            actions[1] = { label = hasBoth and "Rally Guild" or "Rally Now", icon = Icons.ACTIONS.rallyGuild, run = guild.CallForHelp,
+                tip = "Calls guildmates who use GrudgeHyper. " .. SHARED }
+        end
+        if pactOffer then
+            actions[#actions + 1] = { label = hasBoth and "Rally Pact" or "Rally Now", icon = Icons.ACTIONS.rallyPact, run = pact.CallForHelp,
+                tip = "Calls the members of your pact. " .. SHARED }
+        end
         return {
-            key = "offer", title = hasBoth and "Call for Help?" or guildOffer and "Rally Your Guild?" or "Rally Your Pact?", left = offer.left,
-            lines = { "Killed by " .. AssistText.Enemy(offer.killer, offer.others),
-                (hasBoth and "Those you call" or guildOffer and "Guildmates with GrudgeHyper" or "Members of your pact") .. " will see who killed you and where." },
-            actions = actions,
+            key = "offer", rgb = RED, icon = Icons.EVENTS.death, left = offer.left, actions = actions, isSilent = true,
+            title = hasBoth and "Call for Help?" or guildOffer and "Rally Your Guild?" or "Rally Your Pact?",
+            line = AssistText.Enemy(offer.killer, offer.others), detail = "Killed you just now.",
+            closeLabel = "Not Now", onClose = function()
+                if guildOffer then guild.DismissOffer() end
+                if pactOffer then pact.DismissOffer() end
+            end,
         }
     end
 
     local function FromCall(assist, call)
         local role, now = assist.Role(call), calendar.Now()
-        local state = {
-            key = role .. call.id, left = call.endsAt - now, actions = AssistText.Actions(assist, call),
-            title = role == "own" and "Your Rally" or role == "helping" and "Helping " .. call.caller or call.caller .. " Needs Help",
-            lines = { "Enemy: " .. AssistText.EnemyOf(call), call.sighting and AssistText.Sighting(call, now) or AssistText.Death(call, now),
-                AssistText.Status(assist, call) },
-        }
-        if role == "open" then
-            state.actions[#state.actions + 1] = { label = "Not Now", run = function()
-                hidden[state.key] = true
+        local key = role .. call.id
+        local coming = #assist.Helpers(call)
+        local title = role == "own" and "Your Rally" .. (coming > 0 and string.format(" (%d coming)", coming) or "") or role == "helping" and "Helping " .. call.caller or call.caller .. " Needs Help"
+        local status = AssistText.Status(assist, call)
+        -- Answers and the time to join come first, then where the enemy is.
+        local needsStatus = role == "own" and (coming == 0 or not call.sighting) or role == "helping" and assist.JoinTimeLeft(call) ~= nil
+        return {
+            key = key, rgb = role == "open" and RED or role == "helping" and GREEN or GOLD,
+            icon = assist == pact and Icons.ACTIONS.rallyPact or Icons.ACTIONS.rallyGuild,
+            title = title, line = AssistText.EnemyOf(call), detail = needsStatus and status or AssistText.Spot(call, now),
+            left = call.endsAt - now, actions = AssistText.Actions(assist, call), isUrgent = role == "open", isSilent = role ~= "open",
+            tip = { title, "Enemy: " .. AssistText.EnemyOf(call), AssistText.Death(call, now), AssistText.Sighting(call, now), status },
+            closeLabel = role == "open" and "Not Now" or "Hide", onClose = function()
+                hidden[key] = true
                 window.Refresh()
-            end }
-        end
-        return state
+            end,
+        }
     end
 
     -- The most important state that the user has not closed, or nil.
@@ -68,64 +75,19 @@ function ns.CreateAssistWindow(deps)
         return nil
     end
 
-    local function Build()
-        frame = CreateFrame("Frame", ns.FRAME_PREFIX .. "AssistFrame", UIParent, "BackdropTemplate")
-        frame:SetSize(WIDTH, HEIGHT)
-        frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
-        frame:SetFrameStrata("HIGH")
-        frame:SetClampedToScreen(true)
-        widgets.ApplyBackdrop(frame, { edge = 14, inset = 4, bg = { 0.09, 0.065, 0.045, 0.96 }, border = { 0.78, 0.58, 0.22, 0.95 } })
-        widgets.MakeDraggable(frame)
-        frame:Hide()
-        title = widgets.CreateText(frame, "GameFontNormalLarge", "TOPLEFT", frame, "TOPLEFT", MARGIN, -15, WIDTH - 110)
-        timer = widgets.CreateText(frame, "GameFontHighlightSmall", "TOPRIGHT", frame, "TOPRIGHT", -36, -18, 50)
-        timer:SetJustifyH("RIGHT")
-        local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-        close:SetScript("OnClick", function()
-            if current then hidden[current.key] = true end
-            window.Refresh()
-        end)
-        lines, buttons = {}, {}
-        for i = 1, 3 do
-            lines[i] = widgets.CreateWrappedText(frame, i == 1 and "GameFontHighlight" or "GameFontHighlightSmall", MARGIN, -22 - i * 22,
-                WIDTH - 2 * MARGIN)
-            lines[i]:SetWordWrap(false)
-        end
-        for i = 1, BUTTONS do
-            buttons[i] = widgets.CreateButton(frame, 116, "", function()
-                local action = current and current.actions[i]
-                if action then action.run() end
-            end)
-            buttons[i]:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", MARGIN + (i - 1) * 126, 16)
-        end
-        local elapsed = 0
-        frame:SetScript("OnUpdate", function(_, delta)
-            elapsed = elapsed + delta
-            if elapsed >= REDRAW_SECONDS then
-                elapsed = 0
-                window.Refresh()
-            end
-        end)
+    function window.Refresh()
+        local state = Pick()
+        if state then notice.Show(state) else notice.Hide() end
     end
 
-    function window.Refresh()
-        current = Pick()
-        if not current then
-            if frame then frame:Hide() end
-            return
-        end
-        if not frame then Build() end
-        title:SetText("|cfff0d394" .. current.title .. "|r")
-        timer:SetText(AssistText.Timer(current.left))
-        for i, line in ipairs(lines) do line:SetText(current.lines[i] or "") end
-        for i, button in ipairs(buttons) do
-            local action = current.actions[i]
-            button:SetShown(action ~= nil)
-            if action then button:SetText(action.label) end
-        end
-        frame:Show()
-    end
+    notice = deps.notices.Create({
+        id = "rally", label = "Rally", frameName = "AssistFrame", sound = "rally", soundSetting = "rallySound", onTick = window.Refresh,
+        Sample = function()
+            return { rgb = RED, icon = Icons.ACTIONS.rallyGuild, title = "Mira Dawnfield Needs Help", left = 272,
+                line = AssistText.Enemy({ name = "Skarn Bloodeye", class = "HUNTER", level = 60 }, 0), detail = "Seen at 42.5, 61.0, 20s ago",
+                actions = { { label = "I'm Coming", icon = Icons.ACTIONS.help } } }
+        end,
+    })
 
     local E = ns.Events
     deps.bus.SubscribeMany({ E.ASSIST_CHANGED, E.PACT_RALLY_CHANGED }, function(call, isNew)

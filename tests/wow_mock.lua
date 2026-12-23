@@ -69,7 +69,10 @@ function W:SetHeight(h) self.height = h end
 function W:GetWidth() return self.width end
 function W:GetHeight() return self.height end
 function W:SetAlpha(a) self.alpha = a end
-function W:GetCenter() return 100, 100 end
+-- place: { middle, top }, where a test dropped the frame
+function W:GetCenter() if self.place then return self.place[1], self.place[2] - 20 end return 100, 100 end
+function W:GetTop() return self.place and self.place[2] or 100 end
+function W:SetUserPlaced(isPlaced) assert(isPlaced == false) end
 function W:SetScale(scale) self.scale = scale end
 function W:GetScale() return self.scale or 1 end
 function W:GetEffectiveScale() return self:GetScale() * (self.parent and self.parent:GetEffectiveScale() or 1) end
@@ -378,7 +381,7 @@ function Mock.NewWorld(start)
         local function Walk(widget)
             if not widget.shown then return nil end
             if widget.scripts.OnClick then
-                local labels = { widget.shownText }
+                local labels = { widget.shownText or type(widget.label) == "string" and widget.label or "" } -- icon buttons only have a label
                 for _, child in ipairs(widget.children) do
                     if child.kind == "FontString" then labels[#labels + 1] = child.shownText end
                 end

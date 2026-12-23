@@ -6,7 +6,8 @@
 local _, ns = ...
 
 local Assets = ns.Assets
-local WIDTH, HEIGHT, TOP = 526, 166, -46
+local WIDTH, HEIGHT = 526, 166
+local STILL_AT = 1.15 -- the moment shown while the user moves the banner
 local CENTER_X, CENTER_Y = 82, -83 -- middle of the emblem
 local EMBLEM, CREST, BURST = 120, 164, 250
 local PLATE_WIDTH, PLATE_HEIGHT = 500, 125
@@ -58,10 +59,11 @@ local function Try(region, method, ...)
     end
 end
 
---- deps: widgets
+--- deps: widgets, notices
 function ns.CreateKillBannerView(deps)
     local widgets = deps.widgets
     local view = {}
+    local isStill, placeX, placeY = false, 0, 0
     local ui, content, onFinished
     local now, fadeAt = 0, 0
 
@@ -163,7 +165,6 @@ function ns.CreateKillBannerView(deps)
     local function Build()
         local root = CreateFrame("Frame", ns.FRAME_PREFIX .. "KillBanner", UIParent)
         root:SetSize(WIDTH, HEIGHT)
-        root:SetPoint("TOP", UIParent, "TOP", 0, TOP)
         root:SetFrameStrata("HIGH")
         root:SetFrameLevel(22)
         root:EnableMouse(false)
@@ -172,7 +173,9 @@ function ns.CreateKillBannerView(deps)
         BuildPlate(root)
         BuildEmblem(root)
         BuildEdge(root)
+        root:SetClampedToScreen(true)
         root:SetScript("OnUpdate", function(_, elapsed)
+            if isStill then return end
             now = now + math.min(elapsed, LONGEST_FRAME)
             if now >= fadeAt + EXIT_SECONDS then
                 view.Stop()
@@ -259,7 +262,7 @@ function ns.CreateKillBannerView(deps)
         RenderEmbers(t)
         local exit = Step(t, fadeAt, EXIT_SECONDS)
         ui.root:SetAlpha(1 - exit * exit)
-        ui.root:SetPoint("TOP", UIParent, "TOP", 0, TOP + 14 * exit * exit)
+        if not isStill then ui.root:SetPoint("TOP", UIParent, "TOP", placeX, placeY + 14 * exit * exit) end
     end
 
     -- Use --------------------------------------------------------------------------------------------
@@ -280,6 +283,8 @@ function ns.CreateKillBannerView(deps)
     --- but not after Stop. Returns the longest time it can take.
     function view.Play(moment, finished)
         if not ui then Build() end
+        isStill = false
+        view.Arrange()
         content, onFinished = moment, finished
         now, fadeAt = 0, moment.seconds
         ns.Icons.Apply(ui.emblem, ns.Icons.KILL_EMBLEMS[moment.id])
@@ -302,6 +307,25 @@ function ns.CreateKillBannerView(deps)
 
     function view.Stop()
         if ui then ui.root:Hide() end
+    end
+
+    -- Edit mode --------------------------------------------------------------------------------------
+
+    function view.Frame() return ui and ui.root end
+
+    --- Puts the banner where the user wants it.
+    function view.Arrange()
+        placeX, placeY = deps.notices.Place("banner")
+        if not ui then return end
+        ui.root:ClearAllPoints()
+        ui.root:SetPoint("TOP", UIParent, "TOP", placeX, placeY)
+    end
+
+    --- Shows one moment of the banner without motion, until Stop.
+    function view.ShowStill(moment)
+        view.Play(moment, function() end)
+        view.Render(STILL_AT)
+        isStill = true
     end
 
     return view

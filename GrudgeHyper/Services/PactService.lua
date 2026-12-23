@@ -12,10 +12,10 @@ local NO = {
     offline = "%s isn't online, or the name is wrong.",
 }
 
---- deps: pactRepo, pactSync, identity, units, messages, settings, sounds, calendar, clock, bus, log
+--- deps: pactRepo, pactSync, identity, units, messages, settings, calendar, clock, bus, log
 function ns.CreatePactService(deps)
     local repo, sync, units = deps.pactRepo, deps.pactSync, deps.units
-    local messages, settings, sounds = deps.messages, deps.settings, deps.sounds
+    local messages, settings = deps.messages, deps.settings
     local calendar, clock, bus = deps.calendar, deps.clock, deps.bus
     local founding      -- { id, at, name, invited = { key -> { name, class, at, answer } } } while the user looks for co-founders
     local outgoing = {} -- key -> { name, id, at }: invitations to an existing pact
@@ -201,7 +201,7 @@ function ns.CreatePactService(deps)
             sync.SendRecords(list[i].name)
         end
         Say("Your pact is founded. You can invite more players on the Members page.")
-        bus.Publish(ns.Events.TOAST, name, "You and two others stand together.", { 0.72, 0.50, 1.00 })
+        bus.Publish(ns.Events.TOAST, name, "You and two others stand together.", { 0.72, 0.50, 1.00 }, "pact")
     end
 
     -- sender: the name as the game writes it. The user may have typed it differently.
@@ -262,7 +262,6 @@ function ns.CreatePactService(deps)
         question = { kind = kind, id = id, from = from, count = count, at = clock.Now() }
         StartTicking()
         Say(string.format(ASKED[kind], from) .. " You can answer in the window or in the Bloodbound tab.")
-        if settings.Get("pactSound") == true then sounds.Play() end
         Changed()
     end
 

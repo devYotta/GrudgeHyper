@@ -144,6 +144,11 @@ local STAND_INS = {
     [Assets.GL_PARDON] = Assets.TB_EMBLEM_PARDONED,
     [Assets.GL_PACT] = Assets.TB_EMBLEM_PACT,
     [Assets.GL_HUNT] = Assets.TB_EMBLEM_GUILD,
+    [Assets.NT_ACCEPT] = "Interface\\RaidFrame\\ReadyCheck-Ready",
+    [Assets.NT_DECLINE] = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+    [Assets.NT_HELP] = "Ability_DualWield",
+    [Assets.NT_JOIN] = Assets.IC_BLOOD_KINDRED,
+    [Assets.NT_INVITE] = Assets.IC_PACT_MEMBERS,
     [Assets.IC_PIN_DEATH] = "INV_Misc_Bone_HumanSkull_01",
     [Assets.IC_PIN_ENEMY] = "ability_hunter_snipershot",
 }
@@ -195,6 +200,12 @@ Icons.GUILD_FACTS = {
 
 -- Circle in front of the hunting status
 Icons.STATUS = { open = Assets.GV_HUNT_OPEN, closed = Assets.GV_HUNT_CLOSED }
+
+-- Buttons of the alerts
+Icons.ACTIONS = {
+    accept = Assets.NT_ACCEPT, decline = Assets.NT_DECLINE, help = Assets.NT_HELP, join = Assets.NT_JOIN, invite = Assets.NT_INVITE,
+    rallyGuild = Assets.IC_GUILD_RALLY, rallyPact = Assets.IC_BLOOD_PACT,
+}
 
 -- Outside the main window
 Icons.MAP_PINS = { death = Assets.MAP_PIN_DEATH, enemy = Assets.MAP_PIN_ENEMY, target = Assets.MAP_PIN_TARGET, ring = Assets.MAP_RING }

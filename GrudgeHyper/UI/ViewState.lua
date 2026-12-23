@@ -11,6 +11,9 @@ function ns.CreateViewState(deps)
     --- Opens a tab from inside another one. The main window puts its own function here.
     function view.ShowTab() end
 
+    --- Closes the main window. Also filled in by it.
+    function view.HideWindow() end
+
     local function ClearLogSelections()
         view.encounterKey, view.deathId, view.candidateIndex = nil, nil, nil
     end

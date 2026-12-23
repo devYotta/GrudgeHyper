@@ -88,9 +88,10 @@ Assets.IC_TAB_GRUDGES = ICON .. "Tabs\\GrudgeList"
 -- percent of the square, few details, no small parts, no scenery. The background is only a soft glow in one color
 -- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
 -- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
--- text. The picture: one hanging guild banner seen from the front, plain royal purple cloth with a thick gold
--- edge, two pointed tails at the bottom and one simple gold crown in the middle, on a dark violet glow. Shape: a
--- wide upright rectangle with two points at the bottom. Only color tone: royal purple with gold.
+-- text. The picture: one hanging guild banner seen from the front, plain bright white cloth with a thick
+-- golden yellow edge, two pointed tails at the bottom and one simple, large golden yellow crown in the middle, on a
+-- lemon yellow glow that gets dark golden brown toward the corners. Shape: a wide upright rectangle with two points
+-- at the bottom. Only color tones: white and golden yellow, no orange and no purple.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_GUILD = ICON .. "Tabs\\GuildVendetta"
 
@@ -111,8 +112,9 @@ Assets.IC_TAB_SETTINGS = ICON .. "Tabs\\Settings"
 -- that gets darker toward the corners and fills the whole square to the edges. Strong contrast between object and
 -- background, easy to recognize at 28 x 28 pixels. No border, no frame, no rounded corners, no transparency, no
 -- text. The picture: two strong forearms reaching in from the lower left and the upper right, each hand gripping
--- the other's wrist in a warrior's oath, plain pale teal skin tones and dark leather bracers, on a deep teal glow.
--- Shape: one thick diagonal bar with a knot in the middle. Only color tone: teal.
+-- the other's wrist in a warrior's oath, plain pale lavender skin tones and dark leather bracers, on a bright
+-- royal purple glow. Shape: one thick diagonal bar with a knot in the middle. Only color tone: royal purple, no teal
+-- and no gold.
 -- Dimensions: 64 x 64
 Assets.IC_TAB_BLOODBOUND = ICON .. "Tabs\\Bloodbound"
 
@@ -979,6 +981,47 @@ Assets.TB_PLATE_GLOW = TARGET .. "PlateGlow"
 -- Dimensions: 64 x 64
 Assets.TB_GRUDGE_MARK = TARGET .. "GrudgeMark"
 
+-- Alerts outside the main window: buttons -------------------------------------------------------------
+-- Put the files into UI/Assets/Notices/Icons.
+
+local NOTICE = ns.MEDIA_PATH .. "Notices\\"
+
+-- A bold check mark of glowing green metal, slightly worn at the edges. It means "yes". Hand-painted dark
+-- fantasy game icon in the style of World of Warcraft, light from the top left. One simple, thick shape with a
+-- dark outline and strong contrast, because it is shown at only 22 x 22 pixels. Fills the image almost to the
+-- edges. Transparent background. No text, no frame.
+-- Dimensions: 64 x 64
+Assets.NT_ACCEPT = NOTICE .. "Icons\\Accept"
+
+-- A bold cross, like the letter X, made of two short bars of dark red iron with a faint red glow. It means "no"
+-- or "stop". Hand-painted dark fantasy game icon in the style of World of Warcraft, light from the top left.
+-- One simple, thick shape with a dark outline and strong contrast, because it is shown at only 22 x 22 pixels.
+-- Fills the image almost to the edges. Transparent background. No text, no frame.
+-- Dimensions: 64 x 64
+Assets.NT_DECLINE = NOTICE .. "Icons\\Decline"
+
+-- Two crossed steel swords with golden hilts, points up, a small warm glow where they cross. It means "I am
+-- coming to fight at your side". Hand-painted dark fantasy game icon in the style of World of Warcraft, light
+-- from the top left. One simple, thick shape with a dark outline and strong contrast, because it is shown at
+-- only 22 x 22 pixels. Fills the image almost to the edges. Transparent background. No text, no frame.
+-- Dimensions: 64 x 64
+Assets.NT_HELP = NOTICE .. "Icons\\Help"
+
+-- A thick golden arrow pointing right into an open stone gate. It means "ask to join their group". Hand-painted
+-- dark fantasy game icon in the style of World of Warcraft, light from the top left. One simple, thick shape
+-- with a dark outline and strong contrast, because it is shown at only 22 x 22 pixels. Fills the image almost
+-- to the edges. Transparent background. No text, no frame.
+-- Dimensions: 64 x 64
+Assets.NT_JOIN = NOTICE .. "Icons\\Join"
+
+-- The head and shoulders of a hooded warrior in blue-grey steel, with a thick golden plus sign at the lower
+-- right. It means "invite this player to your group". Hand-painted dark fantasy game icon in the style of World
+-- of Warcraft, light from the top left. One simple, thick shape with a dark outline and strong contrast,
+-- because it is shown at only 22 x 22 pixels. Fills the image almost to the edges. Transparent background. No
+-- text, no frame.
+-- Dimensions: 64 x 64
+Assets.NT_INVITE = NOTICE .. "Icons\\Invite"
+
 -- Sounds ---------------------------------------------------------------------------------------------
 
 -- Short victory sound for a fantasy game: a heavy blade strike at the very start, followed by one deep war drum
@@ -995,6 +1038,55 @@ Assets.SOUND_MARKED = ns.MEDIA_PATH .. "Sounds\\Marked.ogg"
 -- pulled inward, gets deeper and is swallowed by a low, hollow thud. Eerie but not shrill. No words, no melody.
 -- Length: 3.0 seconds
 Assets.SOUND_BLOOD_DEBT = ns.MEDIA_PATH .. "Sounds\\BloodDebt.ogg"
+
+-- One for each alert outside the main window. Put the files into UI/Assets/Sounds/Alerts. WoW's own sounds are played
+-- while they do not exist.
+
+-- Short warning sound for a fantasy game: one quick, low growl-like string hit, followed by a single sharp
+-- metallic ping, like a blade touched in the dark. An enemy is close. Tense but not loud, clear within the
+-- first half second, so it can be heard in a fight without covering it. No voice, no melody.
+-- Length: 2.0 seconds
+Assets.SOUND_NEARBY = ns.MEDIA_PATH .. "Sounds\\Alerts\\EnemyNearby.ogg"
+
+-- Short ghostly warning sound for a fantasy game, heard by a spirit running back to its body: a cold, airy
+-- whoosh, then two soft, hollow heartbeats that sound far away and under water. Uneasy, quiet and clear, not
+-- shrill. No voice, no words, no melody.
+-- Length: 2.0 seconds
+Assets.SOUND_CORPSE = ns.MEDIA_PATH .. "Sounds\\Alerts\\CorpseWarning.ogg"
+
+-- Short sad alarm for a fantasy game: a friend nearby has just been killed. One muffled, cracked bell stroke
+-- with a dark tone, and a low drum hit right after it that fades quickly. Serious and urgent, but short. No
+-- voice, no melody.
+-- Length: 2.0 seconds
+Assets.SOUND_KINDRED = ns.MEDIA_PATH .. "Sounds\\Alerts\\KindredFallen.ogg"
+
+-- Short battle horn for a fantasy game: a friend calls for help. One strong, rough war horn blast with two
+-- notes, low then high, as if blown on a hill not far away, with a short natural echo. Heroic and urgent,
+-- starts at once. No voice, no drums, no music.
+-- Length: 2.0 seconds
+Assets.SOUND_RALLY = ns.MEDIA_PATH .. "Sounds\\Alerts\\RallyHorn.ogg"
+
+-- Short sound for a fantasy game: a hunted enemy has been spotted. A hawk-like whistle of an arrow flying past
+-- from left to right, ending in a dry, solid hit into wood. Precise, sharp and quick. No voice, no melody.
+-- Length: 2.0 seconds
+Assets.SOUND_SIGHTING = ns.MEDIA_PATH .. "Sounds\\Alerts\\TargetSpotted.ogg"
+
+-- Short friendly sound for a fantasy game: a letter with a blood-red wax seal arrives. Soft rustle of thick
+-- parchment, then a gentle, warm press of a stamp and one low, mystical chime that fades out. Calm and a little
+-- solemn. No voice, no melody.
+-- Length: 2.0 seconds
+Assets.SOUND_INVITATION = ns.MEDIA_PATH .. "Sounds\\Alerts\\PactInvitation.ogg"
+
+-- Short happy sound for a fantasy game: a reward is waiting. A small leather pouch full of gold coins drops
+-- onto a wooden table, a few coins ring and settle. Warm, rich and close. No voice, no melody.
+-- Length: 2.0 seconds
+Assets.SOUND_REWARD = ns.MEDIA_PATH .. "Sounds\\Alerts\\GuildReward.ogg"
+
+-- Short sound of success for a fantasy game: a new rank or an achievement. A deep, warm hit on a big drum
+-- together with a bright, golden metal shimmer that rises and fades out. Proud and satisfying, but modest,
+-- because it is heard often. No voice, no melody.
+-- Length: 2.0 seconds
+Assets.SOUND_TRIUMPH = ns.MEDIA_PATH .. "Sounds\\Alerts\\Triumph.ogg"
 
 -- Voice lines ----------------------------------------------------------------------------------------
 

@@ -43,7 +43,7 @@ function ns.CreateCorpseService(deps)
         current.seen[key] = { name = name, by = by, at = now }
         if not current.isGhost or current.isDismissed or settings.Get("corpseWarning") ~= true then return end
         if by and settings.Get("nearbySound") == true and now - (old and old.at or -SOUND_SECONDS) >= SOUND_SECONDS then
-            deps.sounds.Play()
+            deps.sounds.Alert("corpse")
         end
         Changed()
     end

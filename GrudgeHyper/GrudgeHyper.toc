@@ -115,7 +115,6 @@ UI\ViewState.lua
 UI\RefreshScheduler.lua
 UI\TargetBadgeView.lua
 UI\TargetBadges.lua
-UI\Toast.lua
 UI\KillBannerView.lua
 UI\KillBanner.lua
 UI\MinimapButton.lua
@@ -129,6 +128,8 @@ UI\Tabs\VengeanceRivals.lua
 UI\Tabs\VengeanceRecords.lua
 UI\Tabs\VengeanceTab.lua
 UI\AssistText.lua
+UI\Notices.lua
+UI\Toast.lua
 UI\Tabs\GuildOverview.lua
 UI\Tabs\GuildBounties.lua
 UI\Tabs\GuildLeaderboard.lua
@@ -154,6 +155,7 @@ UI\PactWindow.lua
 UI\PactInvite.lua
 UI\AssistMapPins.lua
 UI\RewardWindow.lua
+UI\NoticeEditor.lua
 UI\MainWindow.lua
 
 # 7. App: composition root and game boundary

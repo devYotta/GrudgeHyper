@@ -2,7 +2,7 @@
 -- How a call for assistance reads, and which buttons belong to it. Shared by the window and the Guild Vendetta tab.
 local _, ns = ...
 
-local Theme, AssistCall = ns.Theme, ns.AssistCall
+local Theme, AssistCall, Icons = ns.Theme, ns.AssistCall, ns.Icons
 
 local AssistText = {}
 ns.AssistText = AssistText
@@ -45,6 +45,15 @@ function AssistText.Sighting(call, now)
         Theme.Ago(now - call.sighting.at), call.sighting.by)
 end
 
+--- The best known place in a few words: where the enemy was seen last, or where the caller died.
+function AssistText.Spot(call, now)
+    if call.sighting then
+        return string.format("Seen at %s, %s", AssistCall.Coordinates(call.sighting.position), Theme.Ago(now - call.sighting.at))
+    end
+    return string.format("%s%s, %s", Theme.ZoneName(call.zone), call.position and " (" .. AssistCall.Coordinates(call.position) .. ")" or "",
+        Theme.Ago(now - call.at))
+end
+
 --- What matters for the user right now.
 function AssistText.Status(assist, call)
     local role, helpers = assist.Role(call), assist.Helpers(call)
@@ -61,23 +70,23 @@ function AssistText.Status(assist, call)
     return "Helping: " .. table.concat(names, ", ") .. more
 end
 
---- Up to three buttons: { label, run }
+--- Up to three buttons: { label, icon, run }
 function AssistText.Actions(assist, call)
     local role, actions = assist.Role(call), {}
-    local function Add(label, run) actions[#actions + 1] = { label = label, run = run } end
+    local function Add(label, icon, run) actions[#actions + 1] = { label = label, icon = Icons.ACTIONS[icon], run = run } end
     if role == "open" then
-        Add("I'm Coming", function() assist.Accept(call) end)
+        Add("I'm Coming", "help", function() assist.Accept(call) end)
     elseif role == "helping" and assist.JoinTimeLeft(call) then
-        Add("Ask to Join", function() assist.AskToJoin(call) end)
+        Add("Ask to Join", "join", function() assist.AskToJoin(call) end)
     elseif role == "own" then
         for _, helper in ipairs(assist.Helpers(call)) do
             if not helper.isGrouped then
-                Add("Invite " .. ns.Util.Truncate(helper.name:match("^%S+"), 12), function() assist.Invite(helper.name) end)
+                Add("Invite " .. ns.Util.Truncate(helper.name:match("^%S+"), 12), "invite", function() assist.Invite(helper.name) end)
                 break
             end
         end
     end
-    if role == "helping" then Add("Stop Helping", assist.Stop) end
-    if role == "own" then Add("Cancel Call", assist.Cancel) end
+    if role == "helping" then Add("Stop Helping", "decline", assist.Stop) end
+    if role == "own" then Add("Cancel Call", "decline", assist.Cancel) end
     return actions
 end

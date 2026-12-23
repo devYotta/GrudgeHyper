@@ -10,14 +10,14 @@ local SAFETY_SECONDS = 1.5
 local VOICE_DELAY = 0.5     -- the hit of the sound fades first, otherwise it covers the word
 local SCREENSHOT_DELAY = 1.2 -- the banner is open and the points are counted
 
---- deps: widgets, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, safeApi, clock, bus, log
+--- deps: widgets, notices, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, safeApi, clock, bus, log
 function ns.CreateKillBanner(deps)
     local players, rivals, wanted, identity = deps.players, deps.rivals, deps.wanted, deps.identity
     local environment, settings, sounds = deps.environment, deps.settings, deps.sounds
     local clock, bus, log = deps.clock, deps.bus, deps.log
-    local view = ns.CreateKillBannerView({ widgets = deps.widgets })
+    local view = ns.CreateKillBannerView({ widgets = deps.widgets, notices = deps.notices })
     local killBanner = {}
-    local queue, isBusy, isBroken = {}, false, false
+    local queue, isBusy, isBroken, isEditing = {}, false, false, false
     local token, previewIndex = 0, 0
 
     -- Playback ---------------------------------------------------------------------------------------
@@ -75,6 +75,7 @@ function ns.CreateKillBanner(deps)
     end
 
     PlayNext = function()
+        if isEditing then return end
         while #queue > 0 and not isBusy do
             local moment = table.remove(queue, 1)
             if clock.Now() - moment.t <= MAX_AGE_SECONDS then Start(moment) end
@@ -175,6 +176,19 @@ function ns.CreateKillBanner(deps)
             end
         end
     end
+
+    deps.notices.AddSpot({
+        id = "banner", label = "Kill Banner", sound = "banner", Frame = view.Frame, Arrange = view.Arrange,
+        SetEditing = function(value)
+            isEditing, isBusy = value, false
+            if value then
+                local sample = ns.KillMoments.KINDS[#ns.KillMoments.KINDS].sample
+                view.ShowStill(Compose(sample, "Some Ganker", "ROGUE", sample.kills, 120))
+            else
+                Finish()
+            end
+        end,
+    })
 
     -- Below VengeanceService (100), which decides whether this kill settled a Blood Debt, and above WantedService and
     -- PactTargetService (0), which take the player off their lists.
