@@ -6,45 +6,22 @@ local Theme, AssistText, Shared = ns.Theme, ns.AssistText, ns.VengeanceUI
 
 local ABOUT = "Kindred are players of your faction near you who use GrudgeHyper too. You find each other by yourselves: "
     .. "whoever you see is asked with a hidden message, and both of you are added.\n\n"
-    .. "When an enemy player kills you, your Kindred learn who did it and where. When one of them dies on your map and layer, you are warned."
+    .. "When an enemy player kills you, your Kindred learn who did it and where. When one of them dies on your map, you are warned.\n\n"
+    .. "While you run back as a ghost, they tell you when they see your killer near your corpse."
 local EMPTY = {
-    off = "Kindred is off. Nobody can add you, and you get no warnings.\n\nTurn it on below to take part.",
+    off = "Kindred is off. Nobody can add you, and you get no warnings.\n\nTurn it on in Settings, under Bloodbound, to take part.",
     paused = "Kindred is paused: %s.",
     resting = "Nobody is added while you are in a city or an inn.\n\nGo out into the world to meet Kindred.",
     ready = "Nobody yet. Players appear here once you see them, by hovering, targeting, grouping or friendly nameplates.",
 }
-local PRIVACY = "Your Kindred see your name, class and level, and after a death who killed you, when, and where, with your layer. "
-    .. "Nothing is sent while this is off."
-local BOXES = {
-    { key = "shareKindred", x = 0, width = 236, label = "Kindred: warn each other nearby" },
-    { key = "kindredWindow", x = 290, width = 170, label = "Open a window for warnings" },
-    { key = "kindredSound", x = 510, width = 150, label = "Play a sound" },
-}
 
---- deps: widgets, kindred, pact, pactInvite, groupActions, profilePanel, assistMapPins, clock, calendar, settings, log
+--- deps: widgets, kindred, pact, pactInvite, groupActions, profilePanel, assistMapPins, clock, calendar, log
 function ns.CreateBloodboundKindred(deps)
     local widgets, kindred, clock, calendar = deps.widgets, deps.kindred, deps.clock, deps.calendar
-    local settings = deps.settings
-    local section, boxes = {}, {}
+    local section = {}
     local page, list, count, empty, warnings, noWarnings, example, tryWarning
     local chosenKin, menu -- key of the player the user clicked, and the menu of a right click
     local clicked, selected -- warning the user clicked, and the one shown as selected: that one, or the newest
-
-    local function BuildBoxes()
-        for _, item in ipairs(BOXES) do
-            local box = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-            box:SetPoint("TOPLEFT", page, "TOPLEFT", item.x - 4, -388)
-            box:SetSize(24, 24)
-            if box.Text then box.Text:SetText("") end
-            widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", box, "RIGHT", 4, 0, item.width):SetText(item.label)
-            box:SetScript("OnClick", function(self) settings.Set(item.key, self:GetChecked() == true) end)
-            boxes[item.key] = box
-        end
-        widgets.AddTooltip(boxes.shareKindred, "ANCHOR_RIGHT", function(_, tooltip)
-            tooltip:SetText("Kindred", 1.00, 0.78, 0.39)
-            tooltip:AddLine(PRIVACY, 0.9, 0.9, 0.9, true)
-        end)
-    end
 
     -- Every action needs a click in the menu. The user writes the whisper.
     local function OpenMenu(entry)
@@ -76,7 +53,7 @@ function ns.CreateBloodboundKindred(deps)
         Shared.CreateHeading(widgets, page, 0, 0, 400, "KINDRED NEARBY")
         count = widgets.CreateText(page, "GameFontDisableSmall", "TOPRIGHT", page, "TOPLEFT", 396, -1, 160)
         count:SetJustifyH("RIGHT")
-        list = Shared.CreateList(widgets, page, "KindredScroll", 0, -32, 400, 300, 40, function(row, button)
+        list = Shared.CreateList(widgets, page, "KindredScroll", 0, -32, 400, 324, 40, function(row, button)
             chosenKin = row.item.key
             section.Refresh()
             if button == "RightButton" then OpenMenu(row.item) end
@@ -85,7 +62,7 @@ function ns.CreateBloodboundKindred(deps)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
 
         Shared.CreateHeading(widgets, page, 416, 0, 412, "DEATH WARNINGS")
-        warnings = Shared.CreateList(widgets, page, "KindredWarningScroll", 416, -32, 412, 300, 56, function(row)
+        warnings = Shared.CreateList(widgets, page, "KindredWarningScroll", 416, -32, 412, 324, 56, function(row)
             clicked = row.item.id
             section.Refresh()
             deps.assistMapPins.ShowDeath(row.item)
@@ -93,15 +70,14 @@ function ns.CreateBloodboundKindred(deps)
         noWarnings = widgets.CreateWrappedText(warnings.inset, "GameFontDisable", 20, -20, 360)
         noWarnings:SetText("No warnings yet.\n\n" .. ABOUT)
 
-        widgets.CreateWrappedText(page, "GameFontDisableSmall", 418, -342, 400)
+        widgets.CreateWrappedText(page, "GameFontDisableSmall", 418, -366, 400)
             :SetText("Click a warning to see the place on the map. New ones are marked there for 5 minutes, and a right click removes the marker.")
         example = widgets.CreateButton(page, 150, "Show an Example", function() kindred.ToggleDemo() end)
-        example:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -342)
+        example:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -366)
         tryWarning = widgets.CreateButton(page, 150, "Try a Warning", kindred.RunDemoWarning)
         tryWarning:SetPoint("LEFT", example, "RIGHT", 10, 0)
-        widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -368, 400)
+        widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -393, 400)
             :SetText("Right-click a player to invite, whisper or inspect them.")
-        BuildBoxes()
         return page
     end
 
@@ -155,7 +131,6 @@ function ns.CreateBloodboundKindred(deps)
         noWarnings:SetShown(#received == 0)
         example:SetText(status == "demo" and "Close Example" or "Show an Example")
         tryWarning:SetShown(status == "demo")
-        for key, box in pairs(boxes) do box:SetChecked(settings.Get(key) == true) end
     end
 
     function section.StatusLine()
@@ -163,7 +138,7 @@ function ns.CreateBloodboundKindred(deps)
         if status == "demo" then return "This is an example. Nothing here is saved or sent." end
         if status == "off" then return "Kindred is off." end
         if status == "paused" then return "Kindred is paused: " .. reason .. "." end
-        return "Players leave the list an hour after you last saw them, or when they turn up on another map or layer."
+        return "Players leave the list an hour after you last saw them, or when they turn up on another map."
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

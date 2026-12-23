@@ -215,6 +215,18 @@ function Mock.NewWorld(start)
     env.UnitFactionGroup = function(token) return Unit(token).faction end
     env.GetGuildInfo = function(token) return Unit(token).guild, "Member", 1 end
     env.UnitIsDead = function(token) return Unit(token).dead == true end
+    -- world.dead and world.ghost: the state of the user. world.Plate(n, unit) shows or hides a nameplate.
+    env.UnitIsDeadOrGhost = function() return world.dead == true or world.ghost == true end
+    env.UnitIsGhost = function() return world.ghost == true end
+    world.plates = {}
+    env.C_NamePlate = { GetNamePlateForUnit = function(token) return world.units[token] and world.plates[token] or nil end }
+    function world.Plate(n, unit)
+        local token = "nameplate" .. n
+        world.plates[token] = world.plates[token] or NewWidget(world, "Frame", env.UIParent)
+        if world.units[token] then world:Fire("NAME_PLATE_UNIT_REMOVED", token) end
+        world.units[token] = unit
+        if unit then world:Fire("NAME_PLATE_UNIT_ADDED", token) end
+    end
     env.UnitIsEnemy = function(_, token) return Unit(token).enemy == true end
     env.UnitCanAttack = env.UnitIsEnemy
     env.GetPlayerInfoByGUID = function(guid)

@@ -8,6 +8,8 @@ local DeathWarning = {
     PAUSE_SECONDS = 300,   -- between two warnings to the same player
     SHOWN_SECONDS = 300,   -- a warning stays on the map this long
     CLOCK_TOLERANCE = 120,
+    SAW_SECONDS = 20,      -- between two reports that the killer was seen
+    SAW_YARDS = 100,       -- how far from the corpse a sighting still matters
 }
 ns.DeathWarning = DeathWarning
 
@@ -37,10 +39,10 @@ function DeathWarning.Read(sender, senderKey, fields)
 end
 
 --- Whether a warning matters to a player on this map and layer: "here", "unsure" when a layer is unknown,
---- "elsewhere", or nil when a map is unknown.
+--- "elsewhere", or nil when a map is unknown. The game hides parts of the IDs that layers are read from, so different
+--- layer IDs are no proof of different layers.
 function DeathWarning.Relevance(warning, mapId, layerId)
     if not warning.mapId or not mapId then return nil end
     if warning.mapId ~= mapId then return "elsewhere" end
-    if not warning.layerId or not layerId then return "unsure" end
-    return warning.layerId == layerId and "here" or "elsewhere"
+    return warning.layerId and warning.layerId == layerId and "here" or "unsure"
 end

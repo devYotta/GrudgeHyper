@@ -37,6 +37,11 @@ ns.Events = {
     PACT_RALLY_CHANGED = "PACT_RALLY_CHANGED",       -- like ASSIST_CHANGED, for the pact
     KINDRED_CHANGED = "KINDRED_CHANGED",             -- the players nearby, or their warnings
     KINDRED_WARNING = "KINDRED_WARNING",             -- warning: a player nearby was killed just now
+    KINDRED_SAW = "KINDRED_SAW",                     -- { enemy, position, by }: a warned player saw the user's killer
+    ENEMY_PLATES_CHANGED = "ENEMY_PLATES_CHANGED",   -- nameplate unit, or nil for all of them
+    ENEMY_NEARBY = "ENEMY_NEARBY",                   -- { name, canonical, mark, class, level }: time for an alert
+    ENEMY_SEEN = "ENEMY_SEEN",                       -- nameplate unit of any enemy player, again every few seconds
+    CORPSE_CHANGED = "CORPSE_CHANGED",               -- what is known about the user's corpse, or the time of it
 }
 
 --- deps.onError(event, err): receives every subscriber error.

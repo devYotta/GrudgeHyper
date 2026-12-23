@@ -386,6 +386,7 @@ function ns.CreatePactTargetService(deps)
         Say(string.format("You found %s. Your pact knows where.", target.enemy))
         Changed()
     end
+    bus.Subscribe(ns.Events.ENEMY_SEEN, Look)
     bus.Subscribe(ns.Events.TARGET_CHANGED, function() Look("target") end)
     bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, function() Look("mouseover") end)
 

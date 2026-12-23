@@ -4,6 +4,7 @@
 local _, ns = ...
 
 local KINDRED_SECONDS = 10 -- how often the addon looks for players nearby
+local NEARBY_SECONDS = 5   -- the same for enemies with a nameplate, and for the user's corpse
 
 --- Plumbing: one frame, guarded registration, isolated handlers. deps: log
 function ns.CreateGameEvents(deps)
@@ -39,7 +40,7 @@ end
 
 --- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
 ---       layers, environment, sounds, minimap, messages, profiles, guildSync, assistDuty, moderation, rewards, kindred,
----       pactSync, pactTargets, suggestions, profilePanel, database, clock, bus, log
+---       pactSync, pactTargets, suggestions, nearby, corpse, profilePanel, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
@@ -82,6 +83,8 @@ function ns.CreateEventRouter(deps)
         profiles.ShowNotice()
         deps.kindred.ShowNotice()
         clock.Every(KINDRED_SECONDS, deps.kindred.Tick)
+        clock.Every(NEARBY_SECONDS, deps.nearby.Tick)
+        clock.Every(NEARBY_SECONDS, deps.corpse.Tick)
         -- A random moment, so a guild that logs in together does not send everything at once.
         local function TickGuild()
             deps.guildSync.Tick()
@@ -157,7 +160,12 @@ function ns.CreateEventRouter(deps)
     on("CHAT_MSG_COMBAT_HOSTILE_DEATH", kills.OnSlainMessage)
     on("CHAT_MSG_COMBAT_HONOR_GAIN", kills.OnHonorMessage)
     on("PLAYER_PVP_KILLS_CHANGED", kills.OnKillCounterChanged)
-    on("PLAYER_DEAD", deaths.OnPlayerDead)
+    on("PLAYER_DEAD", function()
+        deps.corpse.OnPlayerDead() -- first: it needs the place of death
+        deaths.OnPlayerDead()
+    end)
+    on("NAME_PLATE_UNIT_ADDED", deps.nearby.OnPlate)
+    on("NAME_PLATE_UNIT_REMOVED", deps.nearby.OffPlate)
 
     -- Other players with the addon --------------------------------------------------------------------
 

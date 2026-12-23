@@ -102,6 +102,11 @@ Register("pactRally", ns.CreatePactRally,
     { "pactRepo", "pactSync", "pact", "calendar", "identity", "units", "worldMap", "groupActions", "environment", "clock", "bus", "log" })
 Register("pactRallies", ns.CreatePactRallies, { "pactRepo", "units", "identity", "calendar", "bus" })
 Register("pactRecord", ns.CreatePactRecord, { "pactRepo", "pactSync", "pactRallies", "profiles", "settings", "calendar" })
+Register("enemyMarks", ns.CreateEnemyMarks, { "players", "rivals", "wanted", "pactTargets", "identity", "units" })
+Register("nearby", ns.CreateNearbyService,
+    { "enemyMarks", "units", "environment", "settings", "sounds", "database", "clock", "bus", "log" })
+Register("corpse", ns.CreateCorpseService,
+    { "units", "identity", "worldMap", "environment", "settings", "sounds", "clock", "bus" })
 Register("suggestions", ns.CreateNameSuggestions, { "kindred", "pact", "identity", "units", "safeApi" })
 Register("bloodboundSummary", ns.CreateBloodboundSummary,
     { "kindred", "pact", "pactTargets", "pactRally", "pactRallies", "pactRecord", "units", "calendar" })
@@ -118,8 +123,7 @@ Register("dialogs", ns.CreateDialogs, { "widgets", "grudges", "identity", "setti
 Register("nominations", ns.CreateNominations, { "dialogs", "wanted", "view" })
 Register("pactNaming", ns.CreatePactNaming, { "dialogs", "pactTargets", "wanted", "units", "view", "log" })
 Register("badges", ns.CreateTargetBadges,
-    { "widgets", "players", "queries", "rivals", "wanted", "pactTargets", "identity", "units", "settings", "database",
-      "safeApi", "clock", "bus" })
+    { "widgets", "players", "queries", "enemyMarks", "settings", "database", "safeApi", "clock", "bus" })
 Register("toast", ns.CreateToast, { "widgets", "settings", "clock", "bus" })
 Register("killBanner", ns.CreateKillBanner,
     { "widgets", "players", "rivals", "wanted", "pactTargets", "identity", "environment", "settings", "sounds", "safeApi", "clock", "bus", "log" })
@@ -128,6 +132,9 @@ Register("profilePanel", ns.CreateProfilePanel,
     { "widgets", "profiles", "units", "safeApi", "clock", "log", "bus" })
 Register("assistWindow", ns.CreateAssistWindow, { "widgets", "assist", "pactRally", "calendar", "settings", "bus" })
 Register("kindredWindow", ns.CreateKindredWindow, { "widgets", "calendar", "settings", "bus" })
+Register("nearbyWindow", ns.CreateNearbyWindow, { "widgets", "corpse", "settings", "clock", "bus" })
+Register("corpseWindow", ns.CreateCorpseWindow, { "widgets", "corpse", "bus" })
+Register("nameplateIcons", ns.CreateNameplateIcons, { "nearby", "safeApi", "settings", "clock", "bus" })
 Register("pactWindow", ns.CreatePactWindow, { "widgets", "pact", "bus" })
 Register("pactInvite", ns.CreatePactInvite, { "widgets", "pact", "suggestions", "units", "bus" })
 Register("assistMapPins", ns.CreateAssistMapPins,
@@ -152,7 +159,8 @@ Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity",
       "grudges", "wanted", "nominations", "pactTargets", "pactNaming" })
 Register("configTab", ns.CreateConfigTab,
-    { "widgets", "dialogs", "view", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "maintenance", "vengeance" })
+    { "widgets", "dialogs", "view", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "nearbyWindow", "nameplateIcons",
+      "maintenance", "vengeance", "log" })
 Register("window", ns.CreateMainWindow,
     { "widgets", "dialogs", "view", "settings", "servers", "bus", "log",
       "vengeanceTab", "encountersTab", "deathsTab", "grudgeTab", "guildTab", "bloodboundTab", "configTab" })
@@ -163,11 +171,11 @@ Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "
 Register("slash", ns.CreateSlashCommands,
     { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest", "wanted", "nominations", "assist",
       "kindred", "pact", "pactTargets", "pactNaming", "pactRally", "pactInvite", "bloodboundSummary", "view",
-      "maintenance", "diagnostics", "vengeance", "identity", "log" })
+      "nearbyWindow", "nameplateIcons", "corpse", "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
       "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "assistDuty", "moderation", "rewards",
-      "kindred", "pactSync", "pactTargets", "suggestions",
+      "kindred", "pactSync", "pactTargets", "suggestions", "nearby", "corpse",
       "profilePanel", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

@@ -150,6 +150,10 @@ function ns.CreateUnitInspector(deps)
         return units.Allegiance(ok and api.ToString(faction) or nil) == "own"
     end
 
+    --- nil when the game does not say.
+    function units.IsSelfDead() return api.QueryBool(UnitIsDeadOrGhost, "player") end
+    function units.IsSelfGhost() return api.QueryBool(UnitIsGhost, "player") == true end
+
     function units.InCombat()
         return api.QueryBool(UnitAffectingCombat, "player") == true
     end

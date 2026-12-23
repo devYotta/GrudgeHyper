@@ -81,6 +81,10 @@ function ns.CreateAlertService(deps)
     end
 
     bus.Subscribe(ns.Events.TARGET_CHANGED, alerts.OnTargetChanged)
+    -- The nearby alert has just told about this player, so targeting them right after it stays quiet.
+    bus.Subscribe(ns.Events.ENEMY_NEARBY, function(enemy)
+        lastAlertAt.target[enemy.canonical], lastAlertAt.mouseover[enemy.canonical] = clock.Now(), clock.Now()
+    end)
     bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, alerts.OnMouseoverSettled)
     bus.Subscribe(ns.Events.DEATH_RECORDED, alerts.OnDeath)
     bus.SubscribeMany({ ns.Events.RULESET_CHANGED, ns.Events.DATA_RESET }, ResetCooldowns)

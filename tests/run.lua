@@ -181,7 +181,7 @@ local function PlayEvening(world, slash)
 end
 
 -- Optional fields that 1.8.0 did not record.
-local ADDED = { guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
+local ADDED = { nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
     targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true, killScreenshot = true,
@@ -545,6 +545,14 @@ Test("ruleset: follows the server of the character", function()
     world:Slash("/ghyper", "debug"); NoErrors(world)
 end)
 
+Test("config: checkboxes for settings are only in the settings", function()
+    local world = New(); world:Slash("/ghyper", "guild demo")
+    local function Boxes() local n = 0; for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() then n = n + 1 end end return n end
+    Click(world, "Rally"); Equal(Boxes(), 0, "guild rally")
+    for _, command in ipairs({ "kindred", "pact demo", "pact rally" }) do world:Slash("/ghyper", command); Equal(Boxes(), 0, command) end
+    NoErrors(world)
+end)
+
 Test("config: every option is saved and takes effect", function()
     local world = New()
     Target(world, Enemy("Stabby")); world:Slash("/grudge", "x")
@@ -552,7 +560,7 @@ Test("config: every option is saved and takes effect", function()
     world:Slash("/ghyper", ""); Bookmark(world, "config")
     -- Every setting that can be on or off has a box here. From the last to the first, because some need an earlier one.
     local defaults = world.ns.DEFAULTS
-    for _, page in ipairs({ "General", "Alerts & Sounds", "Target Badge", "Kill Banner", "Vengeance Hall", "Guild & Sharing", "Bloodbound" }) do
+    for _, page in ipairs({ "General", "Alerts & Sounds", "Nearby Enemies", "Target Badge", "Kill Banner", "Vengeance Hall", "Guild & Sharing", "Bloodbound" }) do
         Click(world, page)
         for i = #world.widgets, 1, -1 do
             local widget = world.widgets[i]
@@ -2503,15 +2511,77 @@ Test("kindred: meeting, warning and forgetting", function()
     net.Finish()
 end)
 
-Test("kindred: another map or layer drops the warning and the player", function()
-    for _, case in ipairs({ { map = 20 }, { layer = 8 }, { layer = false, shown = true }, { shown = true }, { map = false, kept = true } }) do
+-- The visible emblem above a nameplate, or nil.
+local function PlateIcon(world, n)
+    for _, icon in ipairs(world.plates["nameplate" .. n].children) do if icon:IsVisible() then return icon.children[1].texture, icon.width end end
+end
+local function Listed(world, name)
+    local frame, list = world.env["GrudgeHyper" .. name], {}
+    if not frame or not frame:IsVisible() then return "" end
+    for _, text in ipairs(world:VisibleText(frame)) do list[#list + 1] = text end
+    return table.concat(list, " / ")
+end
+
+Test("nearby: alert once, icon on the nameplate, no alert for enemies already in view", function()
+    local world = New(); local Assets, foe = world.ns.Assets, Enemy("Stabby")
+    world.Plate(1, foe); world.Plate(2, Enemy("Other")); world.Plate(3, { name = "Wolf", player = false, guid = "Creature-0-1-0-7-69-0001" }); world:Advance(6)
+    Equal(PlateIcon(world, 1), nil); Equal(Listed(world, "NearbyFrame"), "")
+    Target(world, foe); world:Slash("/grudge", "x"); world:Advance(1); Equal(PlateIcon(world, 1), Assets.TB_EMBLEM_GRUDGE); Equal(PlateIcon(world, 2), nil); Equal(Listed(world, "NearbyFrame"), "", "in view already")
+    world.Plate(1, nil); Equal(PlateIcon(world, 1), nil); world.Plate(1, foe); Equal(PlateIcon(world, 1), Assets.TB_EMBLEM_GRUDGE); Equal(Listed(world, "NearbyFrame"), "", "just added")
+    world.Plate(1, nil); Target(world, nil); world:Advance(301); local sounds, chat = #world.sounds, #world.chat
+    world.Plate(4, foe); local shown = Listed(world, "NearbyFrame"); True(shown:find("Enemy Nearby", 1, true), shown); True(shown:find("Stabby Razor", 1, true), shown); Equal(#world.sounds, sounds + 1)
+    Target(world, foe); Equal(#world.chat, chat, "targeting right after it is quiet"); Equal(#world.sounds, sounds + 1)
+    world:Advance(13); Equal(Listed(world, "NearbyFrame"), "", "closes by itself"); world.Plate(4, nil); world.Plate(4, foe); Equal(Listed(world, "NearbyFrame"), "", "once in five minutes")
+    -- A Blood Debt alone gets an icon but no alert.
+    Target(world, world.units.nameplate2); Die(world, { { sourceName = "Other Razor", amount = 9 } }); Target(world, nil); world:Advance(301); world.Plate(2, nil); world.Plate(2, Enemy("Other")); Equal(PlateIcon(world, 2), Assets.TB_EMBLEM_WANTED); Equal(Listed(world, "NearbyFrame"), "")
+    -- Hidden names, dead enemies, battlegrounds and the settings.
+    world.Plate(4, nil); world:Advance(301); world.Plate(4, Enemy("Stabby", { secret = true })); Equal(PlateIcon(world, 4), nil); Equal(Listed(world, "NearbyFrame"), "")
+    world.Plate(4, Enemy("Stabby", { dead = true })); Equal(Listed(world, "NearbyFrame"), "", "dead")
+    world.instance = { true, "pvp" }; world.Plate(4, foe); Equal(Listed(world, "NearbyFrame"), "", "battleground"); world.instance = { false, "none" }
+    DB(world).config.nameplateIcons = false; DB(world).config.nearbyAlert = false; world.Plate(4, foe); Equal(PlateIcon(world, 4), nil); Equal(Listed(world, "NearbyFrame"), "")
+    DB(world).config.nameplateIcons = true; world:Slash("/ghyper", ""); Bookmark(world, "config"); Click(world, "Nearby Enemies"); world.env.GrudgeHyperNameplateIconSizeSlider:SetValue(200); local _, size = PlateIcon(world, 4); Equal(size, 60)
+    NoErrors(world)
+end)
+
+Test("nearby: names that load late, and the example", function()
+    local world = New(function(w) w.env.UNKNOWNOBJECT = "Unknown" end); local foe = Enemy("Stabby")
+    Target(world, foe); world:Slash("/grudge", "x"); Target(world, nil); world:Advance(301)
+    local late = Enemy("Unknown"); late.realm = nil; world.Plate(1, late); Equal(Listed(world, "NearbyFrame"), ""); world.units.nameplate1 = foe; world:Advance(6); True(Listed(world, "NearbyFrame"):find("Stabby Razor", 1, true)); world:Advance(15)
+    world.Plate(2, { name = "Wolf", player = false }); world:Slash("/ghyper", "nearby"); True(PlateIcon(world, 2), "example"); local text = Listed(world, "NearbyFrame"); True(text:find("Enemies Nearby", 1, true)); True(text:find("ARCH-NEMESIS", 1, true)); CheckWording(text, "window")
+    world:Advance(16); Equal(PlateIcon(world, 2), nil); True(PlateIcon(world, 1)); Equal(Listed(world, "NearbyFrame"), "")
+    world.Plate(1, nil); world.Plate(2, nil); world:Slash("/ghyper", "nearby"); True(ChatHas(world, "No nameplates on screen")); NoErrors(world)
+end)
+
+Test("corpse: own sightings, reports of Kindred, distance and coming back to life", function()
+    local net = KinNet(); local ann, bob = net.worlds[1], net.worlds[2]
+    ann.place, bob.place = { 10, 0.4, 0.5 }, { 10, 0.405, 0.5 }; net.See(1, 2); net.Step(12)
+    ann.dead = true; ann.Plate(3, Enemy("Buddy")); net.Die(1, GANK); Equal(Listed(ann, "CorpseFrame"), "", "not released yet"); Equal(net.Sent(1, "WARN"), 1)
+    ann.Plate(3, nil); ann.ghost, ann.place = true, { 10, 0.8, 0.8 }; net.Step(6); True(Listed(ann, "CorpseFrame"):find("Buddy Razor", 1, true), "own sighting"); True(Listed(ann, "CorpseFrame"):find("by you", 1, true))
+    ann.Plate(3, Enemy("Faraway")); True(not Listed(ann, "CorpseFrame"):find("Faraway", 1, true), "at the graveyard")
+    local sounds = #ann.sounds; bob.Plate(1, GANK); net.Step(3); Equal(net.Sent(2, "KINSAW"), 1); True(Listed(ann, "CorpseFrame"):find("Gank Razor", 1, true)); True(Listed(ann, "CorpseFrame"):find("by Bob Frost", 1, true)); Equal(#ann.sounds, sounds + 1); CheckWording(Listed(ann, "CorpseFrame"), "window")
+    net.Step(30); True(net.Sent(2, "KINSAW") <= 3, "every 20 seconds"); Equal(#ann.sounds, sounds + 1, "one sound")
+    local sent = net.Sent(2, "KINSAW"); bob.place = { 10, 0.6, 0.5 }; net.Step(30); Equal(net.Sent(2, "KINSAW"), sent, "too far away")
+    net.Step(130); Equal(Listed(ann, "CorpseFrame"), "", "old sightings"); bob.place = { 10, 0.405, 0.5 }; net.Step(8); True(Listed(ann, "CorpseFrame"):find("Gank", 1, true))
+    ann.dead, ann.ghost = false, false; net.Step(6); Equal(Listed(ann, "CorpseFrame"), "", "alive"); net.Step(25); Equal(Listed(ann, "CorpseFrame"), "")
+    net.Step(300); sent = net.Sent(2, "KINSAW"); net.Step(30); Equal(net.Sent(2, "KINSAW"), sent, "five minutes after the death")
+    -- Strangers are ignored, and the window can be closed.
+    ann.Plate(3, nil); bob.Plate(1, nil); ann.dead, ann.ghost = true, true; ann.place = { 10, 0.4, 0.5 }; ann:Fire("PLAYER_DEAD"); net.Step(6)
+    ann:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tKINSAW\tSly Shade\t10\t400\t500", "WHISPER", "Some Stranger", "", 0, 0, "", 0); Equal(Listed(ann, "CorpseFrame"), "")
+    ann:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tKINSAW\tSly Shade\t10\t400\t500", "WHISPER", "Bob Frost", "", 0, 0, "", 0); True(Listed(ann, "CorpseFrame"):find("Sly Shade", 1, true))
+    for _, widget in ipairs(ann.env.GrudgeHyperCorpseFrame.children) do if widget.template == "UIPanelCloseButton" then widget:Click() end end
+    net.Step(6); Equal(Listed(ann, "CorpseFrame"), "", "closed"); ann:Slash("/ghyper", "corpse"); True(Listed(ann, "CorpseFrame"):find("Skarn", 1, true)); net.Step(17); Equal(Listed(ann, "CorpseFrame"), "")
+    net.Finish()
+end)
+
+Test("kindred: another map drops the warning and the player, another layer is unsure", function()
+    for _, case in ipairs({ { map = 20 }, { layer = 8, shown = true }, { layer = false, shown = true }, { shown = true }, { map = false, kept = true } }) do
         local net = KinNet(); local bob = net.worlds[2]
         net.See(1, 2); net.Step(12); Equal(net.Names(2), "Ann Dawn"); net.See(1, nil)
         if case.map ~= nil then bob.place = case.map and { case.map, 0.4, 0.5 } or nil end
         if case.layer ~= nil then net.Layer(2, case.layer or nil); net.Step(130) end
         net.Die(1, GANK); Equal(net.Sent(1, "WARN"), 1)
         Equal(ChatHas(bob, "Kindred warning:"), case.shown == true); Equal(net.Window(2) ~= nil, case.shown == true)
-        Equal(ChatHas(bob, "another layer"), case.layer == false, "unsure")
+        Equal(ChatHas(bob, "another layer"), case.layer ~= nil, "unsure")
         local stays = case.shown or case.kept
         Equal(net.Names(2), stays and "Ann Dawn" or ""); Equal(net.Names(1), stays and "Bob Frost" or "", "the sender forgets as well")
         net.Finish()
@@ -2528,9 +2598,9 @@ Test("kindred: off, cities, instances, combat and enemies", function()
     bob.env.IsResting = function() return true end; net.Step(12); Equal(net.Sent(1, "KIN"), 1); Equal(net.Names(1) .. net.Names(2), "", "a resting player does not answer"); bob.env.IsResting = nil
     net.Step(600); Equal(net.Names(2), "Ann Dawn")
     -- Turning it off removes the player everywhere, and nothing is sent or answered any more.
-    bob:Slash("/ghyper", "kindred"); local box = Hovered(bob, "Kindred"); True(box); DB(bob).config.shareKindred = true
+    bob:Slash("/ghyper", ""); Bookmark(bob, "config"); Click(bob, "Bloodbound"); local box
     for _, widget in ipairs(bob.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() and widget.scripts.OnEnter then box = widget end end
-    box:Click(); net.Step(3); Equal(DB(bob).config.shareKindred, false); Equal(net.Names(1) .. net.Names(2), ""); True(Shows(bob, "Kindred is off."))
+    box:Click(); net.Step(3); Equal(DB(bob).config.shareKindred, false); bob:Slash("/ghyper", "kindred"); Equal(net.Names(1) .. net.Names(2), ""); True(Shows(bob, "Kindred is off."))
     local sent = #bob.outbox; net.See(2, 1); net.Step(700); Equal(#bob.outbox, sent); Equal(net.Names(1), "")
     net.Die(2, GANK); Equal(net.Sent(2, "WARN"), 0); net.Finish()
 end)

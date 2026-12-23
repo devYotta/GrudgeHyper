@@ -34,6 +34,7 @@ local HELP = {
     "/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt",
     "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
     "/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned",
+    "/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning",
     "/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example",
     "/ghyper guild master is the same example from the guild master's side",
     "/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death",
@@ -50,8 +51,8 @@ local HELP = {
 }
 
 --- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, nominations,
----       assist, kindred, pact, pactTargets, pactNaming, pactRally, pactInvite, bloodboundSummary, view, maintenance,
----       diagnostics, vengeance, identity, log
+---       assist, kindred, pact, pactTargets, pactNaming, pactRally, pactInvite, bloodboundSummary, view,
+---       nearbyWindow, nameplateIcons, corpse, maintenance, diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
     local killBanner, maintenance, diagnostics = deps.killBanner, deps.maintenance, deps.diagnostics
@@ -98,6 +99,13 @@ function ns.CreateSlashCommands(deps)
         banner = killBanner.Preview,
         screenshot = killBanner.TestScreenshot,
         badge = badges.Preview,
+        nearby = function()
+            deps.nearbyWindow.RunDemo()
+            if deps.nameplateIcons.RunDemo() == 0 then
+                log.Print("No nameplates on screen. Turn them on and stand near other players or creatures to see the icons.")
+            end
+        end,
+        corpse = deps.corpse.RunDemo,
         profile = deps.profilePanel.Run,
         guild = function() window.ShowTab("guild") end,
         assist = function()

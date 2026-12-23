@@ -24,6 +24,14 @@ ns.DEFAULTS = {
     deathSound = true,        -- when a player on the Grudge List took part in killing the user
     announceTargetInChat = true,
     announceMouseoverInChat = false,
+    -- Enemies nearby
+    nearbyAlert = true,       -- a small window for enemies who matter to the user
+    nearbySound = true,
+    nameplateIcons = true,
+    nameplateIconSize = 100,  -- percent
+    minNameplateIconSize = 60,
+    maxNameplateIconSize = 200,
+    corpseWarning = true,     -- enemies near the user's corpse, while running back as a ghost
     -- Other players
     shareProfile = true,      -- rank, points and achievements for players who hover over or inspect the user
     profileNoticeShown = false,

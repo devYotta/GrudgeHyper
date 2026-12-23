@@ -257,13 +257,40 @@ function ns.CreateKindredService(deps)
         heardAt[key] = now
         local relevance = DeathWarning.Relevance(warning, worldMap.CurrentId(), layers.Current())
         if relevance == "elsewhere" then
-            log.Trace("kindred: warning of %s dropped, another map or layer", sender)
+            log.Trace("kindred: warning of %s dropped, another map", sender)
             Remove(key, true)
         elseif relevance then
             warning.isUnsure = relevance == "unsure"
             warning.isGrudge = players.FindGrudge(warning.enemy) ~= nil
             ShowWarning(warning)
         end
+    end)
+
+    -- Watching a corpse ----------------------------------------------------------------------------------
+
+    -- The user sees a killer near the place they were warned about, and tells the player who was killed there.
+    local function Look(unit)
+        if demo or #warnings == 0 or not IsOn() or not units.IsPlayer(unit) or units.IsDead(unit) or messages.BlockReason() then return end
+        local name = units.FullName(unit)
+        local key, position = name and identity.Canonical(name), nil
+        for _, warning in ipairs(key and kindred.Active() or {}) do
+            if identity.Canonical(warning.enemy) == key and clock.Now() - (warning.reportedAt or -DeathWarning.SAW_SECONDS) >= DeathWarning.SAW_SECONDS then
+                position = position or worldMap.OwnPosition()
+                if worldMap.IsNear(warning.position, position, DeathWarning.SAW_YARDS)
+                    and messages.Whisper(warning.caller, WireFormat.Encode("KINSAW", warning.enemy, AssistCall.PositionFields(position))) then
+                    warning.reportedAt = clock.Now()
+                end
+            end
+        end
+    end
+    bus.Subscribe(ns.Events.ENEMY_SEEN, Look)
+    bus.Subscribe(ns.Events.TARGET_CHANGED, function() Look("target") end)
+    bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, function() Look("mouseover") end)
+
+    messages.Handle("KINSAW", function(fields, sender, channel)
+        if channel ~= "WHISPER" or not kin[identity.Canonical(sender)] or demo or not IsOn() then return end
+        local enemy, position = GuildBoard.ReadName(fields[1]), AssistCall.ReadPosition(fields[2], fields[3], fields[4])
+        if enemy and position then bus.Publish(ns.Events.KINDRED_SAW, { enemy = enemy, position = position, by = sender }) end
     end)
 
     -- Example ------------------------------------------------------------------------------------------
@@ -334,7 +361,7 @@ function ns.CreateKindredService(deps)
     function kindred.ShowNotice()
         if IsOn() and not settings.Get("kindredNoticeShown") and not messages.BlockReason() then
             settings.Set("kindredNoticeShown", true)
-            log.Print("Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and where. You can turn this off in the Bloodbound tab.")
+            log.Print("Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and where, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab.")
         end
     end
 

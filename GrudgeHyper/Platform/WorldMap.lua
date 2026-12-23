@@ -27,6 +27,20 @@ function ns.CreateWorldMap(deps)
         return { mapId = mapId, x = ns.Util.Round(x * 1000), y = ns.Util.Round(y * 1000) }
     end
 
+    --- Whether two positions on the same map are at most this far apart. Without the size of the map, a yard counts as
+    --- a fiftieth of a percent of it, which suits an average zone.
+    function worldMap.IsNear(a, b, yards)
+        if not a or not b or a.mapId ~= b.mapId then return false end
+        local width, height
+        if api.Has(C_Map, "GetMapWorldSize") then
+            local ok, rawWidth, rawHeight = api.Call(C_Map.GetMapWorldSize, a.mapId)
+            width, height = ok and api.ToNumber(rawWidth), ok and api.ToNumber(rawHeight)
+        end
+        if not width or not height or width <= 0 or height <= 0 then width, height = 5000, 3333 end
+        local x, y = (a.x - b.x) / 1000 * width, (a.y - b.y) / 1000 * height
+        return x * x + y * y <= yards * yards
+    end
+
     --- Opens the game's map at a zone. The game does not allow it in combat. Returns whether it worked.
     function worldMap.Open(mapId)
         if not api.Has(C_Map, "OpenWorldMap") or api.QueryBool(InCombatLockdown) then return false end

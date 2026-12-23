@@ -8,7 +8,6 @@ local BUTTONS = 3
 
 local GUILD = {
     viewKey = "guildCall", scroll = "GuildCallScroll", callLabel = "Rally Your Guild", whom = "your guild",
-    windowText = "Open a window after you were killed, and when a guildmate on your map needs help",
     lines = {
         "When an enemy player kills you, you can rally your guild.",
         "Killing the enemy earns helpers guild points, like a kill from The Hunt does.",
@@ -19,13 +18,13 @@ local GUILD = {
 local VIEWS = { { value = "active", label = "Active Rallies" }, { value = "past", label = "Rally History" } }
 local RESULTS = { killed = "|cffa3e635%s killed the enemy|r", canceled = "|cff9c907aCanceled by the caller|r", expired = "|cffff6655Nobody got the enemy in time|r" }
 
---- deps: widgets, assist, rallyHistory, calendar, settings, view. words: what differs between a guild and a pact.
+--- deps: widgets, assist, rallyHistory, calendar, view. words: what differs between a guild and a pact.
 function ns.CreateGuildAssistance(deps, words)
     words = words or GUILD
     local widgets, assist, calendar = deps.widgets, deps.assist, deps.calendar
-    local settings, view = deps.settings, deps.view
+    local view = deps.view
     local section = {}
-    local page, list, empty, detail, callButton, callHint, windowBox, viewField
+    local page, list, empty, detail, callButton, callHint, viewField
     local isHistory, pastId = false, nil -- whether past rallies are shown, and the selected one
     local actions = {}
 
@@ -46,14 +45,14 @@ function ns.CreateGuildAssistance(deps, words)
             isHistory = false
             viewField.SetLabel(VIEWS[1].label)
         end)
-        list = Shared.CreateList(widgets, page, words.scroll, 0, -32, 400, 306, 40, function(row)
+        list = Shared.CreateList(widgets, page, words.scroll, 0, -32, 400, 332, 40, function(row)
             if isHistory then pastId = row.item.id else view[words.viewKey] = row.item.id end
             section.Refresh()
         end)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
 
         Shared.CreateHeading(widgets, page, 416, 0, 412, "DETAILS")
-        local pane = Shared.CreatePanel(widgets, page, 416, -32, 412, 306)
+        local pane = Shared.CreatePanel(widgets, page, 416, -32, 412, 332)
         detail = { pane = pane, lines = {} }
         detail.title = widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -16, 380)
         for i = 1, 5 do
@@ -73,15 +72,8 @@ function ns.CreateGuildAssistance(deps, words)
             assist.CallForHelp()
             section.Refresh()
         end)
-        callButton:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -350)
+        callButton:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -376)
         callHint = widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", callButton, "RIGHT", 12, 0, 380)
-        windowBox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-        windowBox:SetPoint("TOPLEFT", page, "TOPLEFT", -4, -380)
-        windowBox:SetSize(24, 24)
-        if windowBox.Text then windowBox.Text:SetText("") end
-        windowBox:SetScript("OnClick", function(self) settings.Set("assistWindow", self:GetChecked() == true) end)
-        widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", windowBox, "RIGHT", 4, 0, 500)
-            :SetText(words.windowText)
         return page
     end
 
@@ -176,7 +168,6 @@ function ns.CreateGuildAssistance(deps, words)
         callHint:SetText(offer and string.format("%s killed you. %s left to rally %s.", offer.killer.name, AssistText.Timer(offer.left), words.whom)
             or assist.WaitLeft() > 0 and string.format("|cff9c907aYou can rally again in %s.|r", AssistText.Duration(assist.WaitLeft()))
             or string.format("|cff9c907aFor 5 minutes after an enemy player killed you, once every %s.|r", AssistText.Duration(assist.PAUSE_SECONDS)))
-        windowBox:SetChecked(settings.Get("assistWindow") == true)
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

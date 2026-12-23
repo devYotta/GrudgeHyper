@@ -83,12 +83,12 @@ function ns.CreatePactNaming(deps)
     return naming
 end
 
---- deps: widgets, dialogs, pact, pactTargets, pactNaming, calendar, settings, view
+--- deps: widgets, dialogs, pact, pactTargets, pactNaming, calendar, view
 function ns.CreatePactTargets(deps)
     local widgets, targets, naming = deps.widgets, deps.pactTargets, deps.pactNaming
-    local pact, calendar, settings = deps.pact, deps.calendar, deps.settings
+    local pact, calendar = deps.pact, deps.calendar
     local section = {}
-    local page, count, list, empty, cooldowns, noCooldowns, soundBox
+    local page, count, list, empty, cooldowns, noCooldowns
     local slots = {}
 
     local function LevelAndClass(entry)
@@ -150,16 +150,9 @@ function ns.CreatePactTargets(deps)
         widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -250, 496)
             :SetText("Sightings are marked on your world map for 5 minutes. Right-click a marker to remove it.")
         Shared.CreateHeading(widgets, page, 0, -282, 500, "ON COOLDOWN")
-        cooldowns = Shared.CreateList(widgets, page, "PactCooldownScroll", 0, -314, 500, 62, 22)
+        cooldowns = Shared.CreateList(widgets, page, "PactCooldownScroll", 0, -314, 500, 84, 22)
         noCooldowns = widgets.CreateWrappedText(cooldowns.inset, "GameFontDisableSmall", 14, -12, 460)
         noCooldowns:SetText("Enemies your pact killed can be named again after 24 hours, or as soon as they kill one of you.")
-        soundBox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-        soundBox:SetPoint("TOPLEFT", page, "TOPLEFT", -4, -382)
-        soundBox:SetSize(24, 24)
-        if soundBox.Text then soundBox.Text:SetText("") end
-        soundBox:SetScript("OnClick", function(self) settings.Set("pactSound", self:GetChecked() == true) end)
-        widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", soundBox, "RIGHT", 4, 0, 360)
-            :SetText("Play a sound for sightings and invitations")
 
         Shared.CreateHeading(widgets, page, 516, 0, 312, "YOUR TARGETS")
         for i = 1, PactBoard.SLOTS do
@@ -224,7 +217,6 @@ function ns.CreatePactTargets(deps)
         empty:SetShown(#all == 0)
         cooldowns.Set(killed, FillCooldown)
         noCooldowns:SetShown(#killed == 0)
-        soundBox:SetChecked(settings.Get("pactSound") == true)
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

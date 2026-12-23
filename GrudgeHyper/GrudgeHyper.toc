@@ -78,6 +78,9 @@ Services\VengeanceService.lua
 Services\FightService.lua
 Services\RivalQueries.lua
 Services\AlertService.lua
+Services\EnemyMarks.lua
+Services\NearbyService.lua
+Services\CorpseService.lua
 Services\ProfileService.lua
 Services\UpdateNoticeService.lua
 Services\NetworkTestService.lua
@@ -145,6 +148,8 @@ UI\PlayerTooltip.lua
 UI\ProfilePanel.lua
 UI\AssistWindow.lua
 UI\KindredWindow.lua
+UI\EnemyListWindow.lua
+UI\NameplateIcons.lua
 UI\PactWindow.lua
 UI\PactInvite.lua
 UI\AssistMapPins.lua

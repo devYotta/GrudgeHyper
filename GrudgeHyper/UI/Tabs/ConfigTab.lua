@@ -27,7 +27,8 @@ local ABOUT_FACTS = {
     { "Commands", "/ghyper opens this window. %s \"note\" puts your target on the Grudge List. /ghyper help lists the rest." },
 }
 
---- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, maintenance, vengeance
+--- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, nearbyWindow, nameplateIcons, maintenance,
+---       vengeance, log
 function ns.CreateConfigTab(deps)
     local widgets, dialogs, view, settings, servers = deps.widgets, deps.dialogs, deps.view, deps.settings, deps.servers
     local Shared = ns.VengeanceUI
@@ -209,6 +210,22 @@ function ns.CreateConfigTab(deps)
                     text = "At most every 30 seconds for each player." },
                 { kind = "check", key = "deathSound", label = "Sound when a grudge kills you", text = "Also when they only took part in it." },
             } },
+            { id = "nearby", label = "Nearby Enemies", rows = {
+                { kind = "check", key = "nearbyAlert", label = "Nearby alert", isTall = true,
+                    text = "A small window when the nameplate of a grudge, nemesis, Hunt target or pact target appears." },
+                { kind = "check", key = "nearbySound", label = "Sound", text = "Plays your alert sound.", needs = { "nearbyAlert" } },
+                { kind = "check", key = "nameplateIcons", label = "Icons above nameplates", text = "Shows what an enemy is to you, also Blood Debts." },
+                { kind = "slider", key = "nameplateIconSize", name = "NameplateIconSizeSlider", label = "Size of the icons",
+                    text = "Applies right away.", low = settings.Number("minNameplateIconSize"),
+                    high = settings.Number("maxNameplateIconSize"), step = 10, format = Percent },
+                { kind = "check", key = "corpseWarning", label = "Corpse warning", isTall = true,
+                    text = "While you are a ghost: enemies seen near your corpse, by you, your Kindred or your rally." },
+                { kind = "button", label = "Try it out", text = "Shows examples, also above every nameplate on screen.", button = "Preview",
+                    onClick = function()
+                        deps.nearbyWindow.RunDemo()
+                        if deps.nameplateIcons.RunDemo() == 0 then deps.log.Print("No nameplates on screen right now, so you only see the window.") end
+                    end },
+            } },
             { id = "badge", label = "Target Badge", rows = {
                 { kind = "check", key = "showTargetBadge", label = "Badge for grudges", text = "An emblem beside your target who is on your Grudge List." },
                 { kind = "check", key = "vhTargetStatus", label = "Badge for rivals", text = "The same for Blood Debts, rivals and nemeses." },
@@ -248,7 +265,9 @@ function ns.CreateConfigTab(deps)
             } },
             { id = "bloodbound", label = "Bloodbound", rows = {
                 { kind = "check", key = "shareKindred", label = "Kindred warnings", isTall = true,
-                    text = "Players nearby who also use GrudgeHyper warn each other when an enemy player kills one of them." },
+                    text = "Players nearby who also use GrudgeHyper warn each other when an enemy player kills one of them.",
+                    tip = "Your Kindred see your name, class and level, and after a death who killed you, when, and where, with your layer. "
+                        .. "They are also told where you see their killer. Nothing is sent while this is off." },
                 { kind = "check", key = "kindredWindow", label = "Window for warnings", text = "A small window for each warning.", needs = { "shareKindred" } },
                 { kind = "check", key = "kindredSound", label = "Sound for warnings", text = "Plays your alert sound.", needs = { "shareKindred" } },
                 { kind = "check", key = "pactInvites", label = "Pact invitations", text = "Other players may invite you to their pact." },

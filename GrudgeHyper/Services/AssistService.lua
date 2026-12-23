@@ -8,6 +8,7 @@ local _, ns = ...
 local AssistCall = ns.AssistCall
 local TICK_SECONDS = 5
 local SIGHTING_SECONDS = 10       -- between two sightings of one enemy by the user
+local PLATE_SECONDS = 20          -- the same for nameplates, and only when nobody else reported the enemy meanwhile
 local JOIN_DELAY = 3              -- until every member has stored the kill
 local MAX_HELPERS, MAX_CALLS = 40, 30
 local CLOCK_TOLERANCE = 120
@@ -409,7 +410,7 @@ function ns.CreateAssistService(deps)
 
     -- Sightings --------------------------------------------------------------------------------------
 
-    local function Look(unit)
+    local function Look(unit, isPlate)
         if not next(calls) or not units.IsPlayer(unit) then return end
         local name, now = units.FullName(unit), clock.Now()
         for _, call in ipairs(name and assist.Calls() or {}) do
@@ -418,7 +419,8 @@ function ns.CreateAssistService(deps)
                 call.helpers[OwnKey()].isDone = true -- already there
                 Changed(call)
             elseif role ~= "open" and name:lower() == call.enemy:lower() and not units.IsDead(unit)
-                and now - (lastSightingAt[call.id] or 0) >= SIGHTING_SECONDS then
+                and now - (lastSightingAt[call.id] or 0) >= (isPlate and PLATE_SECONDS or SIGHTING_SECONDS)
+                and not (isPlate and call.sighting and calendar.Now() - call.sighting.at < PLATE_SECONDS) then
                 local position = worldMap.OwnPosition()
                 if position then
                     lastSightingAt[call.id] = now
@@ -428,6 +430,7 @@ function ns.CreateAssistService(deps)
             end
         end
     end
+    bus.Subscribe(ns.Events.ENEMY_SEEN, function(unit) Look(unit, true) end)
     bus.Subscribe(ns.Events.TARGET_CHANGED, function() Look("target") end)
     bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, function() Look("mouseover") end)
 

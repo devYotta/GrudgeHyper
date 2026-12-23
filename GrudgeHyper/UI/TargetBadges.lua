@@ -1,24 +1,20 @@
 -- GrudgeHyper UI/TargetBadges.lua
 -- Decides what the badge beside the target frame says. It only ever describes the player the user selected, from
--- local records. Kinds and texts: Domain/TargetMarks.lua. Look and motion: UI/TargetBadgeView.lua.
+-- local records (Services/EnemyMarks.lua). Look and motion: UI/TargetBadgeView.lua.
 local _, ns = ...
 
 local Theme = ns.Theme
 local PREVIEW_SECONDS = 6
 
---- deps: widgets, players, queries, rivals, wanted, pactTargets, identity, units, settings, database, safeApi, clock, bus
+--- deps: widgets, players, queries, enemyMarks, settings, database, safeApi, clock, bus
 function ns.CreateTargetBadges(deps)
-    local players, queries, rivals = deps.players, deps.queries, deps.rivals
-    local identity, units, settings = deps.identity, deps.units, deps.settings
+    local players, queries, settings = deps.players, deps.queries, deps.settings
+    local OneLine = deps.enemyMarks.OneLine
     local database, clock, bus = deps.database, deps.clock, deps.bus
     local view = ns.CreateTargetBadgeView({ widgets = deps.widgets, safeApi = deps.safeApi })
     local badges = {}
     local current -- what is on screen: { id, mark, key, name, grudge, rival }
     local previewIndex, previewToken, isPreview = 0, 0, false
-
-    local function OneLine(text)
-        return (tostring(text or ""):gsub("[%c]", " "):gsub("|", "||"))
-    end
 
     local function FillTooltip(_, tooltip)
         if not current then return end
@@ -70,23 +66,7 @@ function ns.CreateTargetBadges(deps)
 
     -- The badge for the current target, or nil. Each half of the facts has its own setting.
     local function FromTarget()
-        if not units.IsPlayer("target") then return nil end
-        local key, name, realm = units.PlayerKey("target")
-        if not key then return nil end
-        local grudge = settings.Get("showTargetBadge") and players.FindGrudge(key, name, realm) or nil
-        local rival = settings.Get("vhTargetStatus") and rivals.Find(key, name, realm) or nil
-        local bounty = (settings.Get("showTargetBadge") or settings.Get("vhTargetStatus")) and deps.wanted.FindOpen(key, name, realm) or nil
-        local pactTarget = (settings.Get("showTargetBadge") or settings.Get("vhTargetStatus")) and deps.pactTargets.FindOpen(key, name, realm) or nil
-        if not grudge and not rival and not bounty and not pactTarget then return nil end
-        local tally = players.Tally(key)
-        local mark = ns.TargetMarks.Describe({
-            guildBy = bounty and bounty.by, pactBy = pactTarget and pactTarget.by, pactReason = pactTarget and OneLine(pactTarget.reason), isGrudge = grudge ~= nil, note = grudge and OneLine(grudge.note),
-            kills = tally.kills, deaths = tally.deaths,
-            title = rival and rival.titleId, debts = rival and rival.activeCount, bounty = rival and rival.activeValue,
-            settled = rival and rival.settled, pardoned = rival and rival.pardoned,
-        })
-        return mark and { mark = mark, key = key, name = identity.Display(key, name, realm), grudge = grudge, rival = rival,
-            hunted = bounty, pactTarget = pactTarget }
+        return deps.enemyMarks.Of("target", not settings.Get("showTargetBadge"), not settings.Get("vhTargetStatus"))
     end
 
     --- Re-evaluates the badge for the current target.

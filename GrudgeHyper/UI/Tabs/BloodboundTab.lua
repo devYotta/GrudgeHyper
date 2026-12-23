@@ -18,19 +18,18 @@ local PACT_PAGES = {
 local BAR_WIDTH, BUTTON_WIDTH, SUB_WIDTH = 828, 134, 114
 local RALLY = {
     viewKey = "pactCall", scroll = "PactCallScroll", callLabel = "Rally Your Pact", whom = "your pact",
-    windowText = "Open a window after you were killed, and when a member on your map needs help",
     lines = { "When an enemy player kills you, you can rally your pact.", "Members see who killed you and where, and can join your group.",
         "Rallies of a pact give no guild points." },
 }
 
 --- deps: widgets, dialogs, view, kindred, pact, pactTargets, pactNaming, pactRally, bloodboundSummary, pactRallies, pactRecord, pactInvite, groupActions,
----       profilePanel, assistMapPins, clock, calendar, settings, log
+---       profilePanel, assistMapPins, clock, calendar, log
 function ns.CreateBloodboundTab(deps)
     local widgets, view, pact, rally = deps.widgets, deps.view, deps.pact, deps.pactRally
     local kindredPage, startPage = ns.CreateBloodboundKindred(deps), ns.CreatePactStart(deps)
     local pactPages = {
         targets = ns.CreatePactTargets(deps), members = ns.CreatePactMembers(deps),
-        rally = ns.CreateGuildAssistance({ widgets = widgets, assist = rally, rallyHistory = deps.pactRallies, calendar = deps.calendar, settings = deps.settings, view = view }, RALLY),
+        rally = ns.CreateGuildAssistance({ widgets = widgets, assist = rally, rallyHistory = deps.pactRallies, calendar = deps.calendar, view = view }, RALLY),
     }
     local tab = { id = "bloodbound" }
     local overview = ns.CreateBloodboundOverview(deps, {
