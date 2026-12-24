@@ -120,7 +120,7 @@ enemy starts the count again, another reason does not. Hovering shows who has it
 - **Sighting:** a member sees a pact target. The pact learns who, where and when. At most one alert every 3 minutes for each enemy. The
   place is where the member stands, not the enemy. It is a pin on the world map for 5 minutes.
 - **Rally:** a killed member calls the pact, as with the guild's Rally, but without points. A player with both chooses whom to call.
-  One rally every **5 minutes**; the guild's is every 30 minutes. Members on the caller's map get the window and a chat line,
+  One rally every **15 minutes**; the guild's is every hour. Members on the caller's map get the window and a chat line,
   members on other maps only the chat line.
 - **Rally history:** every rally the player was told about in the last 30 days, with enemy, place, helpers and how it ended.
   Rallies that happened while the player was offline are missing.

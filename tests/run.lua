@@ -2040,11 +2040,11 @@ Test("assistance: from death to kill, with points for helpers only", function()
     Equal(Count(rexxar.ns.AssistCall.ReadHistory({ a = 1, b = {}, c = { at = "x" }, [5] = { at = rexxar.now, caller = "A", enemy = "B" } }, rexxar.now)), 0, "broken data")
     Bookmark(rexxar, "deaths"); Bookmark(rexxar, "guild"); rexxar:Advance(1); True(Shows(rexxar, "Nobody needs help right now."), "active rallies first")
     Equal(net.Score(1, "Jaina Frost").answered, 1); Equal(net.Score(1, "Thrall Stone").answered, 1); Equal(net.Score(1, "Jaina Frost").bounties, 0)
-    -- Not again for 30 minutes, also after logging in again.
-    net.KillPlayer(1, Enemy("Other")); True(not net.Window(1)); hero.assist.CallForHelp(); True(ChatHas(hero, "You can rally your guild again in 2"), hero.chat[#hero.chat])
-    hero:Slash("/ghyper", "assist"); True(Shows(hero, "You can rally again in 2"))
-    local again = New(function(w) w.now = hero.now; w.units.player = net.Unit(1); w.env.GrudgeHyperDB = DB(hero) end); True(again.assist.WaitLeft() > 1200, "saved"); NoErrors(again)
-    net.Step(1800); Equal(hero.assist.WaitLeft(), 0); net.Call(Enemy("Later")); Equal(#jaina.assist.Calls(), 1)
+    -- Not again for an hour, also after logging in again.
+    net.KillPlayer(1, Enemy("Other")); True(not net.Window(1)); hero.assist.CallForHelp(); True(ChatHas(hero, "You can rally your guild again in 5"), hero.chat[#hero.chat])
+    hero:Slash("/ghyper", "assist"); True(Shows(hero, "You can rally again in 5"))
+    local again = New(function(w) w.now = hero.now; w.units.player = net.Unit(1); w.env.GrudgeHyperDB = DB(hero) end); True(again.assist.WaitLeft() > 3000, "saved"); NoErrors(again)
+    net.Step(1800); True(hero.assist.WaitLeft() > 0, "not after half an hour"); net.Step(1800); Equal(hero.assist.WaitLeft(), 0); net.Call(Enemy("Later")); Equal(#jaina.assist.Calls(), 1)
     net.Finish()
 end)
 
@@ -3006,8 +3006,8 @@ Test("pact rally: only the pact hears it, without points", function()
     True(ChatHas(ann, "You rallied your pact. 2 members with GrudgeHyper can see it.")); True(ChatHas(bob, "Ann Dawn needs help against Gank Razor in Duskwood. Type /ghyper pact rally to see the rally.")); True(not ChatHas(dan, "Gank"))
     bob:Slash("/ghyper", "pact rally"); Click(bob, "I'm Coming"); net.Step(3); True(ChatHas(ann, "Bob Frost is coming to help you.")); Equal(#cid.pactRally.Helpers(cid.pactRally.Calls()[1]), 1); Equal(#bob.assist.Calls(), 0)
     HonorKill(bob, "Gank-Razor"); net.Step(3); True(ChatHas(ann, "Bob Frost killed Gank Razor. Your rally is over.")); Equal(#cid.pactRally.Calls(), 0); True(not ChatHas(bob, "guild point")); True(ann.pactRally.WaitLeft() > 0)
-    -- Again after five minutes. Another map: chat only. The same map: chat and window.
-    net.Step(270); cid.place = { 20, 0.4, 0.5 }; net.Die(1, Enemy("Late")); True(not ann.env.GrudgeHyperAssistFrame:IsVisible(), "still waiting"); net.Step(20); Click(ann, "Rally Now"); net.Step(3)
+    -- Again after 15 minutes. Another map: chat only. The same map: chat and window.
+    net.Step(600); True(ann.pactRally.WaitLeft() > 200, "not after ten minutes"); net.Step(270); cid.place = { 20, 0.4, 0.5 }; net.Die(1, Enemy("Late")); True(not ann.env.GrudgeHyperAssistFrame:IsVisible(), "still waiting"); net.Step(20); Click(ann, "Rally Now"); net.Step(3)
     for _, world in ipairs({ bob, cid }) do True(ChatHas(world, "|cffb880ffPact rally:|r Ann Dawn needs help against Late Razor in Duskwood.")) end
     True(bob.env.GrudgeHyperAssistFrame:IsVisible(), "same map"); True(not (cid.env.GrudgeHyperAssistFrame and cid.env.GrudgeHyperAssistFrame:IsVisible()), "another map"); Equal(#cid.pactRally.Calls(), 1)
     net.Finish()

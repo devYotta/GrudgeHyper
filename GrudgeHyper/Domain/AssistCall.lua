@@ -8,8 +8,8 @@ local AssistCall = {
     OFFER_SECONDS = 300,    -- after a death, the player can call this long
     CALL_SECONDS = 1200,    -- a call ends by itself
     JOIN_SECONDS = 300,     -- a helper has this long to join the caller's group
-    PAUSE_SECONDS = 1800,   -- between two calls of one player to the guild, whether somebody helped or not
-    PACT_PAUSE_SECONDS = 300, -- the same for a pact
+    PAUSE_SECONDS = 3600,   -- between two calls of one player to the guild, whether somebody helped or not
+    PACT_PAUSE_SECONDS = 900, -- the same for a pact
     KEEP_SECONDS = 120,     -- an ended call is remembered, so the kill that ended it can still be stored
     HISTORY_SECONDS = 30 * 86400,
 }

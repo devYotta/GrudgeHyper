@@ -174,7 +174,7 @@ function ns.CreateGuildAssistance(deps, words)
         callButton:SetUsable(offer ~= nil)
         callHint:SetText(offer and string.format("%s killed you. %s left to rally %s.", offer.killer.name, AssistText.Timer(offer.left), words.whom)
             or assist.WaitLeft() > 0 and string.format("|cff9c907aYou can rally again in %s.|r", AssistText.Duration(assist.WaitLeft()))
-            or string.format("|cff9c907aFor 5 minutes after an enemy player killed you, once every %s.|r", AssistText.Duration(assist.PAUSE_SECONDS)))
+            or string.format("|cff9c907aFor 5 minutes after an enemy player killed you. Wait between two rallies: %s.|r", AssistText.Duration(assist.PAUSE_SECONDS)))
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

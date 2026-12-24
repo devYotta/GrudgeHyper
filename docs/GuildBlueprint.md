@@ -45,7 +45,7 @@ back, with a short message.
 5. The call ends when the enemy who killed the caller is killed, or **20 minutes** after it was made. A helper can cancel
    their own help at any time.
 
-One active call per player, and one call every **30 minutes**, whether somebody helped or not. Nobody is removed from the group when a call ends.
+One active call per player, and one call every **hour**, whether somebody helped or not. Nobody is removed from the group when a call ends.
 
 As built:
 
@@ -409,7 +409,7 @@ servers[ruleset].guilds[guildName] = {
     standings = { [member] = { name, points, unlocked, at } },           -- Vengeance Points and achievements, 30 days
     rallies = { [callId] = { at, caller, enemy, zone, helpers, result, killer, ... } }, -- the Rally page's history, 30 days
     told    = { [callId] = { at, isAnswered, isOver } },                 -- calls shown to the user, 24 hours
-    calledAt = { [member] = time },                                      -- last call, for the 30 minutes between calls
+    calledAt = { [member] = time },                                      -- last call, for the hour between calls
     reports, ownReports = { [id] = { month, player, reason, ... } },     -- received by reviewers, sent by the user
 }
 servers[ruleset].encounteredGuilds[guildName] = { at, members = { [key] = { name, at, summary } } }  -- up to 200
