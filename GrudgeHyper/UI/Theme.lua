@@ -95,7 +95,7 @@ end
 -- Stored source names and how they read on screen.
 local SOURCES = {
     ["Manual Target"] = "targeted", ["Manual Interaction"] = "targeted", ["Manual"] = "targeted",
-    ["Mouseover"] = "moused over", ["Recap"] = "death recap",
+    ["Mouseover"] = "moused over", ["Nameplate"] = "nameplate", ["Recap"] = "death recap",
 }
 
 --- "Manual Target (Possible)" -> "targeted", "Death Recap (Ambush, Grudge List)" -> "death recap (Ambush)"

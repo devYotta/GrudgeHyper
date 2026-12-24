@@ -1,5 +1,5 @@
 -- GrudgeHyper UI/Tabs/GuildList.lua
--- The "Guilds" page of the Guild Vendetta tab: guilds of players the user met. Players without a guild see it as their
+-- The "Guild Scout" page of the Guild Vendetta tab: guilds of players the user met. Players without a guild see it as their
 -- whole tab, to find one.
 local _, ns = ...
 
@@ -37,12 +37,15 @@ function ns.CreateGuildList(deps)
             section.Refresh()
         end)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
-        empty:SetText("No guilds yet. They appear when you hover over or target players of your faction who share their guild with GrudgeHyper.")
+        empty:SetText("No guilds yet. Only guilds whose members use GrudgeHyper can be scouted. They appear when you hover over or target one of those members.")
         scan = widgets.CreateButton(page, 200, "Look for Guilds Nearby", function()
             summaries.Scan()
             section.Refresh()
         end)
         scan:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 2)
+        local why = widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", scan, "RIGHT", 10, 0, 190)
+        why:SetWordWrap(true)
+        why:SetText("These guilds are here because their members use GrudgeHyper.")
 
         Shared.CreateHeading(widgets, page, 416, 0, 412, "DETAILS")
         local pane = Shared.CreatePanel(widgets, page, 416, -32, 412, HEIGHT - 32)
@@ -97,7 +100,7 @@ function ns.CreateGuildList(deps)
         local summary = entry and entry.summary
         detail.name:SetText(entry and entry.name or "No guild selected")
         local lines = entry and {
-            { "Active members", string.format("%d in the last 30 days", summary.active) },
+            { "Active members with GrudgeHyper", string.format("%d in the last 30 days", summary.active) },
             { "Rallies avenged", Share(summary.avenged, summary.finished, "No rallies in the last 30 days") },
             { "Rewards paid, say the winners", Share(summary.paid, summary.rewards, "No rewards in the last 12 months")
                 .. (summary.unanswered > 0 and string.format("|cff9c907a, %d without an answer|r", summary.unanswered) or "") },

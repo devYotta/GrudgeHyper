@@ -201,7 +201,7 @@ function Mock.NewWorld(start)
         CanCompareUnitTokens = function() return true end,
         HasSecretRestrictions = function() return false end,
     }
-    env.Enum = { DamageMeterType = { DamageTaken = 8 }, AddOnRestrictionType = { PvPMatch = 3, Map = 4 } }
+    env.Enum = { DamageMeterType = { DamageTaken = 8, EnemyDamageTaken = 10 }, AddOnRestrictionType = { PvPMatch = 3, Map = 4 } }
     env.C_RestrictedActions = {
         GetAddOnRestrictionState = function(kind) return world.restrictions[kind] or 0 end,
         IsAddOnRestrictionActive = function(kind) return (world.restrictions[kind] or 0) ~= 0 end,
@@ -255,9 +255,19 @@ function Mock.NewWorld(start)
     }
     env.C_DamageMeter = {
         GetAvailableCombatSessions = function() return world.meter end,
-        GetCombatSessionFromID = function() return { combatSources = { {}, {} } } end,
+        -- world.enemyDamage: list of { name, sourceGUID, spells = { { spellID, totalAmount, ... } } }, the enemies who took damage
+        GetCombatSessionFromID = function(_, kind)
+            if type(world.enemyDamage) == "table" and kind == 10 then return { combatSources = world.enemyDamage, durationSeconds = 23 } end
+            return world.enemyDamage or { combatSources = {} }
+        end,
         -- world.damageTaken: list of { unitName, unitClassFilename, ... } that damaged the player
         GetCombatSessionSourceFromID = function(_, kind, guid)
+            if kind == 10 then
+                for _, enemy in ipairs(world.enemyDamage) do
+                    if enemy.sourceGUID == guid then return { combatSpells = enemy.spells } end
+                end
+                error("unknown enemy")
+            end
             assert(kind == 8 and guid == world.units.player.guid, "wrong damage meter query")
             local spells = {}
             for i, details in ipairs(world.damageTaken or {}) do spells[i] = { spellID = i, combatSpellDetails = details } end

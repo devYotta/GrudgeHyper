@@ -31,6 +31,21 @@ local function AddEvent(stats, event, amount)
     end
 end
 
+--- The enemy player who landed the killing blow and its event, or nil while the killer is not known for sure.
+function RecapSummary.Killer(death, identity)
+    local blow
+    for _, event in ipairs(type(death.recapEvents) == "table" and death.recapEvents or {}) do
+        if type(event) == "table" and event.killingBlow == true and event.sourceName then blow = event end
+    end
+    local canonical = blow and identity.Canonical(blow.sourceName)
+    for _, player in ipairs(canonical and type(death.players) == "table" and death.players or {}) do
+        if type(player) == "table" and player.recapConfirmed == true
+            and identity.LooselySame(canonical, identity.Canonical(player.displayKey or player.key, player.name, player.realm)) then
+            return player, blow
+        end
+    end
+end
+
 local function ByDamage(a, b)
     if a.damage ~= b.damage then return a.damage > b.damage end
     return a.name < b.name

@@ -6,9 +6,9 @@ local _, ns = ...
 local Theme, AssistText, Shared, PactBoard = ns.Theme, ns.AssistText, ns.VengeanceUI, ns.PactBoard
 local SLOT_HEIGHT, SLOT_STEP = 70, 76
 
---- deps: dialogs, pactTargets, wanted, units, view, log
+--- deps: dialogs, pactTargets, wanted, view, log
 function ns.CreatePactNaming(deps)
-    local dialogs, targets, wanted, units, view = deps.dialogs, deps.pactTargets, deps.wanted, deps.units, deps.view
+    local dialogs, targets, wanted, view = deps.dialogs, deps.pactTargets, deps.wanted, deps.view
     local naming = {}
 
     --- Asks for a reason and names the enemy { name, class, level }. index: the slot to use, or nil for a free one.
@@ -34,23 +34,17 @@ function ns.CreatePactNaming(deps)
 
     function naming.AskTarget() naming.Ask(wanted.TargetEnemy()) end
 
-    --- For an empty slot: the targeted enemy, or else the user picks one from the Grudge List.
+    --- The user picks the enemy for a slot from the Grudge List.
     function naming.Fill(index)
         view.pactSlot = index
-        if units.IsOpposingPlayer("target") then
-            naming.Ask(wanted.TargetEnemy(), index)
-        else
-            deps.log.Print("Pick a player from your Grudge List and click \"Pact Target\", or target an enemy player first.")
-            view.ShowTab("grudge")
-        end
+        deps.log.Print("Pick a player from your Grudge List and click \"Pact Target\".")
+        view.ShowTab("grudge")
     end
 
     --- For a filled slot: another reason or another enemy.
     function naming.Change(slot)
-        local target, choices = slot.target, { { value = "reason", label = "The reason" } }
-        local enemy = units.IsOpposingPlayer("target") and units.FullName("target")
-        if enemy and enemy ~= target.enemy then choices[2] = { value = "target", label = "The enemy: take " .. enemy } end
-        choices[#choices + 1] = { value = "list", label = "The enemy: pick one from your Grudge List" }
+        local target = slot.target
+        local choices = { { value = "reason", label = "The reason" }, { value = "list", label = "The enemy: pick one from your Grudge List" } }
         dialogs.Choose({
             title = "Change This Target", confirmLabel = "Continue",
             message = string.format("%s stays your target until you picked somebody else.", target.enemy),
@@ -61,11 +55,8 @@ function ns.CreatePactNaming(deps)
                         title = "Change the Reason", player = target.enemy, value = target.reason, confirmLabel = "Save",
                         onConfirm = function(reason) targets.SetReason(slot.index, reason) end,
                     })
-                elseif values[1] == "target" then
-                    naming.Ask(wanted.TargetEnemy(), slot.index)
                 else
-                    view.pactSlot = slot.index
-                    view.ShowTab("grudge")
+                    naming.Fill(slot.index)
                 end
             end,
         })
@@ -109,7 +100,7 @@ function ns.CreatePactTargets(deps)
         local entry = slot.entry
         if not entry or not entry.target then
             tooltip:SetText("Empty Slot", 1.00, 0.78, 0.39)
-            tooltip:AddLine("Click to name an enemy your whole pact hunts: your target, or somebody from your Grudge List.", 0.9, 0.9, 0.9, true)
+            tooltip:AddLine("Click to open your Grudge List and pick an enemy your whole pact hunts.", 0.9, 0.9, 0.9, true)
             return
         end
         tooltip:SetText(entry.target.enemy, 1.00, 0.78, 0.39)
@@ -146,7 +137,7 @@ function ns.CreatePactTargets(deps)
         count:SetJustifyH("RIGHT")
         list = Shared.CreateList(widgets, page, "PactTargetScroll", 0, -32, 500, 206, 40, nil, TargetTooltip)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 450)
-        empty:SetText("Nobody yet. Click an empty slot to name an enemy, and your whole pact looks out for them.")
+        empty:SetText("Nobody yet. Click an empty slot to pick an enemy from your Grudge List, and your whole pact looks out for them.")
         widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -250, 496)
             :SetText("Sightings are marked on your world map for 5 minutes. Right-click a marker to remove it.")
         Shared.CreateHeading(widgets, page, 0, -282, 500, "ON COOLDOWN")
@@ -171,8 +162,8 @@ function ns.CreatePactTargets(deps)
         ns.Icons.Apply(slot.icon, ns.Icons.TargetEmblem("PACT"))
         if not target then
             slot.name:SetText("|cfff0d394Empty Slot|r")
-            slot.detail:SetText("Click to name your target, or")
-            slot.status:SetText("a player from your Grudge List")
+            slot.detail:SetText("Click to pick an enemy")
+            slot.status:SetText("from your Grudge List")
             return
         end
         slot.name:SetText(Theme.ClassColor(target.class) .. target.enemy .. "|r")

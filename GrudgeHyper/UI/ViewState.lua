@@ -5,7 +5,7 @@ local _, ns = ...
 --- deps: bus
 function ns.CreateViewState(deps)
     local bus = deps.bus
-    local view = { tab = "vengeance", vengeanceSection = "overview", damageLog = false, guildPage = "overview",
+    local view = { tab = "vengeance", vengeanceSection = "overview", historyPage = "encounters", guildPage = "overview",
         bloodboundPage = "overview", pactPage = "targets", configPage = "general" } -- the tab that opens first
 
     --- Opens a tab from inside another one. The main window puts its own function here.
@@ -15,13 +15,13 @@ function ns.CreateViewState(deps)
     function view.HideWindow() end
 
     local function ClearLogSelections()
-        view.encounterKey, view.deathId, view.candidateIndex = nil, nil, nil
+        -- of the recap pages: character shown, selected record, selected person, and whether the damage log is open
+        view.recaps = { deaths = { character = "ALL" }, kills = { character = "ALL" } }
     end
 
     local function ClearSelections()
         ClearLogSelections()
         view.grudgeKey = nil
-        view.deathCharacter = "ALL"
     end
     ClearSelections()
 

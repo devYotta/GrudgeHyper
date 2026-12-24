@@ -19,6 +19,29 @@ local ABOUT = {
         .. "achievements. Keep notes on your worst enemies, hunt them together with your guild, or swear a pact with a few "
         .. "friends and answer each other's rallies.",
 }
+-- what: its pages and features, up to two lines. why: how it helps, one or two lines.
+local TAB_GUIDE = {
+    { id = "vengeance", title = "Vengeance Hall",
+        what = "Your rank and Vengeance Points, every open Blood Debt, your worst nemeses, achievements, challenges, and a Chronicle of it all.",
+        why = "Shows who still owes you, and gives you a reason to go after them." },
+    { id = "guild", title = "Guild Vendetta",
+        what = "The Hunt for enemies your guild wants dead, rallies when somebody was killed, a monthly leaderboard with rewards, and "
+            .. "Guild Scout to find other guilds.",
+        why = "Turns your revenge into a guild effort: everybody knows whom to kill and who needs help." },
+    { id = "bloodbound", title = "Bloodbound",
+        what = "Kindred are players near you who also use GrudgeHyper. A pact is a sworn group of friends with shared targets and its own rallies.",
+        why = "Warns you of killers nearby and brings friends to your side, even without a guild." },
+    { id = "history", title = "PvP History",
+        what = "Encounters lists enemies you came across. Death Recaps and Kill Recaps show each fight with its damage and everybody involved.",
+        why = "Find out who really killed you and who helped, and put them on your Grudge List with one click." },
+    { id = "grudge", title = "Grudge List",
+        what = "Everybody you haven't forgiven, each with a dossier: your notes, your record against them, and where you met.",
+        why = "Never forget a name. You are alerted when one of them shows up, and can make them a pact or guild target." },
+    { id = "config", title = "Settings",
+        what = "Alerts, sounds, the target badge, the kill banner, what you share with other players, and your saved data.",
+        why = "Make GrudgeHyper as loud or as quiet as you like, and move every alert to where you want it." },
+}
+local ABOUT_WIDTH, GUIDE_X, GUIDE_HEIGHT = 590, 62, 82
 local ABOUT_FACTS = {
     { "Fair play", "GrudgeHyper only watches and takes notes. It never targets, attacks, casts or moves for you, and it pauses in "
         .. "battlegrounds and arenas." },
@@ -158,22 +181,47 @@ function ns.CreateConfigTab(deps)
         end
     end
 
+    -- Longer than the page, so it scrolls.
     local function BuildAbout(page)
-        local icon = page:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(72, 72)
-        icon:SetPoint("TOPLEFT", page, "TOPLEFT", 18, -18)
-        ns.Icons.Apply(icon, ns.Assets.ADDON_ICON)
-        widgets.CreateText(page, "GameFontNormalLarge", "TOPLEFT", page, "TOPLEFT", 106, -28, 480)
-            :SetText("|cffe8364fGrudge|r|cffffb347Hyper|r")
-        widgets.CreateText(page, "GameFontDisable", "TOPLEFT", page, "TOPLEFT", 106, -54, 480)
-            :SetText("Version " .. ns.VERSION .. " for WoW Forever")
-        widgets.CreateWrappedText(page, "GameFontNormal", 18, -108, 590):SetText(ABOUT[1])
-        widgets.CreateWrappedText(page, "GameFontHighlight", 18, -134, 590):SetText(ABOUT[2])
-        for i, fact in ipairs(ABOUT_FACTS) do
-            local y = -204 - (i - 1) * 72
-            Shared.CreateHeading(widgets, page, 14, y, PAGE_WIDTH - 28, fact[1])
-            widgets.CreateWrappedText(page, "GameFontHighlight", 18, y - 32, 590):SetText(fact[2]:format(ns.ADD_COMMAND))
+        local scroll = CreateFrame("ScrollFrame", ns.FRAME_PREFIX .. "AboutScroll", page, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -6)
+        scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -28, 6)
+        local child = CreateFrame("Frame", nil, scroll)
+        scroll:SetScrollChild(child)
+        local function Icon(texture, size, y)
+            local icon = child:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(size, size)
+            icon:SetPoint("TOPLEFT", child, "TOPLEFT", 14, y)
+            ns.Icons.Apply(icon, texture)
         end
+        Icon(ns.Assets.ADDON_ICON, 72, -12)
+        widgets.CreateText(child, "GameFontNormalLarge", "TOPLEFT", child, "TOPLEFT", 102, -22, 440)
+            :SetText("|cffe8364fGrudge|r|cffffb347Hyper|r")
+        widgets.CreateText(child, "GameFontDisable", "TOPLEFT", child, "TOPLEFT", 102, -48, 440)
+            :SetText("Version " .. ns.VERSION .. " for WoW Forever")
+        widgets.CreateWrappedText(child, "GameFontNormal", 14, -98, ABOUT_WIDTH - 28):SetText(ABOUT[1])
+        widgets.CreateWrappedText(child, "GameFontHighlight", 14, -124, ABOUT_WIDTH - 28):SetText(ABOUT[2])
+
+        local y = -196
+        Shared.CreateHeading(widgets, child, 10, y, ABOUT_WIDTH - 20, "What You Find in Each Tab")
+        y = y - 34
+        for _, guide in ipairs(TAB_GUIDE) do
+            Icon(ns.Icons.TABS[guide.id], 36, y - 2)
+            widgets.CreateText(child, "GameFontNormal", "TOPLEFT", child, "TOPLEFT", GUIDE_X, y, ABOUT_WIDTH - GUIDE_X - 14):SetText(guide.title)
+            local what = widgets.CreateWrappedText(child, "GameFontHighlightSmall", GUIDE_X, y - 17, ABOUT_WIDTH - GUIDE_X - 14)
+            what:SetText(guide.what)
+            local why = widgets.CreateText(child, "GameFontHighlightSmall", "TOPLEFT", what, "BOTTOMLEFT", 0, -4, ABOUT_WIDTH - GUIDE_X - 14)
+            why:SetWordWrap(true)
+            why:SetText(guide.why)
+            why:SetTextColor(0.86, 0.70, 0.42)
+            y = y - GUIDE_HEIGHT
+        end
+        for _, fact in ipairs(ABOUT_FACTS) do
+            Shared.CreateHeading(widgets, child, 10, y - 4, ABOUT_WIDTH - 20, fact[1])
+            widgets.CreateWrappedText(child, "GameFontHighlight", 14, y - 36, ABOUT_WIDTH - 28):SetText(fact[2]:format(ns.ADD_COMMAND))
+            y = y - 76
+        end
+        child:SetSize(ABOUT_WIDTH, -y)
     end
 
     local function BuildPages()
@@ -209,6 +257,8 @@ function ns.CreateConfigTab(deps)
                 { kind = "check", key = "announceMouseoverInChat", label = "Chat message when you mouse over a grudge",
                     text = "At most every 30 seconds for each player." },
                 { kind = "check", key = "deathSound", label = "Sound when a grudge kills you", text = "Also when they only took part in it." },
+                { kind = "check", key = "grudgePrompt", label = "Ask about your killer",
+                    text = "After a death, when the killer isn't on your Grudge List yet." },
             } },
             { id = "notices", label = "Notifications", rows = {
                 { kind = "button", label = "Position", text = "Drag every alert to where you want it, and hear its sound. Also opens with the game's Edit Mode.",
@@ -220,7 +270,7 @@ function ns.CreateConfigTab(deps)
                 { kind = "check", key = "rallySound", label = "Rally sound", text = "When a guildmate or pact member on your map needs help.", needs = { "assistWindow" } },
                 { kind = "check", key = "kindredSound", label = "Kindred sound", text = "When somebody near you was killed.", needs = { "shareKindred" } },
                 { kind = "check", key = "pactSound", label = "Pact sound", text = "For sightings of pact targets and invitations." },
-                { kind = "check", key = "popupSound", label = "Pop-up sound", text = "For ranks, achievements, challenges and guild rewards." },
+                { kind = "check", key = "popupSound", label = "Pop-up sound", text = "For ranks, achievements, rewards and the question about your killer." },
             } },
             { id = "nearby", label = "Nearby Enemies", rows = {
                 { kind = "check", key = "nearbyAlert", label = "Nearby alert", isTall = true,

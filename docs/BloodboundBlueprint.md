@@ -110,7 +110,7 @@ canceled before the member answered does not count against them.
 | Member leaves | Their targets leave with them |
 | Rewards | None. Pact kills give no guild points |
 
-The slots look like those of The Hunt. A click on an empty one names an enemy, a click on a filled one changes it. An X
+The slots look like those of The Hunt. A click on an empty one opens the Grudge List to pick an enemy, a click on a filled one changes it. An X
 appears while the mouse is over a filled slot and removes the target after a question.
 Each of your own slots shows **"Received by 9 of 14"**: how many members' addons have this target. You are not counted. Another
 enemy starts the count again, another reason does not. Hovering shows who has it and who does not.

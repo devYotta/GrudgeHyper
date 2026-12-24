@@ -41,8 +41,8 @@ function ns.CreateRefreshScheduler(deps)
     local DIRTY_TABS = {
         [E.KILL_RECORDED] = "all", [E.DEATH_RECORDED] = "all", [E.DEATH_IDENTIFIED] = "all", [E.GRUDGE_CHANGED] = "all",
         [E.RULESET_CHANGED] = "all", [E.DATA_RESET] = "all", [E.LOGS_CLEARED] = "all", [E.WORLD_ENTERED] = "all",
-        [E.ENCOUNTERS_CHANGED] = "encounters",
-        [E.LOGGING_STATE_CHANGED] = "encounters", [E.VENGEANCE_CHANGED] = "vengeance",
+        [E.ENCOUNTERS_CHANGED] = "history", [E.KILL_DETAILED] = "history",
+        [E.LOGGING_STATE_CHANGED] = "history", [E.VENGEANCE_CHANGED] = "vengeance",
         [E.GUILD_DATA_CHANGED] = "guild", [E.HUNT_STATUS_CHANGED] = "guild",
         [E.ASSIST_CHANGED] = "guild", [E.GUILDS_MET_CHANGED] = "guild",
         [E.GUILD_STANDINGS_CHANGED] = "guild", [E.KINDRED_CHANGED] = "bloodbound",

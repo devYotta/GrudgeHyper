@@ -146,6 +146,32 @@ function ns.CreatePlayerRepository(deps)
         EnforceEncounterCap()
     end
 
+    --- Enemies seen within `seconds` as { key, entry }: those the user targeted or hovered, the latest first, then at most
+    --- `maxPlates` of whom only the nameplate was seen, within `plateSeconds`.
+    function players.RecentEncounters(now, seconds, plateSeconds, maxPlates)
+        local list, count = {}, 0
+        for key, entry in pairs(players.Encounters()) do
+            local isPlate = type(entry) == "table" and entry.lastSource == ns.NAMEPLATE_SOURCE
+            if type(entry) == "table" and entry.isPlayer ~= false
+                and now - (tonumber(entry.lastSeen) or 0) <= (isPlate and plateSeconds or seconds) then
+                list[#list + 1] = { key = key, entry = entry, isPlate = isPlate }
+            end
+        end
+        table.sort(list, function(a, b)
+            if a.isPlate ~= b.isPlate then return b.isPlate end
+            local seenA, seenB = tonumber(a.entry.lastSeen) or 0, tonumber(b.entry.lastSeen) or 0
+            if seenA ~= seenB then return seenA > seenB end
+            return tostring(a.key) < tostring(b.key)
+        end)
+        for i = 1, #list do
+            if list[i].isPlate then
+                count = count + 1
+                if count > maxPlates then list[i] = nil end
+            end
+        end
+        return list
+    end
+
     function players.PruneEncounters()
         if not database.IsOpen() then
             return

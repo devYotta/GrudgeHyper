@@ -6,6 +6,7 @@ local _, ns = ...
 -- Closed list of internal events. Using a name that is not listed is an error, so typos fail loudly.
 ns.Events = {
     KILL_RECORDED = "KILL_RECORDED",                 -- killRecord, sourceTag
+    KILL_DETAILED = "KILL_DETAILED",                 -- killRecord: the details of its fight are known now, or nil: the example changed
     KILL_DUPLICATE = "KILL_DUPLICATE",               -- existingKillRecord, sourceTag
     DEATH_RECORDED = "DEATH_RECORDED",               -- deathRecord
     DEATH_IDENTIFIED = "DEATH_IDENTIFIED",           -- deathRecord: one more of its attackers is known now

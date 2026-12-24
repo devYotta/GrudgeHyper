@@ -372,7 +372,7 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | UI | `Tabs/GuildOverview.lua` (built) | "Overview" page of the tab |
 | UI | `Tabs/GuildBounties.lua`, `Tabs/GuildLeaderboard.lua` (built) | "The Hunt" and "Leaderboard" pages of the tab |
 | UI | `Tabs/GuildAssistance.lua` (built) | "Rally" page of the tab |
-| UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua`, `Tabs/GuildList.lua` (built) | "Rewards", "Reports", "Settings" and "Guilds" pages of the tab |
+| UI | `Tabs/GuildRewards.lua`, `Tabs/GuildManage.lua`, `Tabs/GuildList.lua` (built) | "Rewards", "Reports", "Settings" and "Guild Scout" pages of the tab |
 | UI | `RewardWindow.lua` (built) | Asks winners whether they were paid |
 | UI | `AssistWindow.lua`, `AssistText.lua` (built) | Accept or decline, timers, buttons |
 | UI | `AssistMapPins.lua` (built) | Places of a call on the world map |
@@ -421,7 +421,7 @@ delivered.
 
 ## 2.10 Guild Vendetta pages
 
-All built. The tab is called "Guild Vendetta" and is the second one, below the Vengeance Hall. It opens on Overview. Sharing is turned off in Settings. "Guilds" is
+All built. The tab is called "Guild Vendetta" and is the second one, below the Vengeance Hall. It opens on Overview. Sharing is turned off in Settings. "Guild Scout" is
 the whole tab for players without a guild.
 
 | Page | Content |
@@ -431,7 +431,7 @@ the whole tab for players without a guild.
 | Leaderboard | Current and last month, with points, rallies avenged, Hunt kills and penalties. Report a player. Its own buttons at the top open Rewards, Reports for officers and the guild master, and Settings for the guild master, and lead back |
 | Rally | Active rallies, helpers, sightings, timers |
 | Rewards (from Leaderboard) | This month's gold, payment question, history |
-| Guilds | Encountered guilds, sorting, contact |
+| Guild Scout | Encountered guilds, sorting, contact |
 | Reports (from Leaderboard) | Officers and guild master: reports about each player, their kills, canceling kills, bans |
 | Settings (from Leaderboard) | Guild master: next month's rewards, results to approve, recruiting |
 

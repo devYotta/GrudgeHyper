@@ -36,6 +36,8 @@ local HELP = {
     "/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned",
     "/ghyper edit lets you move every alert to where you want it",
     "/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning",
+    "/ghyper history shows the enemies you've come across, /ghyper deaths and /ghyper kills the recaps",
+    "/ghyper kills demo fills the Kill Recaps with an example, /ghyper killer shows the question after a death",
     "/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example",
     "/ghyper guild master is the same example from the guild master's side",
     "/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death",
@@ -51,7 +53,7 @@ local HELP = {
     "/ghyper net offline tests what the game does with a message to a player who is not online",
 }
 
---- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, wanted, nominations,
+--- deps: database, servers, grudges, killRecaps, grudgePrompt, window, killBanner, badges, profilePanel, networkTest, wanted, nominations,
 ---       assist, kindred, pact, pactTargets, pactNaming, pactRally, pactInvite, bloodboundSummary, view,
 ---       nearbyWindow, nameplateIcons, corpse, noticeEditor, maintenance, diagnostics, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
@@ -67,6 +69,13 @@ function ns.CreateSlashCommands(deps)
     local function OpenBloodbound()
         deps.view.bloodboundPage = "overview"
         window.ShowTab("bloodbound")
+    end
+
+    local function OpenHistory(page)
+        return function()
+            deps.view.historyPage = page
+            window.ShowTab("history")
+        end
     end
 
     local function OpenKindred()
@@ -109,6 +118,14 @@ function ns.CreateSlashCommands(deps)
         corpse = deps.corpse.RunDemo,
         edit = function() deps.noticeEditor.Open() end,
         profile = deps.profilePanel.Run,
+        history = OpenHistory("encounters"),
+        deaths = OpenHistory("deaths"),
+        kills = OpenHistory("kills"),
+        killer = deps.grudgePrompt.RunDemo,
+        ["kills demo"] = function()
+            deps.killRecaps.ToggleDemo()
+            OpenHistory("kills")()
+        end,
         guild = function() window.ShowTab("guild") end,
         assist = function()
             deps.view.guildPage = "assist"

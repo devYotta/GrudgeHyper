@@ -34,13 +34,15 @@ end
 -- Main window tabs
 Icons.TABS = {
     vengeance = Assets.IC_TAB_VENGEANCE,
-    encounters = Assets.IC_TAB_HISTORY,
-    deaths = Assets.IC_TAB_DEATHS,
+    history = Assets.IC_TAB_HISTORY,
     grudge = Assets.IC_TAB_GRUDGES,
     guild = Assets.IC_TAB_GUILD,
     config = Assets.IC_TAB_SETTINGS,
     bloodbound = Assets.IC_TAB_BLOODBOUND,
 }
+
+-- PvP History page buttons
+Icons.HISTORY_PAGES = { encounters = Assets.IC_TAB_HISTORY, deaths = Assets.IC_TAB_DEATHS, kills = Assets.IC_FACT_OWN_KILLS }
 
 -- Vengeance Hall section buttons
 Icons.SECTIONS = {
@@ -158,6 +160,12 @@ end
 
 -- Grudge List: the group of buttons below a dossier
 Icons.DOSSIER = { pardon = Assets.GL_PARDON, pact = Assets.GL_PACT, hunt = Assets.GL_HUNT }
+
+-- PvP History: the buttons of the enemies and of the recaps
+Icons.RECAPS = {
+    grudge = Assets.TB_GRUDGE_MARK, log = Assets.IC_FACT_NOMINATIONS, people = Assets.IC_PACT_MEMBERS, recap = Assets.IC_TAB_DEATHS,
+    map = Assets.IC_FACT_ZONE,
+}
 
 -- Bloodbound page buttons
 Icons.BLOODBOUND_PAGES = { overview = Assets.IC_BLOOD_OVERVIEW, kindred = Assets.IC_BLOOD_KINDRED, pact = Assets.IC_BLOOD_PACT }

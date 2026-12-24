@@ -8,6 +8,7 @@ local _, ns = ...
 local RECAP_ATTEMPTS = 3          -- first try plus two one-second waits
 local RECAP_RETRY_SECONDS = 1.0
 local METER_CHECK_SECONDS, MAX_METER_CHECKS, MAX_METER_READS = 2, 15, 3 -- the meter becomes readable after combat
+local PLATE_SECONDS, MAX_PLATES = 180, 10 -- enemies of whom only the nameplate was seen
 local STUCK_WAIT_SECONDS = 10     -- a wait older than this is abandoned so later deaths still record
 
 --- deps: database, journal, servers, players, identity, environment, layers, deathRecap, rulesets, units, meter,
@@ -112,12 +113,10 @@ function ns.CreateDeathService(deps)
             end
         end
         local retention = settings.Number("historyRetentionSeconds")
-        for key, entry in pairs(players.Encounters()) do
-            if type(entry) == "table" and entry.isPlayer ~= false and now - (tonumber(entry.lastSeen) or 0) <= retention then
-                local candidate = list.Add(entry, key)
-                if candidate then
-                    list.AddSource(candidate, (entry.lastSource or "Manual Interaction") .. " (Possible)")
-                end
+        for _, item in ipairs(players.RecentEncounters(now, retention, PLATE_SECONDS, MAX_PLATES)) do
+            local candidate = list.Add(item.entry, item.key)
+            if candidate then
+                list.AddSource(candidate, (item.entry.lastSource or "Manual Interaction") .. " (Possible)")
             end
         end
         return list.Finish()

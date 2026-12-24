@@ -22,6 +22,7 @@ ns.DEFAULTS = {
     playTargetSound = true,
     soundPreset = "marked",
     deathSound = true,        -- when a player on the Grudge List took part in killing the user
+    grudgePrompt = true,      -- after a death: asks whether the killer should go on the Grudge List
     announceTargetInChat = true,
     announceMouseoverInChat = false,
     -- Every alert and notification outside the main window

@@ -1,9 +1,12 @@
 -- GrudgeHyper Services/EncounterService.lua
--- Remembers opposing players the user deliberately targeted or hovered. They become death candidates
--- and let a later kill signal be tied to a real player. Nothing is scanned or polled.
+-- Remembers opposing players the user targeted or hovered, or whose nameplate the game showed. They become death
+-- candidates and let a later kill signal be tied to a real player.
 local _, ns = ...
 
-local MAX_CACHED_GUIDS = 200
+local MAX_CACHED_GUIDS = 300
+local PLATE_SECONDS = 30 -- how often an enemy who stays in view is read again in full
+
+ns.NAMEPLATE_SOURCE = "Nameplate"
 
 --- deps: players, identity, units, layers, environment, settings, clock, bus, log
 function ns.CreateEncounterService(deps)
@@ -11,6 +14,7 @@ function ns.CreateEncounterService(deps)
     local layers, environment, settings, clock = deps.layers, deps.environment, deps.settings, deps.clock
     local bus, log = deps.bus, deps.log
     local guidToKey, guidOrder = {}, {} -- session only, never saved
+    local readAt = {} -- storage key -> when the enemy was last read in full
     local pendingToken, pendingTimer
     local encounters = {}
 
@@ -86,7 +90,9 @@ function ns.CreateEncounterService(deps)
         entry.layerId = layers.Current()
         entry.zone = environment.Zone()
         entry.lastSeen = now
-        entry.lastSource = source or "Manual"
+        -- A nameplate tells less than what the user did, so it never replaces that.
+        if source ~= ns.NAMEPLATE_SOURCE or not entry.lastSource then entry.lastSource = source or "Manual" end
+        readAt[storageKey] = now
         players.SaveEncounter(storageKey, entry)
         CacheGUID(unit, key)
 
@@ -95,6 +101,20 @@ function ns.CreateEncounterService(deps)
         end
         bus.Publish(ns.Events.ENCOUNTERS_CHANGED, entry)
         return entry
+    end
+
+    -- Every few seconds for each enemy in view, so most of the time only the moment is noted.
+    local function OnPlate(unit)
+        if environment.IsPaused() then return end
+        local key, name, realm = units.PlayerKey(unit)
+        if not key then return end
+        local entry, storageKey = players.FindEncounter(key, name, realm)
+        local now = clock.Now()
+        if entry and now - (readAt[storageKey] or 0) < PLATE_SECONDS then
+            entry.lastSeen = now
+        else
+            encounters.Track(unit, ns.NAMEPLATE_SOURCE)
+        end
     end
 
     -- Something stable that tells two hovered players apart.
@@ -133,7 +153,9 @@ function ns.CreateEncounterService(deps)
         end
     end
 
+    bus.Subscribe(ns.Events.ENEMY_SEEN, OnPlate)
     bus.Subscribe(ns.Events.DATA_RESET, function()
+        readAt = {}
         if pendingTimer then pendingTimer.Cancel() end
         pendingTimer, pendingToken = nil, nil
     end)

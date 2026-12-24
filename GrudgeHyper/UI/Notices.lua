@@ -16,7 +16,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 -- Default places: middle of the upper edge, measured from the middle of the screen's upper edge.
 local PLACES = {
     banner = { 0, -46 }, popup = { 0, -232 }, rally = { 0, -308 },
-    kindred = { -440, -150 }, pact = { -440, -226 }, reward = { -440, -302 },
+    kindred = { -440, -150 }, pact = { -440, -226 }, reward = { -440, -302 }, killer = { -440, -378 },
     nearby = { 440, -150 }, corpse = { 440, -302 },
 }
 

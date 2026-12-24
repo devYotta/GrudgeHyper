@@ -36,6 +36,8 @@ Domain\Rulesets.lua
 Domain\Titles.lua
 Domain\KillRules.lua
 Domain\RecapSummary.lua
+Domain\KillSummary.lua
+Domain\KillDemo.lua
 Domain\DeathAttribution.lua
 Domain\VengeanceRules.lua
 Domain\ChronicleText.lua
@@ -72,6 +74,7 @@ Services\PlayerQueries.lua
 Services\EncounterService.lua
 Services\GrudgeService.lua
 Services\KillService.lua
+Services\KillRecapService.lua
 Services\DeathService.lua
 Services\VengeanceProgress.lua
 Services\VengeanceService.lua
@@ -118,11 +121,14 @@ UI\TargetBadges.lua
 UI\KillBannerView.lua
 UI\KillBanner.lua
 UI\MinimapButton.lua
-UI\Tabs\EncountersTab.lua
-UI\Tabs\DeathsTab.lua
 UI\Tabs\GrudgeTab.lua
 UI\Tabs\VengeanceShared.lua
 UI\Tabs\OverviewParts.lua
+UI\Tabs\HistoryEncounters.lua
+UI\Tabs\RecapPage.lua
+UI\Tabs\DeathRecaps.lua
+UI\Tabs\KillRecaps.lua
+UI\Tabs\HistoryTab.lua
 UI\Tabs\VengeanceOverview.lua
 UI\Tabs\VengeanceRivals.lua
 UI\Tabs\VengeanceRecords.lua
@@ -152,6 +158,7 @@ UI\KindredWindow.lua
 UI\EnemyListWindow.lua
 UI\NameplateIcons.lua
 UI\PactWindow.lua
+UI\GrudgePrompt.lua
 UI\PactInvite.lua
 UI\AssistMapPins.lua
 UI\RewardWindow.lua

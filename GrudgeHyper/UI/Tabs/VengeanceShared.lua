@@ -92,6 +92,15 @@ function Shared.CreateHeading(widgets, parent, x, y, width, title)
     return text
 end
 
+--- The thin line between two rows of a list.
+function Shared.AddRowLine(row)
+    local line = row:CreateTexture(nil, "BORDER")
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 8, -1)
+    line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -8, -1)
+    line:SetColorTexture(0.62, 0.45, 0.18, 0.35)
+end
+
 --- Dark progress bar with the shared filling; values from 0 to 1.
 function Shared.CreateBar(parent, width, height)
     local bar = CreateFrame("StatusBar", nil, parent)
@@ -263,12 +272,11 @@ end
 
 local ACTION_HEIGHT, ACTION_GAP = 54, 8
 local ACTION_ICON, ACTION_ICON_GAP = 30, 6
-local ACTION_LABEL_X = (ACTION_ICON + ACTION_ICON_GAP) / 2 -- centers the icon and the label together
 local ACTION_FILL, ACTION_EDGE = { 0.24, 0.06, 0.04, 0.95 }, { 0.80, 0.58, 0.24, 1 }
 
 -- An image whose ends keep their shape while its middle is stretched. Returns the three textures, or nil without the file.
-local function CreateStretchedArt(button, path, sublevel)
-    local parts, cap = {}, ACTION_HEIGHT / 2 -- each end is a quarter of the 2:1 image
+local function CreateStretchedArt(button, path, sublevel, height)
+    local parts, cap = {}, height / 2 -- each end is a quarter of the 2:1 image
     for i, cut in ipairs({ { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }) do
         local part = button:CreateTexture(nil, "BACKGROUND", nil, sublevel)
         if part:SetTexture(path) == false then
@@ -284,21 +292,24 @@ local function CreateStretchedArt(button, path, sublevel)
 end
 
 --- Large buttons with icons, side by side. items: { label, icon, onClick, tip() }. why(): why none of them can be used
---- right now, or nil. Returns a frame without a look of its own; its buttons are in frame.buttons, and
---- button:SetUsable(isUsable) turns one on or off. The tooltip of a button that is off still tells why.
-function Shared.CreateButtonGroup(widgets, parent, width, items, why)
+--- right now, or nil. size: { height, icon } of a smaller group. Returns a frame without a look of its own; its buttons are
+--- in frame.buttons, button:SetUsable(isUsable) turns one on or off and button:SetAction(label, icon) changes what it says.
+--- The tooltip of a button that is off still tells why.
+function Shared.CreateButtonGroup(widgets, parent, width, items, why, size)
+    local height, iconSize = size and size.height or ACTION_HEIGHT, size and size.icon or ACTION_ICON
+    local labelX = (iconSize + ACTION_ICON_GAP) / 2 -- centers the icon and the label together
     local group = CreateFrame("Frame", nil, parent)
-    group:SetSize(width, ACTION_HEIGHT)
+    group:SetSize(width, height)
     group.buttons = {}
     local buttonWidth = (width - (#items - 1) * ACTION_GAP) / #items
     for i, item in ipairs(items) do
         local button = CreateFrame("Button", nil, group, "BackdropTemplate")
-        button:SetSize(buttonWidth, ACTION_HEIGHT)
+        button:SetSize(buttonWidth, height)
         button:SetPoint("LEFT", group, "LEFT", (i - 1) * (buttonWidth + ACTION_GAP), 0)
         if type(button.SetMotionScriptsWhileDisabled) == "function" then button:SetMotionScriptsWhileDisabled(true) end
-        local back = CreateStretchedArt(button, ns.Assets.BT_ACTION, 0)
+        local back = CreateStretchedArt(button, ns.Assets.BT_ACTION, 0, height)
         -- Not on the HIGHLIGHT layer: that one is drawn above the label and the icon.
-        local hover = back and CreateStretchedArt(button, ns.Assets.BT_ACTION_HOVER, 1)
+        local hover = back and CreateStretchedArt(button, ns.Assets.BT_ACTION_HOVER, 1, height)
         if not back then widgets.ApplyBackdrop(button, { edge = 14, bg = ACTION_FILL, border = ACTION_EDGE }) end
         if not hover then
             local light = button:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -307,14 +318,18 @@ function Shared.CreateButtonGroup(widgets, parent, width, items, why)
             light:SetColorTexture(1.0, 0.55, 0.20, 0.16)
             hover = { light }
         end
-        button.label = widgets.CreateText(button, "GameFontNormal", "CENTER", button, "CENTER", ACTION_LABEL_X, 0)
-        button.label:SetText(item.label)
+        button.label = widgets.CreateText(button, "GameFontNormal", "CENTER", button, "CENTER", labelX, 0)
         button.icon = button:CreateTexture(nil, "ARTWORK")
-        button.icon:SetSize(ACTION_ICON, ACTION_ICON)
+        button.icon:SetSize(iconSize, iconSize)
         button.icon:SetPoint("RIGHT", button.label, "LEFT", -ACTION_ICON_GAP, 0)
-        ns.Icons.Apply(button.icon, item.icon)
+        function button:SetAction(label, icon)
+            item.label = label
+            self.label:SetText(label)
+            ns.Icons.Apply(self.icon, icon)
+        end
+        button:SetAction(item.label, item.icon)
         local isUsable, isOver = true, false
-        local function Press(offset) button.label:SetPoint("CENTER", button, "CENTER", ACTION_LABEL_X + offset, -offset) end
+        local function Press(offset) button.label:SetPoint("CENTER", button, "CENTER", labelX + offset, -offset) end
         local function ShowHover(value)
             isOver = value
             for _, part in ipairs(hover) do part:SetShown(isOver and isUsable) end
@@ -329,7 +344,7 @@ function Shared.CreateButtonGroup(widgets, parent, width, items, why)
         button:SetScript("OnClick", item.onClick)
         widgets.AddTooltip(button, "ANCHOR_TOP", function(_, tooltip)
             tooltip:SetText(item.label, 1.00, 0.78, 0.39)
-            tooltip:AddLine(why() or item.tip(), 0.9, 0.9, 0.9, true)
+            tooltip:AddLine(why and why() or item.tip(), 0.9, 0.9, 0.9, true)
         end, function() ShowHover(false) end)
         button:HookScript("OnEnter", function() ShowHover(true) end)
         function button:SetUsable(value)

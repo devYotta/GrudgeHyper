@@ -120,5 +120,51 @@ function ns.CreateGrudgeService(deps)
         encounters.Track("target", "Manual Target")
     end
 
+    -- Sightings ------------------------------------------------------------------------------------
+
+    local function Saw(key, name, realm, zone)
+        local entry = database.IsOpen() and players.FindGrudge(key, name, realm)
+        if entry then entry.seenAt, entry.seenZone = clock.Now(), zone or environment.Zone() end
+    end
+
+    -- Entries of earlier versions only tell when the user last fought them, or listed them.
+    local function LastSeen(entry)
+        local seenAt = tonumber(entry.seenAt) or 0
+        local tally = players.Tally(identity.DisplayKey(entry))
+        local otherwise = math.max(tonumber(tally.lastKillAt) or 0, tonumber(tally.lastDeathAt) or 0, tonumber(entry.addedAt) or 0)
+        if seenAt >= otherwise then return seenAt, entry.seenZone or entry.zone end
+        return otherwise, entry.zone
+    end
+
+    --- The players on the list the user saw last: { key, entry, at, zone }, the latest first. There is no age limit.
+    function grudges.LastSeen(count)
+        local list = {}
+        for key, entry in pairs(players.Grudges()) do
+            if type(entry) == "table" then
+                local at, zone = LastSeen(entry)
+                if at > 0 then list[#list + 1] = { key = key, entry = entry, at = at, zone = zone } end
+            end
+        end
+        table.sort(list, function(a, b)
+            if a.at ~= b.at then return a.at > b.at end
+            return a.key < b.key
+        end)
+        for i = #list, count + 1, -1 do list[i] = nil end
+        return list
+    end
+
+    local E = ns.Events
+    bus.Subscribe(E.ENCOUNTERS_CHANGED, function(entry) Saw(entry.displayKey, entry.name, entry.realm, entry.zone) end)
+    bus.Subscribe(E.ENEMY_SEEN, function(unit)
+        local key, name, realm = units.PlayerKey(unit)
+        if key then Saw(key, name, realm) end
+    end)
+    bus.Subscribe(E.KILL_RECORDED, function(kill) Saw(kill.victim, nil, nil, kill.zone) end)
+    bus.Subscribe(E.DEATH_RECORDED, function(death)
+        for _, player in ipairs(death.players) do
+            if player.recapConfirmed then Saw(player.displayKey, player.name, player.realm, death.zone) end
+        end
+    end)
+
     return grudges
 end

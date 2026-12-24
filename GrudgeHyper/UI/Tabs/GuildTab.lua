@@ -11,7 +11,7 @@ local PAGES = {
     { id = "board", label = "The Hunt", tip = "Enemy players your guild hunts, and your nominations." },
     { id = "scores", label = "Leaderboard", tip = "This month's race for guild points, with its rewards." },
     { id = "assist", label = "Rally", tip = "Guildmates who were killed and want the killer dead." },
-    { id = "guilds", label = "Guilds", tip = "Guilds of players you met." },
+    { id = "guilds", label = "Guild Scout", tip = "Guilds of your faction whose members use GrudgeHyper: how well they avenge their own, and who is recruiting." },
 }
 -- The leaderboard's own small bar, at the top of these pages. Reports is for officers and the guild master, Settings
 -- for the guild master only.
@@ -101,7 +101,7 @@ function ns.CreateGuildTab(deps)
         local pane = Shared.CreatePanel(widgets, finder, 0, 0, 828, FINDER_HEIGHT)
         widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -14, 560):SetText("Find a Guild")
         widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 16, -38, 590)
-            :SetText("You're not in a guild. These are the guilds of players you met. Recruiting ones can be whispered with one click.")
+            :SetText("You're not in a guild. These are guilds you met whose members use GrudgeHyper. Recruiting ones can be whispered with one click.")
         widgets.CreateButton(pane, 180, "Show a Guild Example", wanted.ToggleDemo):SetPoint("RIGHT", pane, "RIGHT", -16, 0)
     end
 
