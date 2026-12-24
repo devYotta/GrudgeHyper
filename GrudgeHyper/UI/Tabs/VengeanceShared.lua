@@ -2,6 +2,7 @@
 -- Artwork, wording and tooltips shared by the Vengeance Hall sections.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Rules = ns.Theme, ns.VengeanceRules
 local S = Rules.SCORING
 
@@ -378,7 +379,7 @@ function Shared.CreateDossierActions(widgets, parent, width, deps, selected, par
     -- the enemy, or nil and the reason
     local function Enemy()
         local record = selected()
-        if not record then return nil, "Pick a player first." end
+        if not record then return nil, L("Pick a player first.") end
         local isEnemy, why = deps.grudges.CanAdd(record)
         if not isEnemy then return nil, why end
         return deps.wanted.GrudgeEnemy(record)
@@ -401,16 +402,16 @@ function Shared.CreateDossierActions(widgets, parent, width, deps, selected, par
     end
     local icons = ns.Icons.DOSSIER
     local group = Shared.CreateButtonGroup(widgets, parent, width, {
-        { label = "Pardon", icon = icons.pardon, onClick = pardon.onClick, tip = pardon.tip },
-        { label = "Pact Target", icon = icons.pact, onClick = function()
+        { label = L("Pardon"), icon = icons.pardon, onClick = pardon.onClick, tip = pardon.tip },
+        { label = L("Pact Target"), icon = icons.pact, onClick = function()
             local enemy = Enemy()
             if enemy then deps.pactNaming.Ask(enemy) end
-        end, tip = Tip(CanName, "Makes this player a target of your pact. You can change it at any time.") },
-        { label = "Guild Hunt", icon = icons.hunt, onClick = function()
+        end, tip = Tip(CanName, L("Makes this player a target of your pact. You can change it at any time.")) },
+        { label = L("Guild Hunt"), icon = icons.hunt, onClick = function()
             local enemy = Enemy()
             if enemy then deps.nominations.Ask(enemy) end
-        end, tip = Tip(CanHunt, "Puts this player on your guild's Hunt. You'll be asked first, because a nomination is final.") },
-    }, function() if not selected() then return "Pick a player first." end end)
+        end, tip = Tip(CanHunt, L("Puts this player on your guild's Hunt. You'll be asked first, because a nomination is final.")) },
+    }, function() if not selected() then return L("Pick a player first.") end end)
     function group.Update(canPardon)
         group.buttons[1]:SetUsable(canPardon)
         group.buttons[2]:SetUsable((CanName()))
@@ -439,35 +440,35 @@ end
 -- Wording and tooltips -------------------------------------------------------------------------------
 
 function Shared.ClockOrNever(timestamp)
-    return type(timestamp) == "number" and timestamp > 0 and Theme.Clock(timestamp) or "never"
+    return type(timestamp) == "number" and timestamp > 0 and Theme.Clock(timestamp) or L("never")
 end
 
 function Shared.ZoneOrUnknown(zone)
-    return type(zone) == "string" and zone ~= "" and zone or "unknown zone"
+    return type(zone) == "string" and zone ~= "" and zone or L("unknown zone")
 end
 
 function Shared.FillHelpTooltip(tooltip)
-    tooltip:SetText("|cfff0d394How Vengeance Points Work|r")
-    tooltip:AddLine("Vengeance Points (VP) only exist in GrudgeHyper. They have nothing to do with honor or any other reward from Blizzard.", 0.9, 0.85, 0.75, true)
-    tooltip:AddLine(string.format("+%d VP for an honorable kill. If it settles a Blood Debt you get +%d instead, and +%d for each debt settled (up to %d).",
+    tooltip:SetText(L("|cfff0d394How Vengeance Points Work|r"))
+    tooltip:AddLine(L("Vengeance Points (VP) only exist in GrudgeHyper. They have nothing to do with honor or any other reward from Blizzard."), 0.9, 0.85, 0.75, true)
+    tooltip:AddLine(L("+%d VP for an honorable kill. If it settles a Blood Debt you get +%d instead, and +%d for each debt settled (up to %d).",
         S.KILL, S.REVENGE_KILL, S.SETTLE_BONUS, S.MAX_SETTLE_BONUS_DEBTS), 0.8, 0.95, 0.6, true)
-    tooltip:AddLine(string.format("+%d VP extra the first time you beat someone.", S.FIRST_VICTORY_BONUS), 0.8, 0.95, 0.6, true)
-    tooltip:AddLine(string.format("-%d VP when another player kills you. You never lose more than %d to the same rival in 24 hours, or %d in a day, and you can't drop below 0.",
+    tooltip:AddLine(L("+%d VP extra the first time you beat someone.", S.FIRST_VICTORY_BONUS), 0.8, 0.95, 0.6, true)
+    tooltip:AddLine(L("-%d VP when another player kills you. You never lose more than %d to the same rival in 24 hours, or %d in a day, and you can't drop below 0.",
         S.DEATH_PENALTY, S.PENALTY_RIVAL_CAP, S.PENALTY_DAILY_CAP), 1, 0.6, 0.5, true)
-    tooltip:AddLine("Farming doesn't pay. Kill the same player again within an hour and you get half, then a quarter, then nothing.", 0.9, 0.9, 0.9, true)
-    tooltip:AddLine(string.format("After %d kills without revenge in a day, further ones pay half and no first-time extra. Revenge always pays in full.", S.FULL_KILLS_PER_DAY), 0.9, 0.9, 0.9, true)
-    tooltip:AddLine("A player owes you a Blood Debt when the death recap makes it clear they killed you. Kill them later to settle it.", 0.9, 0.9, 0.9, true)
+    tooltip:AddLine(L("Farming doesn't pay. Kill the same player again within an hour and you get half, then a quarter, then nothing."), 0.9, 0.9, 0.9, true)
+    tooltip:AddLine(L("After %d kills without revenge in a day, further ones pay half and no first-time extra. Revenge always pays in full.", S.FULL_KILLS_PER_DAY), 0.9, 0.9, 0.9, true)
+    tooltip:AddLine(L("A player owes you a Blood Debt when the death recap makes it clear they killed you. Kill them later to settle it."), 0.9, 0.9, 0.9, true)
 end
 
 function Shared.CreateRivalTooltip(identity)
     return function(row, tooltip)
         local item = row.item
         tooltip:SetText(identity.Display(item.displayKey, item.name, item.realm))
-        tooltip:AddLine(string.format("Status: %s  |  Title: %s", item.status ~= "" and item.status or "none", item.titleLabel), 1, 1, 1)
-        tooltip:AddLine(string.format("Your record: %s  |  Revenge kills: %d", ns.Util.Record(item.kills, item.deaths), item.revengeKills), 0.92, 0.76, 0.36)
-        tooltip:AddLine(string.format("Bounty: %d VP (%s)", item.activeValue, ns.Util.CountOf(item.activeCount, "open Blood Debt")), 1, 0.5, 0.4)
-        tooltip:AddLine("Nemesis score: " .. item.score, 0.8, 0.8, 0.8)
-        tooltip:AddLine("Last fight: " .. Shared.ClockOrNever(item.lastAt) .. " (" .. Shared.ZoneOrUnknown(item.zone) .. ")", 0.7, 0.7, 0.7)
-        tooltip:AddLine("Only you can see this.", 0.55, 0.55, 0.55)
+        tooltip:AddLine(L("Status: %s  |  Title: %s", Theme.Status(item.status), item.titleLabel), 1, 1, 1)
+        tooltip:AddLine(L("Your record: %s  |  Revenge kills: %d", ns.Util.Record(item.kills, item.deaths), item.revengeKills), 0.92, 0.76, 0.36)
+        tooltip:AddLine(L("Bounty: %d VP (%s)", item.activeValue, ns.Util.CountOf(item.activeCount, "open Blood Debt")), 1, 0.5, 0.4)
+        tooltip:AddLine(L("Nemesis score: %s", item.score), 0.8, 0.8, 0.8)
+        tooltip:AddLine(L("Last fight: %s (%s)", Shared.ClockOrNever(item.lastAt), Shared.ZoneOrUnknown(item.zone)), 0.7, 0.7, 0.7)
+        tooltip:AddLine(L("Only you can see this."), 0.55, 0.55, 0.55)
     end
 end

@@ -3,6 +3,7 @@
 -- Grudge List the user saw last, however long ago.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Shared = ns.Theme, ns.VengeanceUI
 
 local ROWS_PER_PAGE, ROW_HEIGHT, LEFT_WIDTH = 5, 66, 512
@@ -31,17 +32,18 @@ function ns.CreateHistoryEncounters(deps)
     end
 
     local function Profile(entry, gap)
-        return string.format("Level %s%s %s%s|r%s", tostring(EnemyLevel(entry) or "?"), gap, Theme.ClassColor(entry.class),
-            Theme.ClassName(entry.class) or "(class unknown)", entry.guild and ("  |cff40e659<" .. entry.guild .. ">|r") or "")
+        return L("Level %s%s %s%s|r%s", tostring(EnemyLevel(entry) or "?"), gap, Theme.ClassColor(entry.class),
+            Theme.ClassName(entry.class) or L("(class unknown)"), entry.guild and ("  |cff40e659<" .. entry.guild .. ">|r") or "")
     end
 
-    local function ShortRecord(tally) return string.format("|cffe8b85a%dK / %dD|r", tally.kills, tally.deaths) end
+    local function ShortRecord(tally) return "|cffe8b85a" .. Theme.Tally(tally.kills, tally.deaths) .. "|r" end
 
     -- "They killed you 2h ago", or nil when there was no fight.
     local function LastFight(tally)
         local killAt, deathAt = tonumber(tally.lastKillAt) or 0, tonumber(tally.lastDeathAt) or 0
         if killAt == 0 and deathAt == 0 then return nil end
-        return (deathAt > killAt and "killed you " or "you killed them ") .. Theme.Ago(clock.Now() - math.max(killAt, deathAt))
+        local ago = Theme.Ago(clock.Now() - math.max(killAt, deathAt))
+        return deathAt > killAt and L("killed you %s", ago) or L("you killed them %s", ago)
     end
 
     -- The most recently seen first. While the mouse is over an enemy they all keep their place, so that a click never hits
@@ -81,30 +83,30 @@ function ns.CreateHistoryEncounters(deps)
         local tally = players.Tally(key)
         tooltip:SetText(identity.Display(key, entry.name, entry.realm))
         tooltip:AddLine(Theme.LevelAndClass(EnemyLevel(entry), entry.class), 1, 1, 1)
-        if entry.guild then tooltip:AddLine("Guild: <" .. entry.guild .. ">", 0.25, 0.9, 0.35) end
-        if item.hunted then tooltip:AddLine("On your guild's Hunt", 0.36, 0.90, 0.52) end
-        if item.pactTarget then tooltip:AddLine("Target of your pact", 0.72, 0.50, 1.00) end
-        tooltip:AddLine(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
-        tooltip:AddLine("Your record: " .. ns.Util.Record(tally.kills, tally.deaths), 0.92, 0.76, 0.36)
-        if tally.lastKillAt then tooltip:AddLine("You last killed them: " .. Theme.Clock(tally.lastKillAt), 0.64, 0.90, 0.21) end
-        if tally.lastDeathAt then tooltip:AddLine("They last killed you: " .. Theme.Clock(tally.lastDeathAt), 1, 0.45, 0.35) end
+        if entry.guild then tooltip:AddLine(L("Guild: <%s>", entry.guild), 0.25, 0.9, 0.35) end
+        if item.hunted then tooltip:AddLine(L("On your guild's Hunt"), 0.36, 0.90, 0.52) end
+        if item.pactTarget then tooltip:AddLine(L("Target of your pact"), 0.72, 0.50, 1.00) end
+        tooltip:AddLine(L("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Your record: %s", ns.Util.Record(tally.kills, tally.deaths)), 0.92, 0.76, 0.36)
+        if tally.lastKillAt then tooltip:AddLine(L("You last killed them: %s", Theme.Clock(tally.lastKillAt)), 0.64, 0.90, 0.21) end
+        if tally.lastDeathAt then tooltip:AddLine(L("They last killed you: %s", Theme.Clock(tally.lastDeathAt)), 1, 0.45, 0.35) end
         if item.debts > 0 then
-            tooltip:AddLine(string.format("Bounty: %d VP (%s)", item.bounty, ns.Util.CountOf(item.debts, "open Blood Debt")), 1, 0.45, 0.35)
+            tooltip:AddLine(L("Bounty: %d VP (%s)", item.bounty, ns.Util.CountOf(item.debts, "open Blood Debt")), 1, 0.45, 0.35)
         end
         if item.grudge and item.grudge.note and item.grudge.note ~= "" then
-            tooltip:AddLine("Reason: " .. item.grudge.note, 1, 0.85, 0.35, true)
+            tooltip:AddLine(L("Reason: %s", item.grudge.note), 1, 0.85, 0.35, true)
         end
-        tooltip:AddLine("How you noticed them: " .. Theme.Source(entry.lastSource), 0.55, 0.85, 1.0)
-        tooltip:AddLine("Zone: " .. Theme.ZoneName(entry.zone), 0.8, 0.8, 0.8)
-        if entry.layerId then tooltip:AddLine("Layer ID: " .. entry.layerId, 0.8, 0.8, 0.8) end
-        if entry.firstSeen then tooltip:AddLine("First seen: " .. Theme.Clock(entry.firstSeen), 0.7, 0.7, 0.7) end
-        tooltip:AddLine("Last seen: " .. Theme.Clock(entry.lastSeen), 0.7, 0.7, 0.7)
+        tooltip:AddLine(L("How you noticed them: %s", Theme.Source(entry.lastSource)), 0.55, 0.85, 1.0)
+        tooltip:AddLine(L("Zone: %s", Theme.ZoneName(entry.zone)), 0.8, 0.8, 0.8)
+        if entry.layerId then tooltip:AddLine(L("Layer ID: %s", entry.layerId), 0.8, 0.8, 0.8) end
+        if entry.firstSeen then tooltip:AddLine(L("First seen: %s", Theme.Clock(entry.firstSeen)), 0.7, 0.7, 0.7) end
+        tooltip:AddLine(L("Last seen: %s", Theme.Clock(entry.lastSeen)), 0.7, 0.7, 0.7)
     end
 
     -- The button only shows while the mouse is over an enemy who can be added. It takes the place of the texts on the right.
     local function AddGrudgeButton(row)
         local group = Shared.CreateButtonGroup(widgets, row, BUTTON_WIDTH, { {
-            label = "Add to Grudge", icon = ns.Icons.RECAPS.grudge, onClick = function() deps.dialogs.GrudgeNote(row.item.entry) end,
+            label = L("Add to Grudge"), icon = ns.Icons.RECAPS.grudge, onClick = function() deps.dialogs.GrudgeNote(row.item.entry) end,
         } }, nil, BUTTON_SIZE)
         local button = group.buttons[1]
         group:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -152,14 +154,14 @@ function ns.CreateHistoryEncounters(deps)
         item.canAdd = not item.grudge and (grudges.CanAdd(entry))
         ns.Icons.ApplyClass(row.icon, entry.class)
         row.name:SetText(string.format("%s%s%s%s  %s[%s]|r", identity.Display(key, entry.name, entry.realm),
-            item.grudge and " |cffff6655[GRUDGE]|r" or "", item.hunted and " |cff5ce685[THE HUNT]|r" or "",
-            item.pactTarget and " |cffb880ff[PACT]|r" or "", tier.color, tier.label))
+            item.grudge and L(" |cffff6655[GRUDGE]|r") or "", item.hunted and L(" |cff5ce685[THE HUNT]|r") or "",
+            item.pactTarget and L(" |cffb880ff[PACT]|r") or "", tier.color, tier.label))
         row.age:SetText(Theme.Ago(clock.Now() - (entry.lastSeen or clock.Now())))
         row.profile:SetText(Profile(entry, LevelGap(entry)))
         row.record:SetText(ShortRecord(tally))
         local fight = LastFight(tally)
         row.place:SetText(Theme.ZoneName(entry.zone) .. (fight and "  |  " .. fight or ""))
-        row.remark:SetText(item.debts > 0 and string.format("|cffff6655%s, %d VP|r", ns.Util.CountOf(item.debts, "Blood Debt"), item.bounty)
+        row.remark:SetText(item.debts > 0 and L("|cffff6655%s, %d VP|r", ns.Util.CountOf(item.debts, "Blood Debt"), item.bounty)
             or "|cff9c907a" .. Theme.Source(entry.lastSource) .. "|r")
     end
 
@@ -178,7 +180,7 @@ function ns.CreateHistoryEncounters(deps)
     end
 
     local function BuildEnemies()
-        Shared.CreateHeading(widgets, frame, 0, 0, LEFT_WIDTH, "ENEMIES ENCOUNTERED")
+        Shared.CreateHeading(widgets, frame, 0, 0, LEFT_WIDTH, L("ENEMIES ENCOUNTERED"))
         local inset = Shared.CreatePanel(widgets, frame, 0, -32, LEFT_WIDTH, 378)
         empty = widgets.CreateWrappedText(inset, "GameFontDisableSmall", 14, -14, LEFT_WIDTH - 28)
         rows = {}
@@ -198,11 +200,11 @@ function ns.CreateHistoryEncounters(deps)
         local entry, key = row.item.entry, identity.DisplayKey(row.item.entry)
         local tally = players.Tally(key)
         tooltip:SetText(identity.Display(key, entry.name, entry.realm))
-        tooltip:AddLine("Last seen: " .. Theme.Clock(row.item.at), 0.9, 0.9, 0.9)
-        tooltip:AddLine("Zone: " .. Theme.ZoneName(row.item.zone), 0.8, 0.8, 0.8)
-        tooltip:AddLine("Your record: " .. ns.Util.Record(tally.kills, tally.deaths), 0.92, 0.76, 0.36)
-        if entry.note and entry.note ~= "" then tooltip:AddLine("Reason: " .. entry.note, 1, 0.85, 0.35, true) end
-        tooltip:AddLine("Click to open their dossier.", 0.6, 0.6, 0.6)
+        tooltip:AddLine(L("Last seen: %s", Theme.Clock(row.item.at)), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Zone: %s", Theme.ZoneName(row.item.zone)), 0.8, 0.8, 0.8)
+        tooltip:AddLine(L("Your record: %s", ns.Util.Record(tally.kills, tally.deaths)), 0.92, 0.76, 0.36)
+        if entry.note and entry.note ~= "" then tooltip:AddLine(L("Reason: %s", entry.note), 1, 0.85, 0.35, true) end
+        tooltip:AddLine(L("Click to open their dossier."), 0.6, 0.6, 0.6)
     end
 
     local function CreateSeenRow(parent, index)
@@ -243,10 +245,10 @@ function ns.CreateHistoryEncounters(deps)
     end
 
     local function BuildLastSeen()
-        Shared.CreateHeading(widgets, frame, RIGHT_X, 0, RIGHT_WIDTH, "LAST SEEN GRUDGES")
+        Shared.CreateHeading(widgets, frame, RIGHT_X, 0, RIGHT_WIDTH, L("LAST SEEN GRUDGES"))
         local inset = Shared.CreatePanel(widgets, frame, RIGHT_X, -32, RIGHT_WIDTH, 378)
         seenEmpty = widgets.CreateWrappedText(inset, "GameFontDisableSmall", 14, -14, RIGHT_WIDTH - 28)
-        seenEmpty:SetText("Your Grudge List is empty. The players on it you saw last will show up here, however long ago it was.")
+        seenEmpty:SetText(L("Your Grudge List is empty. The players on it you saw last will show up here, however long ago it was."))
         seenRows = {}
         for i = 1, LAST_SEEN_ROWS do seenRows[i] = CreateSeenRow(inset, i) end
     end
@@ -270,11 +272,10 @@ function ns.CreateHistoryEncounters(deps)
             if item.grudge then listed = listed + 1 end
             if item.debts > 0 then owing = owing + 1 end
         end
-        local memory = string.format("%g min", deps.settings.Number("historyRetentionSeconds") / 60)
-        summary = { string.format("%s seen in the last %s", ns.Util.CountOf(#items, "enemy", "enemies"), memory),
-            string.format("On your Grudge List: %d  |  Owing you a Blood Debt: %d", listed, owing) }
-        empty:SetText("Nobody around right now. Enemy players show up here when you see their nameplate, target them or move your mouse over them. They stay for "
-            .. memory .. ". You can change that time in Settings.")
+        local memory = L("%g min", deps.settings.Number("historyRetentionSeconds") / 60)
+        summary = { L("%s seen in the last %s", ns.Util.CountOf(#items, "enemy", "enemies"), memory),
+            L("On your Grudge List: %d  |  Owing you a Blood Debt: %d", listed, owing) }
+        empty:SetText(L("Nobody around right now. Enemy players show up here when you see their nameplate, target them or move your mouse over them. They stay for %s. You can change that time in Settings.", memory))
         ShowEnemies()
         ShowLastSeen()
     end
@@ -284,7 +285,7 @@ function ns.CreateHistoryEncounters(deps)
 
     function page.StatusLine()
         local lifetime, paused = deps.servers.Stats(), deps.environment.PauseReason()
-        return (paused and ("|cffff8844Tracking paused (" .. paused .. ")|r  ") or "") .. string.format("Ruleset: %s  |  Lifetime record: %s",
+        return (paused and (L("|cffff8844Tracking paused (%s)|r  ", paused)) or "") .. L("Ruleset: %s  |  Lifetime record: %s",
             deps.servers.ActiveKey(), ns.Util.Record(lifetime.totalKills, lifetime.totalDeaths))
     end
 

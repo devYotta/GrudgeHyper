@@ -3,6 +3,8 @@
 -- cooldowns and the list of targets follow from these alone, so all members reach the same result. No WoW API here.
 local _, ns = ...
 
+local L = ns.L
+
 local WireFormat, GuildBoard = ns.WireFormat, ns.GuildBoard
 
 local PactBoard = {
@@ -157,7 +159,7 @@ end
 -- Targets --------------------------------------------------------------------------------------------
 
 -- Why an enemy is a target. Only the number is sent, so nobody can write something else.
-PactBoard.REASONS = { "Camps the same place", "Kills low levels", "Killed me many times", "Attacks with a group" }
+PactBoard.REASONS = { L.Mark("Camps the same place"), L.Mark("Kills low levels"), L.Mark("Killed me many times"), L.Mark("Attacks with a group") }
 
 --- One of these reasons, or "" for any other text.
 function PactBoard.ReadReason(text)

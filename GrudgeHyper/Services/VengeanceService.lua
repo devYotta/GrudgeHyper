@@ -4,6 +4,7 @@
 -- so a failure here cannot affect kill or death recording.
 local _, ns = ...
 
+local L = ns.L
 local Rules = ns.VengeanceRules
 local S, LIMITS = Rules.SCORING, Rules.LIMITS
 local Util = ns.Util
@@ -45,7 +46,7 @@ function ns.CreateVengeanceService(deps)
         pendingRanks = {}
         for _, rank in ipairs(ranks) do
             repo.AddLedger(state, { type = "RANK_REACHED", rank = rank.id, name = rank.label })
-            bus.Publish(ns.Events.TOAST, "New rank: " .. rank.label, "You earned the " .. rank.seal .. ".", rank.rgb, "rank", rank.id)
+            bus.Publish(ns.Events.TOAST, L("New rank: %s", rank.label), L("You earned the %s.", rank.seal), rank.rgb, "rank", rank.id)
             bus.Publish(ns.Events.RANK_REACHED, rank)
         end
         bus.Publish(ns.Events.VENGEANCE_CHANGED)
@@ -283,7 +284,7 @@ function ns.CreateVengeanceService(deps)
             debt = debt.id, deathEvent = event.id, zone = death.zone, char = death.characterFullName,
         })
         progress.AfterDeath(state, now, ApplyVP)
-        bus.Publish(ns.Events.TOAST, "New Blood Debt", DisplayName(rival) .. " is now Wanted.", DEBT_RGB, "debt")
+        bus.Publish(ns.Events.TOAST, L("New Blood Debt"), L("%s is now Wanted.", DisplayName(rival)), DEBT_RGB, "debt")
         Finish(state)
     end
 
@@ -360,7 +361,7 @@ function ns.CreateVengeanceService(deps)
         })
         progress.AfterPardon(state)
         Finish(state)
-        log.Printf("You pardoned %s (%s). Mercy earns no Vengeance Points.", DisplayName(rival), Util.CountOf(#debts, "Blood Debt"))
+        log.Print(L("You pardoned %s (%s). Mercy earns no Vengeance Points.", DisplayName(rival), Util.CountOf(#debts, "Blood Debt")))
         return true
     end
 
@@ -376,7 +377,7 @@ function ns.CreateVengeanceService(deps)
         repo.Reset()
         vengeance.Prepare()
         bus.Publish(ns.Events.VENGEANCE_CHANGED)
-        log.Printf("Your Vengeance Hall on %s starts over.", servers.ActiveKey())
+        log.Print(L("Your Vengeance Hall on %s starts over.", servers.ActiveKey()))
     end
 
     --- Empties the Chronicle only; counters, ranks and achievements are untouched.
@@ -385,21 +386,21 @@ function ns.CreateVengeanceService(deps)
         if state then
             state.ledger = {}
             bus.Publish(ns.Events.VENGEANCE_CHANGED)
-            log.Print("Chronicle cleared. Your rank and progress are untouched.")
+            log.Print(L("Chronicle cleared. Your rank and progress are untouched."))
         end
     end
 
     function vengeance.PrintSummary()
         local state = repo.State()
         if not state then
-            log.Print("The Vengeance Hall is still loading. Try again in a moment.")
+            log.Print(L("The Vengeance Hall is still loading. Try again in a moment."))
             return
         end
         local profile, rank = state.profile, (Rules.RankFor(state.profile.points))
-        log.Printf("Vengeance Hall (%s): %s%s|r with %d VP. %s, %s, %s still open.",
+        log.Print(L("Vengeance Hall (%s): %s%s|r with %d VP. %s, %s, %s still open.",
             servers.ActiveKey(), rank.color, rank.label, profile.points,
             ns.Util.Record(profile.stats.kills, profile.stats.deaths),
-            Util.CountOf(profile.stats.revengeKills, "revenge kill"), Util.CountOf(repo.CountActiveDebts(state), "Blood Debt"))
+            Util.CountOf(profile.stats.revengeKills, "revenge kill"), Util.CountOf(repo.CountActiveDebts(state), "Blood Debt")))
     end
 
     -- Highest priority: the kill banner and the UI read what is written here.

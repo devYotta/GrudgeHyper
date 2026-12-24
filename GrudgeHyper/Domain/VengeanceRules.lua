@@ -3,6 +3,7 @@
 -- them. Vengeance Points (VP) are a local, cosmetic addon score. No events, frames or saved data here.
 local _, ns = ...
 
+local L = ns.L
 local Rules = {}
 ns.VengeanceRules = Rules
 
@@ -64,13 +65,13 @@ Rules.CLASSES = { "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAM
 -- Ranks (derived from CURRENT VP; highest rank ever reached is stored separately)
 -- ----------------------------------------------------------------------------
 Rules.RANKS = {
-    { id = "OUTCAST",       label = "Unproven",      min = 0,    color = "|cff9ca3af", rgb = { 0.61, 0.64, 0.69 }, seal = "Ashen Mark" },
-    { id = "BLOODIED",      label = "Bloodied",      min = 100,  color = "|cffe07a5f", rgb = { 0.88, 0.48, 0.37 }, seal = "Crimson Mark" },
-    { id = "AVENGER",       label = "Avenger",       min = 350,  color = "|cffd9534f", rgb = { 0.85, 0.33, 0.31 }, seal = "Iron Sigil" },
-    { id = "RAVAGER",       label = "Ravager",       min = 900,  color = "|cffcd7f32", rgb = { 0.80, 0.50, 0.20 }, seal = "Bronze Sigil" },
-    { id = "WARLORD",       label = "Warlord",       min = 2000, color = "|cffc0c7d1", rgb = { 0.75, 0.78, 0.82 }, seal = "Silver Sigil" },
-    { id = "EXECUTIONER",   label = "Executioner",   min = 4500, color = "|cfff0c24b", rgb = { 0.94, 0.76, 0.29 }, seal = "Gilded Sigil" },
-    { id = "LIVING_LEGEND", label = "Living Legend", min = 9000, color = "|cffffe08a", rgb = { 1.00, 0.88, 0.54 }, seal = "Crowned Sigil" },
+    { id = "OUTCAST",       label = L("Unproven"),      min = 0,    color = "|cff9ca3af", rgb = { 0.61, 0.64, 0.69 }, seal = L("Ashen Mark") },
+    { id = "BLOODIED",      label = L("Bloodied"),      min = 100,  color = "|cffe07a5f", rgb = { 0.88, 0.48, 0.37 }, seal = L("Crimson Mark") },
+    { id = "AVENGER",       label = L("Avenger"),       min = 350,  color = "|cffd9534f", rgb = { 0.85, 0.33, 0.31 }, seal = L("Iron Sigil") },
+    { id = "RAVAGER",       label = L("Ravager"),       min = 900,  color = "|cffcd7f32", rgb = { 0.80, 0.50, 0.20 }, seal = L("Bronze Sigil") },
+    { id = "WARLORD",       label = L("Warlord"),       min = 2000, color = "|cffc0c7d1", rgb = { 0.75, 0.78, 0.82 }, seal = L("Silver Sigil") },
+    { id = "EXECUTIONER",   label = L("Executioner"),   min = 4500, color = "|cfff0c24b", rgb = { 0.94, 0.76, 0.29 }, seal = L("Gilded Sigil") },
+    { id = "LIVING_LEGEND", label = L("Living Legend"), min = 9000, color = "|cffffe08a", rgb = { 1.00, 0.88, 0.54 }, seal = L("Crowned Sigil") },
 }
 
 -- ----------------------------------------------------------------------------
@@ -79,28 +80,28 @@ Rules.RANKS = {
 -- Add new ones at the end: profiles sent to other players rely on the order.
 -- ----------------------------------------------------------------------------
 Rules.ACHIEVEMENTS = {
-    { id = "FIRST_BLOOD",         title = "First Blood",         desc = "Get your first honorable kill.",                metric = "kills",         target = 1,   epithet = "the Blooded" },
-    { id = "PAYBACK",             title = "Payback",             desc = "Settle your first Blood Debt.",                 metric = "settledDebts",  target = 1,   epithet = "the Vengeful" },
-    { id = "UNFINISHED_BUSINESS", title = "Unfinished Business", desc = "Settle 5 Blood Debts.",                         metric = "settledDebts",  target = 5,   epithet = "Debt Collector" },
-    { id = "NEMESIS_HUNTER",      title = "Nemesis Hunter",      desc = "Kill the same rival 5 times.",                  metric = "maxRivalKills", target = 5,   epithet = "Nemesis Hunter" },
-    { id = "PERSISTENT_GRUDGE",   title = "Persistent Grudge",   desc = "Fight the same rival on 5 different days.",     metric = "maxRivalDays",  target = 5,   epithet = "the Unforgiving" },
-    { id = "NO_MERCY",            title = "No Mercy",            desc = "Get 10 revenge kills.",                         metric = "revengeKills",  target = 10,  epithet = "the Merciless" },
-    { id = "THE_REAPER",          title = "The Reaper",          desc = "Get 100 honorable kills.",                      metric = "kills",         target = 100, epithet = "the Reaper" },
-    { id = "DOUBLE_PAYBACK",      title = "Double Payback",      desc = "Get 2 revenge kills in a row.",                 metric = "bestStreak",    target = 2,   epithet = "Twice-Avenged" },
-    { id = "RELENTLESS",          title = "Relentless",          desc = "Get 3 revenge kills in a row.",                 metric = "bestStreak",    target = 3,   epithet = "the Relentless" },
-    { id = "NEMESIS_BREAKER",     title = "Nemesis Breaker",     desc = "Get 5 revenge kills in a row.",                 metric = "bestStreak",    target = 5,   epithet = "Nemesis Breaker" },
-    { id = "THE_MERCIFUL",        title = "The Merciful",        desc = "Pardon " .. Rules.MERCIFUL_COUNT .. " Blood Debts.", metric = "pardonedDebts", target = Rules.MERCIFUL_COUNT, epithet = "the Merciful" },
-    { id = "GIANT_SLAYER",        title = "Giant Slayer",        desc = "Take revenge on a player " .. Rules.GIANT_LEVEL_GAP .. " or more levels above you.", metric = "giantRevenges", target = 1, epithet = "Giant Slayer" },
-    { id = "GUILD_GRIEVANCE",     title = "Guild Grievance",     desc = "Take revenge on 3 members of the same guild.",  metric = "maxGuildRevenge", target = 3,  epithet = "Guild Hunter" },
-    { id = "GUILD_WAR",           title = "Guild War",           desc = "Take revenge on 5 members of the same guild.",  metric = "maxGuildRevenge", target = 5,  epithet = "the Warbringer" },
-    { id = "GUILD_BREAKER",       title = "Guild Breaker",       desc = "Take revenge on 10 members of the same guild.", metric = "maxGuildRevenge", target = 10, epithet = "Guild Breaker" },
-    { id = "AGAINST_ALL_ODDS",    title = "Against All Odds",    desc = "Take revenge while 3 or more players are attacking you.", metric = "maxRevengeAttackers", target = 3, epithet = "the Unbowed" },
-    { id = "CLASS_DISMISSED",     title = "Class Dismissed",     desc = "Take revenge on every class.",                  metric = "revengeClasses",  target = #Rules.CLASSES, epithet = "Bane of All" },
-    { id = "EVEN_SCORE",          title = "Even the Score",      desc = "Catch up with a rival who was " .. Rules.COMEBACK_DEFICIT .. " or more kills ahead.", metric = "comebacks", target = 1, epithet = "the Undaunted" },
-    { id = "RED_HARVEST",         title = "Red Harvest",         desc = "Get 500 honorable kills.",                      metric = "kills",         target = 500, epithet = "the Dreaded" },
-    { id = "DEATHS_EQUAL",        title = "Death's Equal",       desc = "Get 1,000 honorable kills.",                    metric = "kills",         target = 1000, epithet = "Death's Equal" },
-    { id = "LONG_MEMORY",         title = "Long Memory",         desc = "Get 50 revenge kills.",                         metric = "revengeKills",  target = 50,  epithet = "the Unforgetting" },
-    { id = "VENGEANCE_INCARNATE", title = "Vengeance Incarnate", desc = "Get 100 revenge kills.",                        metric = "revengeKills",  target = 100, epithet = "Vengeance Incarnate" },
+    { id = "FIRST_BLOOD",         title = L("First Blood"),         desc = L("Get your first honorable kill."),                metric = "kills",         target = 1,   epithet = L("the Blooded") },
+    { id = "PAYBACK",             title = L("Payback"),             desc = L("Settle your first Blood Debt."),                 metric = "settledDebts",  target = 1,   epithet = L("the Vengeful") },
+    { id = "UNFINISHED_BUSINESS", title = L("Unfinished Business"), desc = L("Settle 5 Blood Debts."),                         metric = "settledDebts",  target = 5,   epithet = L("Debt Collector") },
+    { id = "NEMESIS_HUNTER",      title = L("Nemesis Hunter"),      desc = L("Kill the same rival 5 times."),                  metric = "maxRivalKills", target = 5,   epithet = L("Nemesis Hunter") },
+    { id = "PERSISTENT_GRUDGE",   title = L("Persistent Grudge"),   desc = L("Fight the same rival on 5 different days."),     metric = "maxRivalDays",  target = 5,   epithet = L("the Unforgiving") },
+    { id = "NO_MERCY",            title = L("No Mercy"),            desc = L("Get 10 revenge kills."),                         metric = "revengeKills",  target = 10,  epithet = L("the Merciless") },
+    { id = "THE_REAPER",          title = L("The Reaper"),          desc = L("Get 100 honorable kills."),                      metric = "kills",         target = 100, epithet = L("the Reaper") },
+    { id = "DOUBLE_PAYBACK",      title = L("Double Payback"),      desc = L("Get 2 revenge kills in a row."),                 metric = "bestStreak",    target = 2,   epithet = "Twice-Avenged" },
+    { id = "RELENTLESS",          title = L("Relentless"),          desc = L("Get 3 revenge kills in a row."),                 metric = "bestStreak",    target = 3,   epithet = L("the Relentless") },
+    { id = "NEMESIS_BREAKER",     title = L("Nemesis Breaker"),     desc = L("Get 5 revenge kills in a row."),                 metric = "bestStreak",    target = 5,   epithet = L("Nemesis Breaker") },
+    { id = "THE_MERCIFUL",        title = L("The Merciful"),        desc = L("Pardon %s Blood Debts.", Rules.MERCIFUL_COUNT), metric = "pardonedDebts", target = Rules.MERCIFUL_COUNT, epithet = L("the Merciful") },
+    { id = "GIANT_SLAYER",        title = L("Giant Slayer"),        desc = L("Take revenge on a player %s or more levels above you.", Rules.GIANT_LEVEL_GAP), metric = "giantRevenges", target = 1, epithet = L("Giant Slayer") },
+    { id = "GUILD_GRIEVANCE",     title = L("Guild Grievance"),     desc = L("Take revenge on 3 members of the same guild."),  metric = "maxGuildRevenge", target = 3,  epithet = L("Guild Hunter") },
+    { id = "GUILD_WAR",           title = L("Guild War"),           desc = L("Take revenge on 5 members of the same guild."),  metric = "maxGuildRevenge", target = 5,  epithet = L("the Warbringer") },
+    { id = "GUILD_BREAKER",       title = L("Guild Breaker"),       desc = L("Take revenge on 10 members of the same guild."), metric = "maxGuildRevenge", target = 10, epithet = L("Guild Breaker") },
+    { id = "AGAINST_ALL_ODDS",    title = L("Against All Odds"),    desc = L("Take revenge while 3 or more players are attacking you."), metric = "maxRevengeAttackers", target = 3, epithet = L("the Unbowed") },
+    { id = "CLASS_DISMISSED",     title = L("Class Dismissed"),     desc = L("Take revenge on every class."),                  metric = "revengeClasses",  target = #Rules.CLASSES, epithet = L("Bane of All") },
+    { id = "EVEN_SCORE",          title = L("Even the Score"),      desc = L("Catch up with a rival who was %s or more kills ahead.", Rules.COMEBACK_DEFICIT), metric = "comebacks", target = 1, epithet = L("the Undaunted") },
+    { id = "RED_HARVEST",         title = L("Red Harvest"),         desc = L("Get 500 honorable kills."),                      metric = "kills",         target = 500, epithet = L("the Dreaded") },
+    { id = "DEATHS_EQUAL",        title = L("Death's Equal"),       desc = L("Get 1,000 honorable kills."),                    metric = "kills",         target = 1000, epithet = L("Death's Equal") },
+    { id = "LONG_MEMORY",         title = L("Long Memory"),         desc = L("Get 50 revenge kills."),                         metric = "revengeKills",  target = 50,  epithet = L("the Unforgetting") },
+    { id = "VENGEANCE_INCARNATE", title = L("Vengeance Incarnate"), desc = L("Get 100 revenge kills."),                        metric = "revengeKills",  target = 100, epithet = L("Vengeance Incarnate") },
 }
 
 -- ----------------------------------------------------------------------------
@@ -108,19 +109,19 @@ Rules.ACHIEVEMENTS = {
 -- A deterministic rotation picks 3 of each pool per period.
 -- ----------------------------------------------------------------------------
 Rules.DAILY_POOL = {
-    { id = "D_KILLS3",    title = "Get 3 honorable kills",    metric = "kills",          target = 3, reward = 5 },
-    { id = "D_SETTLE1",   title = "Settle a Blood Debt",      metric = "settled",        target = 1, reward = 5 },
-    { id = "D_DISTINCT3", title = "Kill 3 different players", metric = "distinctRivals", target = 3, reward = 5 },
-    { id = "D_KNOWN1",    title = "Kill a known rival",       metric = "knownKills",     target = 1, reward = 5 },
-    { id = "D_KILLS5",    title = "Get 5 honorable kills",    metric = "kills",          target = 5, reward = 8 },
+    { id = "D_KILLS3",    title = L("Get 3 honorable kills"),    metric = "kills",          target = 3, reward = 5 },
+    { id = "D_SETTLE1",   title = L("Settle a Blood Debt"),      metric = "settled",        target = 1, reward = 5 },
+    { id = "D_DISTINCT3", title = L("Kill 3 different players"), metric = "distinctRivals", target = 3, reward = 5 },
+    { id = "D_KNOWN1",    title = L("Kill a known rival"),       metric = "knownKills",     target = 1, reward = 5 },
+    { id = "D_KILLS5",    title = L("Get 5 honorable kills"),    metric = "kills",          target = 5, reward = 8 },
 }
 
 Rules.WEEKLY_POOL = {
-    { id = "W_SETTLE3",   title = "Settle 3 Blood Debts",      metric = "settled",        target = 3,   reward = 30 },
-    { id = "W_VP100",     title = "Earn 100 Vengeance Points", metric = "vp",             target = 100, reward = 30 },
-    { id = "W_DISTINCT5", title = "Kill 5 different players", metric = "distinctRivals", target = 5,   reward = 30 },
-    { id = "W_REVENGE3",  title = "Get 3 revenge kills",       metric = "revengeKills",   target = 3,   reward = 30 },
-    { id = "W_DAYS3",     title = "Fight on 3 different days", metric = "days",           target = 3,   reward = 20 },
+    { id = "W_SETTLE3",   title = L("Settle 3 Blood Debts"),      metric = "settled",        target = 3,   reward = 30 },
+    { id = "W_VP100",     title = L("Earn 100 Vengeance Points"), metric = "vp",             target = 100, reward = 30 },
+    { id = "W_DISTINCT5", title = L("Kill 5 different players"), metric = "distinctRivals", target = 5,   reward = 30 },
+    { id = "W_REVENGE3",  title = L("Get 3 revenge kills"),       metric = "revengeKills",   target = 3,   reward = 30 },
+    { id = "W_DAYS3",     title = L("Fight on 3 different days"), metric = "days",           target = 3,   reward = 20 },
 }
 
 -- ----------------------------------------------------------------------------
@@ -172,15 +173,15 @@ end
 function Rules.NemesisTitle(kills, deaths, activeDebts)
     local interactions = kills + deaths
     if interactions >= N.ETERNAL_INTERACTIONS then
-        return "ETERNAL", "Eternal Enemy"
+        return "ETERNAL", L("Eternal Enemy")
     elseif deaths >= N.ARCH_DEATHS then
-        return "ARCH", "Arch-Nemesis"
+        return "ARCH", L("Arch-Nemesis")
     elseif interactions >= N.BLOOD_RIVAL_INTERACTIONS then
-        return "BLOOD", "Blood Rival"
+        return "BLOOD", L("Blood Rival")
     elseif activeDebts > 0 then
-        return "WANTED", "New Rival"
+        return "WANTED", L("New Rival")
     end
-    return "", "Unranked"
+    return "", L("Unranked")
 end
 
 --- "WANTED" | "NEMESIS" | "AVENGED" | "PARDONED" | ""

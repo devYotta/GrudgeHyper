@@ -3,6 +3,7 @@
 -- The rules are in Domain/GuildBoard.lua, sending and storing in Services/GuildSyncService.lua.
 local _, ns = ...
 
+local L = ns.L
 local GuildBoard = ns.GuildBoard
 local JOIN_DELAY = 3 -- until every member has stored the kill
 local WITNESS_DELAY, WITNESS_SPREAD, WITNESSES = 5, 15, 2 -- two witnesses are enough, so the others stay silent
@@ -19,26 +20,26 @@ function ns.CreateWantedService(deps)
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
 
     local function Say(text)
-        log.Print((repo.IsDemo() and "|cff9c907a(Demo)|r " or "") .. text)
+        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
     end
 
     -- Why a nomination or kill did not work. subject: the enemy's name.
     local function Explain(reason, detail, subject)
-        if reason == "noguild" then return "You need to be in a guild for this." end
-        if reason == "off" then return "Guild sharing is off. You can turn it on in the Guild Vendetta tab." end
-        if reason == "listed" then return string.format("%s is already on the list. %s nominated them.", subject, detail) end
-        if reason == "killed" then return string.format("Your guild already killed %s this month. You can nominate them again next month.", subject) end
-        if reason == "active" then return string.format("You can have one nomination at a time, and yours is %s.", detail) end
+        if reason == "noguild" then return L("You need to be in a guild for this.") end
+        if reason == "off" then return L("Guild sharing is off. You can turn it on in the Guild Vendetta tab.") end
+        if reason == "listed" then return L("%s is already on the list. %s nominated them.", subject, detail) end
+        if reason == "killed" then return L("Your guild already killed %s this month. You can nominate them again next month.", subject) end
+        if reason == "active" then return L("You can have one nomination at a time, and yours is %s.", detail) end
         if reason == "limit" then
-            return string.format("You've used your %d nominations this week. You get new ones at the weekly reset.", GuildBoard.NOMINATIONS_PER_WEEK)
+            return L("You've used your %d nominations this week. You get new ones at the weekly reset.", GuildBoard.NOMINATIONS_PER_WEEK)
         end
-        if reason == "unlisted" then return string.format("%s is no longer on The Hunt.", subject) end
+        if reason == "unlisted" then return L("%s is no longer on The Hunt.", subject) end
         if reason == "closed" then
             local _, count, blocked = sync.Status()
-            if blocked then return "Guild features are paused: " .. blocked .. "." end
+            if blocked then return L("Guild features are paused: %s.", blocked) end
             return sync.MissingText(count)
         end
-        return "That didn't work. Please try again."
+        return L("That didn't work. Please try again.")
     end
 
     -- For an event that fewer than 3 members stored. Meanwhile somebody else may have been faster.
@@ -90,12 +91,12 @@ function ns.CreateWantedService(deps)
     --- enemy: { name = "First Surname", class, level }
     local function Nominate(enemy)
         local isSent, reason, detail = sync.Send("NOMINATE", { enemy.name, enemy.class, enemy.level or 0 }, function(isStored, copies, event)
-            if not isStored then Say(string.format("%s wasn't nominated. %s", enemy.name, ExplainFailure(event, copies, enemy.name))) end
+            if not isStored then Say(L("%s wasn't nominated. %s", enemy.name, ExplainFailure(event, copies, enemy.name))) end
         end)
         if not isSent then
             Say(Explain(reason, detail, enemy.name))
         elseif not repo.IsDemo() then
-            Say(string.format("Asking your guildmates to record your nomination of %s...", enemy.name))
+            Say(L("Asking your guildmates to record your nomination of %s...", enemy.name))
         end
         return isSent
     end
@@ -131,12 +132,12 @@ function ns.CreateWantedService(deps)
     --- The targeted enemy player as { name, class, level }, or nil after saying why not.
     function wanted.TargetEnemy()
         if not units.IsOpposingPlayer("target") then
-            Say("Target a player of the enemy faction first.")
+            Say(L("Target a player of the enemy faction first."))
             return nil
         end
         local name = units.FullName("target")
         if not name then
-            Say("The game hides who that is right now. Try again in a moment.")
+            Say(L("The game hides who that is right now. Try again in a moment."))
             return nil
         end
         local class, level = units.Metadata("target")
@@ -189,7 +190,7 @@ function ns.CreateWantedService(deps)
         answeredCall = nil
         if not entry then return end
         local function Fail(text)
-            Say(string.format("You killed %s from The Hunt. %s No guild points awarded.", entry.enemy, text))
+            Say(L("You killed %s from The Hunt. %s No guild points awarded.", entry.enemy, text))
         end
         local isSent, reason, detail = sync.Send("KILL", wanted.AddGroup({ entry.enemy, units.OwnLevel() or 0, tonumber(record.level) or 0,
             record.zone or "", callId }), function(isStored, copies, event)
@@ -206,20 +207,20 @@ function ns.CreateWantedService(deps)
     local function AnnounceKill(event, isOwn)
         local kill = repo.Board().Kill(event.id)
         if not kill then
-            if isOwn then Say(string.format("Somebody else killed %s first. No guild points awarded.", event.enemy)) end
+            if isOwn then Say(L("Somebody else killed %s first. No guild points awarded.", event.enemy)) end
         elseif not isOwn then
-            Say(string.format("%s killed %s from The Hunt.", event.author, event.enemy))
+            Say(L("%s killed %s from The Hunt.", event.author, event.enemy))
         elseif kill.isOwnTarget then
-            Say(string.format("%s is off the list. You nominated them yourself this month, so you get no guild points.", event.enemy))
+            Say(L("%s is off the list. You nominated them yourself this month, so you get no guild points.", event.enemy))
         elseif kill.points == 0 then
-            Say(string.format("%s is off the list. They were too far below your level for guild points.", event.enemy))
+            Say(L("%s is off the list. They were too far below your level for guild points.", event.enemy))
         else
-            Say(string.format("The Hunt pays %s for killing %s.", PointsText(kill.points), event.enemy))
+            Say(L("The Hunt pays %s for killing %s.", PointsText(kill.points), event.enemy))
         end
     end
 
     local function SayReturned(enemy, ignored)
-        Say("Your nomination was returned. " .. Explain(ignored.reason, ignored.detail, enemy))
+        Say(L("Your nomination was returned. %s", Explain(ignored.reason, ignored.detail, enemy)))
     end
 
     bus.Subscribe(ns.Events.GUILD_EVENT_STORED, function(event, isOwn)
@@ -232,14 +233,14 @@ function ns.CreateWantedService(deps)
                 if isOwn then SayReturned(event.enemy, ignored) end
             elseif isOwn then
                 ownNominations[event.id] = event.enemy
-                Say(string.format("%s is now on your guild's Hunt.", event.enemy))
+                Say(L("%s is now on your guild's Hunt.", event.enemy))
             else
-                Say(string.format("%s put %s on The Hunt.", event.author, event.enemy))
+                Say(L("%s put %s on The Hunt.", event.author, event.enemy))
             end
         elseif event.kind == "JOINED" and isOwn then
             local kill, points = repo.Board().Kill(event.killId), repo.Board().PointsOf(event.id)
             if kill and points > 0 then
-                Say(string.format("%s for helping %s kill %s.", PointsText(points), kill.by, kill.entry.enemy))
+                Say(L("%s for helping %s kill %s.", PointsText(points), kill.by, kill.entry.enemy))
             end
         end
     end)

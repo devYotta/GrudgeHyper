@@ -3,6 +3,7 @@
 -- local records (Services/EnemyMarks.lua). Look and motion: UI/TargetBadgeView.lua.
 local _, ns = ...
 
+local L = ns.L
 local Theme = ns.Theme
 local PREVIEW_SECONDS = 6
 
@@ -22,33 +23,33 @@ function ns.CreateTargetBadges(deps)
         tooltip:SetText(mark.heading, mark.rgb[1], mark.rgb[2], mark.rgb[3])
         tooltip:AddLine(current.name, 1, 1, 1)
         if not current.key then
-            tooltip:AddLine("This is a preview.", 0.7, 0.7, 0.7)
+            tooltip:AddLine(L("This is a preview."), 0.7, 0.7, 0.7)
             return
         end
         local tier, count = queries.Title(current.key)
         local tally = players.Tally(current.key)
-        tooltip:AddLine(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
-        tooltip:AddLine("Your record: " .. ns.Util.Record(tally.kills, tally.deaths), 0.9, 0.78, 0.45)
+        tooltip:AddLine(L("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Your record: %s", ns.Util.Record(tally.kills, tally.deaths)), 0.9, 0.78, 0.45)
         if rival then
-            if rival.titleId ~= "" then tooltip:AddLine("Rival title: " .. rival.titleLabel, 0.9, 0.9, 0.9) end
+            if rival.titleId ~= "" then tooltip:AddLine(L("Rival title: %s", rival.titleLabel), 0.9, 0.9, 0.9) end
             if rival.activeCount > 0 then
-                tooltip:AddLine(string.format("Bounty: %d VP (%s)", rival.activeValue, ns.Util.CountOf(rival.activeCount, "open Blood Debt")), 1, 0.45, 0.35)
+                tooltip:AddLine(L("Bounty: %d VP (%s)", rival.activeValue, ns.Util.CountOf(rival.activeCount, "open Blood Debt")), 1, 0.45, 0.35)
             end
-            if rival.lastAt > 0 then tooltip:AddLine("Last fight: " .. Theme.Clock(rival.lastAt), 0.7, 0.7, 0.7) end
+            if rival.lastAt > 0 then tooltip:AddLine(L("Last fight: %s", Theme.Clock(rival.lastAt)), 0.7, 0.7, 0.7) end
         end
         local hunted, pactTarget = current.hunted, current.pactTarget
-        if hunted then tooltip:AddLine("On The Hunt, nominated by " .. hunted.by, 0.36, 0.90, 0.52) end
+        if hunted then tooltip:AddLine(L("On The Hunt, nominated by %s", hunted.by), 0.36, 0.90, 0.52) end
         if pactTarget then
-            tooltip:AddLine(string.format("Pact target, nominated by %s%s", pactTarget.by,
-                pactTarget.reason ~= "" and ". Reason: " .. OneLine(pactTarget.reason) or ""), 0.72, 0.50, 1.00, true)
+            tooltip:AddLine(L("Pact target, nominated by %s%s", pactTarget.by,
+                pactTarget.reason ~= "" and L(". Reason: %s", OneLine(L(pactTarget.reason))) or ""), 0.72, 0.50, 1.00, true)
         end
         if grudge then
-            tooltip:AddLine("On your Grudge List", 1, 0.4, 0.33)
+            tooltip:AddLine(L("On your Grudge List"), 1, 0.4, 0.33)
             if grudge.note and grudge.note ~= "" then
-                tooltip:AddLine("Reason: " .. OneLine(grudge.note), 1, 0.85, 0.35, true)
+                tooltip:AddLine(L("Reason: %s", OneLine(grudge.note)), 1, 0.85, 0.35, true)
             end
         end
-        tooltip:AddLine("Only you can see this.", 0.55, 0.55, 0.55)
+        tooltip:AddLine(L("Only you can see this."), 0.55, 0.55, 0.55)
     end
 
     local function Display(next)

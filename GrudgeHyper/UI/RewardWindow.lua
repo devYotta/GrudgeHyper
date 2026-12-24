@@ -2,6 +2,7 @@
 -- Tells a winner about their reward and asks whether they were paid. It comes back every 3 days until they were.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Icons = ns.Theme, ns.Icons
 local GOLD = { 0.96, 0.72, 0.26 }
 local LOGIN_DELAY = 10
@@ -21,20 +22,20 @@ function ns.CreateRewardWindow(deps)
         end
         return {
             key = question.month .. question.place, rgb = GOLD, icon = Icons.GUILD_PAGES.rewards,
-            title = string.format("Guild Reward: %dg", question.gold),
-            line = string.format("You finished %s in %s", Theme.Ordinal(question.place), month), detail = "Have you been paid?",
-            tip = { "Guild Reward", string.format("You finished %s in %s and won %dg.", Theme.Ordinal(question.place), month, question.gold),
-                "Your guild master pays this reward." },
+            title = L("Guild Reward: %dg", question.gold),
+            line = L("You finished %s in %s", Theme.Ordinal(question.place), month), detail = L("Have you been paid?"),
+            tip = { L("Guild Reward"), L("You finished %s in %s and won %dg.", Theme.Ordinal(question.place), month, question.gold),
+                L("Your guild master pays this reward.") },
             actions = {
-                { label = "Yes, I Was Paid", icon = Icons.ACTIONS.accept, run = Choose(true) },
-                { label = "Not Yet", icon = Icons.ACTIONS.decline, tip = "Your guild master is told, and you are asked again in 3 days.", run = Choose(false) },
+                { label = L("Yes, I Was Paid"), icon = Icons.ACTIONS.accept, isWanted = true, run = Choose(true) },
+                { label = L("Not Yet"), icon = Icons.ACTIONS.decline, isWanted = true, tip = L("Your guild master is told, and you are asked again in 3 days."), run = Choose(false) },
             },
-            closeLabel = "Ask Me Later", onClose = Choose(nil),
+            closeLabel = L("Ask Me Later"), onClose = Choose(nil),
         }
     end
 
     notice = deps.notices.Create({
-        id = "reward", label = "Guild Reward", frameName = "RewardFrame", sound = "reward", soundSetting = "popupSound", isCalm = true,
+        group = "action", label = L("Guild Reward"), frameName = "RewardFrame", sound = "reward", soundSetting = "popupSound", isCalm = true,
         Sample = function() return Content({ month = "2026-01", place = 1, gold = 60 }) end,
     })
 

@@ -2,24 +2,25 @@
 -- "Bloodbound": help beyond the guild. Kindred are players nearby; a Pact is a sworn group with pages of its own.
 local _, ns = ...
 
+local L = ns.L
 local Shared = ns.VengeanceUI
 
 local PAGES = {
-    { id = "overview", label = "Overview", tip = "Kindred and your pact at a glance." },
-    { id = "kindred", label = "Kindred", tip = "Players near you who warn each other about killers." },
-    { id = "pact", label = "Pact", tip = "A sworn group of 3 to 15 players, across guilds." },
+    { id = "overview", label = L("Overview"), tip = L("Kindred and your pact at a glance.") },
+    { id = "kindred", label = L("Kindred"), tip = L("Players near you who warn each other about killers.") },
+    { id = "pact", label = L("Pact"), tip = L("A sworn group of 3 to 15 players, across guilds.") },
 }
 -- Buttons on the right of the same bar, while the pact is open.
 local PACT_PAGES = {
-    { id = "targets", label = "Targets", tip = "The enemies your pact hunts, and your five slots." },
-    { id = "members", label = "Members", tip = "Who belongs to your pact. Leaders invite and remove players here." },
-    { id = "rally", label = "Rally", tip = "Members who were killed and want the killer dead." },
+    { id = "targets", label = L("Targets"), tip = L("The enemies your pact hunts, and your five slots.") },
+    { id = "members", label = L("Members"), tip = L("Who belongs to your pact. Leaders invite and remove players here.") },
+    { id = "rally", label = L("Rally"), tip = L("Members who were killed and want the killer dead.") },
 }
 local BAR_WIDTH, BUTTON_WIDTH, SUB_WIDTH = 828, 134, 114
 local RALLY = {
-    viewKey = "pactCall", scroll = "PactCallScroll", callLabel = "Rally Your Pact", whom = "your pact",
-    lines = { "When an enemy player kills you, you can rally your pact.", "Members see who killed you and where, and can join your group.",
-        "Rallies of a pact give no guild points." },
+    viewKey = "pactCall", scroll = "PactCallScroll", callLabel = L("Rally Your Pact"), offer = L("%s killed you. %s left to rally your pact."),
+    lines = { L("When an enemy player kills you, you can rally your pact."), L("Members see who killed you and where, and can join your group."),
+        L("Rallies of a pact give no guild points.") },
 }
 
 --- deps: widgets, dialogs, view, kindred, pact, pactTargets, pactNaming, pactRally, bloodboundSummary, pactRallies, pactRecord, pactInvite, groupActions,
@@ -88,7 +89,7 @@ function ns.CreateBloodboundTab(deps)
         startPage.Build(content)
         for _, page in pairs(pactPages) do page.Build(content) end
         BuildTicker()
-        leaveExample = widgets.CreateButton(panel, 120, "Close Example", function() pact.ToggleDemo() end, 18)
+        leaveExample = widgets.CreateButton(panel, 120, L("Close Example"), function() pact.ToggleDemo() end, 18)
         leaveExample:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
         return panel
     end
@@ -110,11 +111,11 @@ function ns.CreateBloodboundTab(deps)
             if isShown then pactPages[page.id].Refresh() end
         end
         local calls = hasPact and #rally.Calls() or 0
-        Shared.SetNavCount(widgets, subButtons.rally, "Rally", calls)
-        Shared.SetNavCount(widgets, buttons.pact, "Pact", not isPact and calls or 0)
+        Shared.SetNavCount(widgets, subButtons.rally, L("Rally"), calls)
+        Shared.SetNavCount(widgets, buttons.pact, L("Pact"), not isPact and calls or 0)
         leaveExample:SetShown(isPact and pact.IsDemo())
-        panel.statusText:SetText(isOverview and overview.StatusLine() or isKindred and kindredPage.StatusLine() or pact.IsDemo() and "This is an example. Nothing here is saved or sent."
-            or hasPact and "Only members of your pact can see this." or "You can be in one pact at a time.")
+        panel.statusText:SetText(isOverview and overview.StatusLine() or isKindred and kindredPage.StatusLine() or pact.IsDemo() and L("This is an example. Nothing here is saved or sent.")
+            or hasPact and L("Only members of your pact can see this.") or L("You can be in one pact at a time."))
     end
 
     return tab

@@ -3,6 +3,7 @@
 -- versions other players send along with their profile. One or two players alone are not believed.
 local _, ns = ...
 
+local L = ns.L
 local Version = ns.Version
 local REPORTERS = 3       -- different players who must have a newer version
 local WAIT_SECONDS = 10   -- leaves time for more answers, and for the chat to settle after login
@@ -36,7 +37,7 @@ function ns.CreateUpdateNoticeService(deps)
         isWaiting = true
         clock.After(WAIT_SECONDS, function()
             isDone = true
-            log.Printf("Version %s is available. You have %s. You can update GrudgeHyper where you downloaded it.", Believed().text, ns.VERSION)
+            log.Print(L("Version %s is available. You have %s. You can update GrudgeHyper where you downloaded it.", Believed().text, ns.VERSION))
         end)
     end)
 

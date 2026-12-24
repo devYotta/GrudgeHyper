@@ -3,6 +3,7 @@
 local _, ns = ...
 
 ns.DEFAULTS = {
+    language = "auto",        -- the language of the game, or an ID from Core/Locale.lua
     -- Retention and limits
     historyRetentionSeconds = 600,
     maxManualHistory = 300,

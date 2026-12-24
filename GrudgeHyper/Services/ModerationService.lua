@@ -4,6 +4,7 @@
 -- is rejected. Reports are whispered to them and change nothing by themselves.
 local _, ns = ...
 
+local L = ns.L
 local GuildBoard, WireFormat = ns.GuildBoard, ns.WireFormat
 local MAX_REPORTS = 300
 local RESEND_SECONDS = 120
@@ -18,16 +19,16 @@ function ns.CreateModerationService(deps)
     local moderation = {}
 
     local REFUSED = {
-        rank = "Your guild rank doesn't allow that.",
-        approved = "The results of that month are already approved.",
-        unlisted = "That has already been changed.",
-        banned = "They're already banned for that month.",
+        rank = L("Your guild rank doesn't allow that."),
+        approved = L("The results of that month are already approved."),
+        unlisted = L("That has already been changed."),
+        banned = L("They're already banned for that month."),
     }
 
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
 
     local function Say(text)
-        log.Print((repo.IsDemo() and "|cff9c907a(Demo)|r " or "") .. text)
+        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
     end
 
     -- Ranks ----------------------------------------------------------------------------------------
@@ -115,12 +116,12 @@ function ns.CreateModerationService(deps)
         if not store or score.key == ownKey then return end
         local id = ReportId(ownKey, score.key, month)
         if store.ownReports[id] then
-            Say(string.format("You already reported %s for %s.", score.name, ns.Theme.MonthName(month)))
+            Say(L("You already reported %s for %s.", score.name, ns.Theme.MonthName(month)))
             return
         end
         store.ownReports[id] = { month = month, playerKey = score.key, player = score.name, reason = reason, received = {} }
         if moderation.MayReview() then AddReport(ownKey, units.OwnFullName(), month, score.key, score.name, reason) end
-        Say(string.format("You reported %s. Your officers and guild master will see it, with your name.", score.name))
+        Say(L("You reported %s. Your officers and guild master will see it, with your name.", score.name))
         Deliver()
     end
 
@@ -133,7 +134,7 @@ function ns.CreateModerationService(deps)
             return
         end
         if AddReport(member.key, member.name, month, playerKey, player, reason) then
-            Say(string.format("%s reported %s. You can review it in the Guild Vendetta tab, under Leaderboard and Reports.", member.name, player))
+            Say(L("%s reported %s. You can review it in the Guild Vendetta tab, under Leaderboard and Reports.", member.name, player))
         end
         sync.Whisper(member, "GOT", month, playerKey)
     end)
@@ -182,7 +183,7 @@ function ns.CreateModerationService(deps)
         local month, playerKey = GuildBoard.ReadMonth(fields[1]), GuildBoard.ReadName(fields[2])
         if not month or not playerKey or playerKey == member.key or not moderation.MayReview() or not moderation.MayReview(member.key) then return end
         local name = Close(playerKey, month)
-        if name then Say(string.format("%s took care of the reports about %s.", member.name, name)) end
+        if name then Say(L("%s took care of the reports about %s.", member.name, name)) end
     end)
 
     -- Review ----------------------------------------------------------------------------------------
@@ -230,7 +231,7 @@ function ns.CreateModerationService(deps)
 
     --- For the guild master: every rank from the top down to this one counts as officer.
     function moderation.SetOfficerRank(rank)
-        return sync.Try("OFFICERS", { rank }, Say, { rank = "Only the guild master can do that.", unlisted = "That is already set." })
+        return sync.Try("OFFICERS", { rank }, Say, { rank = L("Only the guild master can do that."), unlisted = L("That is already set.") })
     end
 
     function moderation.LiftBan(score) sync.Try("UNBAN", { score.key, score.name }, Say, REFUSED) end
@@ -246,18 +247,20 @@ function ns.CreateModerationService(deps)
         if board.ignored[event.id] then return end
         if event.kind == "VOID" then
             local kill = board.Kill(event.killId)
-            Say(string.format("%s canceled %s kill of %s. It no longer counts for guild points.", isOwn and "You" or event.author,
-                kill.byKey == OwnKey() and "your" or kill.by .. "'s", kill.entry.enemy))
+            local isOwnKill = kill.byKey == OwnKey()
+            Say((isOwn and (isOwnKill and L("You canceled your kill of %s.", kill.entry.enemy) or L("You canceled %s's kill of %s.", kill.by, kill.entry.enemy))
+                or isOwnKill and L("%s canceled your kill of %s.", event.author, kill.entry.enemy)
+                or L("%s canceled %s's kill of %s.", event.author, kill.by, kill.entry.enemy)) .. " " .. L("It no longer counts for guild points."))
         elseif event.kind == "BAN" and event.playerKey == OwnKey() then
-            Say(string.format("%s took you off the leaderboard %s. Reason: %s.", event.author,
-                event.isOpen == 1 and "until further notice" or "for " .. ns.Theme.MonthName(event.month), GuildBoard.REASONS[event.reason]))
+            Say(L("%s took you off the leaderboard %s. Reason: %s.", event.author,
+                event.isOpen == 1 and L("until further notice") or L("for %s", ns.Theme.MonthName(event.month)), GuildBoard.REASONS[event.reason]))
         elseif event.kind == "BAN" and isOwn then
-            Say(string.format("%s is no longer ranked. Their points are hidden, not deleted.", event.player))
+            Say(L("%s is no longer ranked. Their points are hidden, not deleted.", event.player))
         elseif event.kind == "UNBAN" and (isOwn or event.playerKey == OwnKey()) then
-            Say(isOwn and string.format("%s is ranked again.", event.player) or event.author .. " put you back on the leaderboard.")
+            Say(isOwn and L("%s is ranked again.", event.player) or L("%s put you back on the leaderboard.", event.author))
         elseif event.kind == "OFFICERS" and (isOwn or moderation.MayReview()) then
             local rank, name = moderation.OfficerRank()
-            Say(string.format("Officers in the Guild Vendetta tab are now all ranks from the top down to %s.", name or "rank " .. rank + 1))
+            Say(L("Officers in the Guild Vendetta tab are now all ranks from the top down to %s.", name or L("rank %s", rank + 1)))
         end
     end)
 

@@ -2,11 +2,12 @@
 -- The "Rewards" page of the Guild Vendetta tab: this and next month's amounts, the user's own reward and the history.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Shared = ns.Theme, ns.VengeanceUI
 local TOP = -48 -- below the leaderboard's own buttons
-local ANSWERS = { paid = "|cffa3e635Says paid|r", unpaid = "|cffff9955Says not paid yet|r" }
-local INFO = "Your guild master sets and pays these rewards. GrudgeHyper only shows who won, and what the winners answered "
-    .. "when asked if they were paid. It never handles gold."
+local ANSWERS = { paid = L("|cffa3e635Says paid|r"), unpaid = L("|cffff9955Says not paid yet|r") }
+local INFO = L("Your guild master sets and pays these rewards. GrudgeHyper only shows who won, and what the winners answered "
+    .. "when asked if they were paid. It never handles gold.")
 
 --- deps: widgets, rewards, calendar
 function ns.CreateGuildRewards(deps)
@@ -17,7 +18,7 @@ function ns.CreateGuildRewards(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        Shared.CreateHeading(widgets, page, 0, TOP, 400, "MONTHLY REWARDS")
+        Shared.CreateHeading(widgets, page, 0, TOP, 400, L("MONTHLY REWARDS"))
         local pane = Shared.CreatePanel(widgets, page, 0, TOP - 32, 400, 150)
         months = {}
         for i = 1, 2 do
@@ -27,18 +28,18 @@ function ns.CreateGuildRewards(deps)
         end
         widgets.CreateWrappedText(pane, "GameFontDisableSmall", 16, -98, 368):SetText(INFO)
 
-        Shared.CreateHeading(widgets, page, 0, TOP - 196, 400, "YOUR REWARD")
+        Shared.CreateHeading(widgets, page, 0, TOP - 196, 400, L("YOUR REWARD"))
         own = Shared.CreatePanel(widgets, page, 0, TOP - 228, 400, 128)
         own.text = widgets.CreateWrappedText(own, "GameFontHighlight", 16, -16, 368)
-        own.yes = widgets.CreateButton(own, 150, "Yes, I Was Paid", function() section.Answer(true) end)
+        own.yes = widgets.CreateButton(own, 150, L("Yes, I Was Paid"), function() section.Answer(true) end)
         own.yes:SetPoint("BOTTOMLEFT", own, "BOTTOMLEFT", 16, 16)
-        own.no = widgets.CreateButton(own, 110, "Not Yet", function() section.Answer(false) end)
+        own.no = widgets.CreateButton(own, 110, L("Not Yet"), function() section.Answer(false) end)
         own.no:SetPoint("LEFT", own.yes, "RIGHT", 10, 0)
 
-        Shared.CreateHeading(widgets, page, 416, TOP, 412, "HISTORY")
+        Shared.CreateHeading(widgets, page, 416, TOP, 412, L("HISTORY"))
         list = Shared.CreateList(widgets, page, "GuildRewardScroll", 416, TOP - 32, 412, 324, 40)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 360)
-        empty:SetText("No rewards yet. Winners appear here once your guild master approves a month.")
+        empty:SetText(L("No rewards yet. Winners appear here once your guild master approves a month."))
         return page
     end
 
@@ -62,8 +63,8 @@ function ns.CreateGuildRewards(deps)
         row:SetSelected(entry.isOwn)
         row.text:SetText(string.format("|cffc4b28e%s|r  %s", Theme.Ordinal(entry.place), entry.name))
         row.detail:SetText(Theme.MonthName(entry.month))
-        row.gold:SetText(entry.gold .. "g")
-        row.answer:SetText(ANSWERS[entry.answer] or "|cff9c907aNo answer yet|r")
+        row.gold:SetText(L("%dg", entry.gold))
+        row.answer:SetText(ANSWERS[entry.answer] or L("|cff9c907aNo answer yet|r"))
     end
 
     local function ShowMonth(line, month, missing)
@@ -74,14 +75,14 @@ function ns.CreateGuildRewards(deps)
 
     function section.Refresh()
         local month = calendar.Month(calendar.Now())
-        ShowMonth(months[1], month, "No rewards this month.")
-        ShowMonth(months[2], calendar.MonthAfter(month), "Not set yet.")
+        ShowMonth(months[1], month, L("No rewards this month."))
+        ShowMonth(months[2], calendar.MonthAfter(month), L("Not set yet."))
         local history, question = rewards.History(), rewards.Question()
         list.Set(history, FillRow)
         empty:SetShown(#history == 0)
-        own.text:SetText(question and string.format("You finished %s in %s and won |cffffc864%dg|r. Your guild master pays this reward.\n\nHave you been paid?",
+        own.text:SetText(question and L("You finished %s in %s and won |cffffc864%dg|r. Your guild master pays this reward.\n\nHave you been paid?",
             Theme.Ordinal(question.place), Theme.MonthName(question.month), question.gold)
-            or string.format("No reward is waiting for you. The first three places win, with at least %d guild points.", rewards.MIN_POINTS))
+            or L("No reward is waiting for you. The first three places win, with at least %d guild points.", rewards.MIN_POINTS))
         own.yes:SetShown(question ~= nil)
         own.no:SetShown(question ~= nil and question.answer ~= "unpaid")
     end

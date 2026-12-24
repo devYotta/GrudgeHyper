@@ -3,6 +3,7 @@
 -- Also the nomination itself, asked first because it is final, from a dossier or a command.
 local _, ns = ...
 
+local L = ns.L
 local Theme, GuildBoard, Icons, Shared = ns.Theme, ns.GuildBoard, ns.Icons, ns.VengeanceUI
 local SLOT_HEIGHT, SLOT_STEP = 108, 116
 
@@ -16,12 +17,12 @@ function ns.CreateNominations(deps)
         if not enemy or not wanted.CanNominate(enemy) then return end
         local left = wanted.NominationsLeft() - 1
         dialogs.Confirm({
-            title = "Nominate " .. enemy.name .. "?",
-            message = string.format("%s goes on your guild's Hunt until somebody kills them or the week ends.\n\n"
+            title = L("Nominate %s?", enemy.name),
+            message = L("%s goes on your guild's Hunt until somebody kills them or the week ends.\n\n"
                 .. "A nomination is final: you can't take it back or change it. You'll have %s left this week, "
                 .. "and the next one only once this one is killed.",
                 enemy.name, ns.Util.CountOf(left, "nomination")),
-            confirmLabel = "Nominate",
+            confirmLabel = L("Nominate"),
             onConfirm = function()
                 if wanted.Nominate(enemy) then
                     view.guildPage = "board"
@@ -49,27 +50,27 @@ function ns.CreateGuildBounties(deps)
     end
 
     local function TimeLeft(entry, now)
-        return (Theme.Ago(entry.endsAt - now):gsub(" ago$", "")) .. " left"
+        return L("%s left", Theme.Age(entry.endsAt - now))
     end
 
     local function WantedTooltip(row, tooltip)
         local entry = row.item
         tooltip:SetText(entry.enemy, 1.00, 0.78, 0.39)
         tooltip:AddLine(LevelAndClass(entry), 0.9, 0.9, 0.9)
-        tooltip:AddLine("Nominated by " .. entry.by .. " on " .. Theme.Clock(entry.at), 0.9, 0.9, 0.9)
-        tooltip:AddLine(string.format("The kill is worth %d guild points, and %d for group members.", GuildBoard.POINTS.KILL,
+        tooltip:AddLine(L("Nominated by %s on %s", entry.by, Theme.Clock(entry.at)), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("The kill is worth %d guild points, and %d for group members.", GuildBoard.POINTS.KILL,
             GuildBoard.POINTS.JOINED), 0.64, 0.90, 0.21, true)
-        tooltip:AddLine("Half if they are more than 5 levels below you, nothing beyond 10 levels. Nobody earns points for an enemy they nominated.", 0.7, 0.7, 0.7, true)
+        tooltip:AddLine(L("Half if they are more than 5 levels below you, nothing beyond 10 levels. Nobody earns points for an enemy they nominated."), 0.7, 0.7, 0.7, true)
     end
 
     -- slot.state: "empty", "locked" (another nomination is active), or the state of slot.entry
     local function SlotTooltip(slot, tooltip)
         if slot.state == "empty" then
-            tooltip:SetText("Empty Slot", 1.00, 0.78, 0.39)
-            tooltip:AddLine("Click to open your Grudge List. Pick a player there, then click \"Guild Hunt\".", 0.9, 0.9, 0.9, true)
+            tooltip:SetText(L("Empty Slot"), 1.00, 0.78, 0.39)
+            tooltip:AddLine(L("Click to open your Grudge List. Pick a player there, then click \"Guild Hunt\"."), 0.9, 0.9, 0.9, true)
         elseif slot.state == "locked" then
-            tooltip:SetText("Locked", 0.7, 0.7, 0.7)
-            tooltip:AddLine("You can have one nomination at a time. This slot opens when yours is killed.", 0.9, 0.9, 0.9, true)
+            tooltip:SetText(L("Locked"), 0.7, 0.7, 0.7)
+            tooltip:AddLine(L("You can have one nomination at a time. This slot opens when yours is killed."), 0.9, 0.9, 0.9, true)
         else
             WantedTooltip({ item = slot.entry }, tooltip)
         end
@@ -82,16 +83,16 @@ function ns.CreateGuildBounties(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        Shared.CreateHeading(widgets, page, 0, 0, 500, "THE HUNT")
+        Shared.CreateHeading(widgets, page, 0, 0, 500, L("THE HUNT"))
         list = Shared.CreateList(widgets, page, "GuildWantedScroll", 0, -32, 500, 340, 40, nil, WantedTooltip)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 450)
-        empty:SetText("Nobody is hunted right now. Click an empty slot to nominate somebody from your Grudge List.")
-        Shared.CreateHeading(widgets, page, 516, 0, 312, "YOUR NOMINATIONS THIS WEEK")
+        empty:SetText(L("Nobody is hunted right now. Click an empty slot to nominate somebody from your Grudge List."))
+        Shared.CreateHeading(widgets, page, 516, 0, 312, L("YOUR NOMINATIONS THIS WEEK"))
         for i = 1, GuildBoard.NOMINATIONS_PER_WEEK do
             slots[i] = Shared.CreateSlot(widgets, page, 516, -32 - (i - 1) * SLOT_STEP, 312, SLOT_HEIGHT, OpenGrudges, SlotTooltip)
         end
         widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 520, -388, 300)
-            :SetText("One at a time, and final. New slots at the weekly reset.")
+            :SetText(L("One at a time, and final. New slots at the weekly reset."))
         return page
     end
 
@@ -108,7 +109,7 @@ function ns.CreateGuildBounties(deps)
             local isOwn = entry.byKey == summary.ownKey
             row:SetSelected(isOwn)
             row.text:SetText(string.format("%s%s|r  |cffc4b28e%s|r", Theme.ClassColor(entry.class), entry.enemy, LevelAndClass(entry)))
-            row.detail:SetText(string.format("Nominated by %s, %s", isOwn and "you" or entry.by, Theme.Ago(summary.now - entry.at)))
+            row.detail:SetText(L("Nominated by %s, %s", isOwn and L("you") or entry.by, Theme.Ago(summary.now - entry.at)))
             row.ends:SetText(TimeLeft(entry, summary.now))
         end
     end
@@ -122,12 +123,12 @@ function ns.CreateGuildBounties(deps)
         if entry then
             slot.name:SetText((isActive and Theme.ClassColor(entry.class) or "|cff8a8172") .. entry.enemy .. "|r")
             slot.detail:SetText((isActive and "|cffc4b28e" or "|cff8a8172") .. LevelAndClass(entry) .. "|r")
-            slot.status:SetText(isActive and "|cffa3e635Hunted|r, " .. TimeLeft(entry, now)
-                or slot.state == "killed" and "|cff8a8172Killed by " .. entry.killedBy .. "|r" or "|cff8a8172Withdrawn|r")
+            slot.status:SetText(isActive and L("|cffa3e635Hunted|r, %s", TimeLeft(entry, now))
+                or slot.state == "killed" and L("|cff8a8172Killed by %s|r", entry.killedBy) or L("|cff8a8172Withdrawn|r"))
         else
-            slot.name:SetText(isEmpty and "|cfff0d394Empty Slot|r" or "|cff8a8172Locked|r")
-            slot.detail:SetText(isEmpty and "Click to pick a player" or "|cff8a8172One nomination at a time|r")
-            slot.status:SetText(isEmpty and "from your Grudge List" or "")
+            slot.name:SetText(isEmpty and L("|cfff0d394Empty Slot|r") or L("|cff8a8172Locked|r"))
+            slot.detail:SetText(isEmpty and L("Click to pick a player") or L("|cff8a8172One nomination at a time|r"))
+            slot.status:SetText(isEmpty and L("from your Grudge List") or "")
         end
     end
 

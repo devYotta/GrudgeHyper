@@ -1,11 +1,12 @@
 -- GrudgeHyper UI/AssistWindow.lua
--- The card for rallies of the guild and the pact. It opens by itself when the user may call for help, when a member on
--- the same map needs help, and while the user is calling or helping. One click hides it.
+-- The cards for rallies of the guild and the pact. They open by themselves when the user may call for help, for every
+-- member on the same map who needs help, and while the user is calling or helping. One click hides a card.
 local _, ns = ...
 
+local L = ns.L
 local AssistText, Icons = ns.AssistText, ns.Icons
 local GOLD, RED, GREEN = { 0.96, 0.72, 0.26 }, { 0.94, 0.34, 0.24 }, { 0.52, 0.82, 0.30 }
-local SHARED = "They see who killed you and where."
+local SHARED = L("They see who killed you and where.")
 
 --- deps: notices, assist, pactRally, calendar, settings, bus
 function ns.CreateAssistWindow(deps)
@@ -18,21 +19,23 @@ function ns.CreateAssistWindow(deps)
     local function FromOffers(guildOffer, pactOffer)
         local offer, actions, hasBoth = guildOffer or pactOffer, {}, guildOffer ~= nil and pactOffer ~= nil
         if guildOffer then
-            actions[1] = { label = hasBoth and "Rally Guild" or "Rally Now", icon = Icons.ACTIONS.rallyGuild, run = guild.CallForHelp,
-                tip = "Calls guildmates who use GrudgeHyper. " .. SHARED }
+            actions[1] = { label = hasBoth and L("Rally Guild") or L("Rally Now"), icon = Icons.ACTIONS.rallyGuild, run = guild.CallForHelp,
+                isWanted = true, tip = L("Calls guildmates who use GrudgeHyper. %s", SHARED) }
         end
         if pactOffer then
-            actions[#actions + 1] = { label = hasBoth and "Rally Pact" or "Rally Now", icon = Icons.ACTIONS.rallyPact, run = pact.CallForHelp,
-                tip = "Calls the members of your pact. " .. SHARED }
+            actions[#actions + 1] = { label = hasBoth and L("Rally Pact") or L("Rally Now"), icon = Icons.ACTIONS.rallyPact, run = pact.CallForHelp,
+                isWanted = true, tip = L("Calls the members of your pact. %s", SHARED) }
         end
+        local function Dismiss()
+            if guildOffer then guild.DismissOffer() end
+            if pactOffer then pact.DismissOffer() end
+        end
+        actions[#actions + 1] = { label = L("Hide"), run = Dismiss, tip = L("You don't need help this time.") }
         return {
-            key = "offer", rgb = RED, icon = Icons.EVENTS.death, left = offer.left, actions = actions, isSilent = true,
-            title = hasBoth and "Call for Help?" or guildOffer and "Rally Your Guild?" or "Rally Your Pact?",
-            line = AssistText.Enemy(offer.killer, offer.others), detail = "Killed you just now.",
-            closeLabel = "Not Now", onClose = function()
-                if guildOffer then guild.DismissOffer() end
-                if pactOffer then pact.DismissOffer() end
-            end,
+            id = "offer", key = "offer", rgb = RED, icon = Icons.EVENTS.death, left = offer.left, actions = actions, isFirst = true, isSilent = true,
+            title = hasBoth and L("Call for Help?") or guildOffer and L("Rally Your Guild?") or L("Rally Your Pact?"),
+            line = AssistText.Enemy(offer.killer, offer.others), detail = L("Killed you just now."),
+            closeLabel = L("Hide"), onClose = Dismiss,
         }
     end
 
@@ -40,52 +43,50 @@ function ns.CreateAssistWindow(deps)
         local role, now = assist.Role(call), calendar.Now()
         local key = role .. call.id
         local coming = #assist.Helpers(call)
-        local title = role == "own" and "Your Rally" .. (coming > 0 and string.format(" (%d coming)", coming) or "") or role == "helping" and "Helping " .. call.caller or call.caller .. " Needs Help"
+        local title = role == "own" and L("Your Rally%s", coming > 0 and L(" (%d coming)", coming) or "") or role == "helping" and L("Helping %s", call.caller) or L("%s Needs Help", call.caller)
         local status = AssistText.Status(assist, call)
         -- Answers and the time to join come first, then where the enemy is.
         local needsStatus = role == "own" and (coming == 0 or not call.sighting) or role == "helping" and assist.JoinTimeLeft(call) ~= nil
+        local actions = AssistText.Actions(assist, call)
+        local function HideCard()
+            hidden[key] = true
+            window.Refresh()
+        end
+        actions[#actions + 1] = { label = L("Hide"), run = HideCard, tip = L("Only puts this away. You still find it on the Rally page.") }
         return {
-            key = key, rgb = role == "open" and RED or role == "helping" and GREEN or GOLD,
+            id = (assist == pact and "pact " or "guild ") .. call.id, key = key, rgb = role == "open" and RED or role == "helping" and GREEN or GOLD,
             icon = assist == pact and Icons.ACTIONS.rallyPact or Icons.ACTIONS.rallyGuild,
             title = title, line = AssistText.EnemyOf(call), detail = needsStatus and status or AssistText.Spot(call, now),
-            left = call.endsAt - now, actions = AssistText.Actions(assist, call), isUrgent = role == "open", isSilent = role ~= "open",
-            tip = { title, "Enemy: " .. AssistText.EnemyOf(call), AssistText.Death(call, now), AssistText.Sighting(call, now), status },
-            closeLabel = role == "open" and "Not Now" or "Hide", onClose = function()
-                hidden[key] = true
-                window.Refresh()
-            end,
+            left = call.endsAt - now, actions = actions, isUrgent = role == "open", isSilent = role ~= "open",
+            tip = { title, L("Enemy: %s", AssistText.EnemyOf(call)), AssistText.Death(call, now), AssistText.Sighting(call, now), status },
+            closeLabel = L("Hide"), onClose = HideCard,
         }
     end
 
-    -- The most important state that the user has not closed, or nil.
-    local function Pick()
-        if settings.Get("assistWindow") ~= true then return nil end
+    -- Everything the user has not hidden. New calls wait while the user is helping, because one can only help one member.
+    local function States()
         local states, guildOffer, pactOffer = {}, guild.Offer(), pact.Offer()
-        if guildOffer or pactOffer then states[1] = FromOffers(guildOffer, pactOffer) end
+        if settings.Get("assistWindow") ~= true then return states end
+        local function Add(state) if not hidden[state.key] then states[#states + 1] = state end end
+        if guildOffer or pactOffer then Add(FromOffers(guildOffer, pactOffer)) end
         for _, role in ipairs({ "own", "helping", "open" }) do
             for _, assist in ipairs({ guild, pact }) do
                 for _, call in ipairs(assist.Calls()) do
-                    if assist.Role(call) == role and (role ~= "open" or assist.IsOnSameMap(call)) then states[#states + 1] = FromCall(assist, call) end
+                    if assist.Role(call) == role and (role ~= "open" or assist.IsOnSameMap(call) and not assist.Helping()) then Add(FromCall(assist, call)) end
                 end
             end
         end
-        for _, state in ipairs(states) do
-            if not hidden[state.key] then return state end
-        end
-        return nil
+        return states
     end
 
-    function window.Refresh()
-        local state = Pick()
-        if state then notice.Show(state) else notice.Hide() end
-    end
+    function window.Refresh() notice.Sync(States()) end
 
     notice = deps.notices.Create({
-        id = "rally", label = "Rally", frameName = "AssistFrame", sound = "rally", soundSetting = "rallySound", onTick = window.Refresh,
+        group = "action", label = L("Rally"), frameName = "AssistFrame", sound = "rally", soundSetting = "rallySound", onTick = window.Refresh,
         Sample = function()
-            return { rgb = RED, icon = Icons.ACTIONS.rallyGuild, title = "Mira Dawnfield Needs Help", left = 272,
-                line = AssistText.Enemy({ name = "Skarn Bloodeye", class = "HUNTER", level = 60 }, 0), detail = "Seen at 42.5, 61.0, 20s ago",
-                actions = { { label = "I'm Coming", icon = Icons.ACTIONS.help } } }
+            return { rgb = RED, icon = Icons.ACTIONS.rallyGuild, title = L("%s Needs Help", "Mira Dawnfield"), left = 272,
+                line = AssistText.Enemy({ name = "Skarn Bloodeye", class = "HUNTER", level = 60 }, 0), detail = L("Seen at %s, %s", "42.5, 61.0", ns.Theme.Ago(20)),
+                actions = { { label = L("I'm Coming"), icon = Icons.ACTIONS.help, isWanted = true }, { label = L("Hide") } } }
         end,
     })
 

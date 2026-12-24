@@ -2,6 +2,8 @@
 -- /ghyper <command>, and /grudge "message" unless another addon uses that one. Destructive commands need a trailing "confirm".
 local _, ns = ...
 
+local L = ns.L
+
 -- Whether another addon already uses /grudge. The ones known to do so load first, see OptionalDeps in the .toc file.
 local function IsGrudgeTaken()
     if type(C_AddOns) == "table" and type(C_AddOns.IsAddOnLoaded) == "function" then
@@ -24,38 +26,39 @@ end
 ns.ADD_COMMAND = IsGrudgeTaken() and "/ghyper add" or "/grudge"
 
 local HELP = {
-    "Commands:",
-    ns.ADD_COMMAND .. " \"note\" puts your target on the Grudge List",
-    "/ghyper opens or closes the window, /ghyper vh goes straight to the Vengeance Hall",
-    "/ghyper size 100 sets the size of the window, from 70 to 130 percent",
-    "/ghyper stats and /ghyper vp show your record and your rank",
-    "/ghyper banner previews the kill banner, a different one each time. Pick one with a number:",
-    "/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Pact, 5 The Hunt, 6 Giant, 7 Nemesis, 8 Comeback",
-    "/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt",
-    "/ghyper badge previews the target badge for a few seconds. Pick one with a number:",
-    "/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned",
-    "/ghyper edit lets you move every alert to where you want it",
-    "/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning",
-    "/ghyper history shows the enemies you've come across, /ghyper deaths and /ghyper kills the recaps",
-    "/ghyper kills demo fills the Kill Recaps with an example, /ghyper killer shows the question after a death",
-    "/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example",
-    "/ghyper guild master is the same example from the guild master's side",
-    "/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death",
-    "/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper bloodbound demo shows an example",
-    "/ghyper kindred shows players nearby. To try it alone: /ghyper kindred demo and /ghyper kindred death",
-    "/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target",
-    "To try a pact alone: /ghyper pact demo, then /ghyper pact found, invitation, sighting, rally demo or death",
-    "/ghyper nominate puts your target on your guild's Hunt",
-    "/ghyper profile shows the GrudgeHyper profile of your target, or your own",
-    "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
-    "/ghyper debug, probe, log and trace help with troubleshooting",
-    "/ghyper net self tests alone whether hidden messages arrive, /ghyper net tests it with your target and your guild",
-    "/ghyper net offline tests what the game does with a message to a player who is not online",
+    L("Commands:"),
+    L("%s \"note\" puts your target on the Grudge List", ns.ADD_COMMAND),
+    L("/ghyper opens or closes the window, /ghyper vh goes straight to the Vengeance Hall"),
+    L("/ghyper size 100 sets the size of the window, from 70 to 130 percent"),
+    L("/ghyper language de shows GrudgeHyper in German. The others are en, fr, es, pt, ru and ko, and auto follows the game"),
+    L("/ghyper stats and /ghyper vp show your record and your rank"),
+    L("/ghyper banner previews the kill banner, a different one each time. Pick one with a number:"),
+    L("/ghyper banner 1 Grudge, 2 Revenge, 3 Streak, 4 Pact, 5 The Hunt, 6 Giant, 7 Nemesis, 8 Comeback"),
+    L("/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt"),
+    L("/ghyper badge previews the target badge for a few seconds. Pick one with a number:"),
+    L("/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned"),
+    L("/ghyper edit lets you move the groups of alerts to where you want them, /ghyper alerts shows several of each at once"),
+    L("/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning"),
+    L("/ghyper history shows the enemies you've come across, /ghyper deaths and /ghyper kills the recaps"),
+    L("/ghyper kills demo fills the Kill Recaps with an example, /ghyper killer shows the question after a death"),
+    L("/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example"),
+    L("/ghyper guild master is the same example from the guild master's side"),
+    L("/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death"),
+    L("/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper bloodbound demo shows an example"),
+    L("/ghyper kindred shows players nearby. To try it alone: /ghyper kindred demo and /ghyper kindred death"),
+    L("/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"),
+    L("To try a pact alone: /ghyper pact demo, then /ghyper pact found, invitation, sighting, rally demo or death"),
+    L("/ghyper nominate puts your target on your guild's Hunt"),
+    L("/ghyper profile shows the GrudgeHyper profile of your target, or your own"),
+    L("/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"),
+    L("/ghyper debug, probe, log and trace help with troubleshooting"),
+    L("/ghyper net self tests alone whether hidden messages arrive, /ghyper net tests it with your target and your guild"),
+    L("/ghyper net offline tests what the game does with a message to a player who is not online"),
 }
 
---- deps: database, servers, grudges, killRecaps, grudgePrompt, window, killBanner, badges, profilePanel, networkTest, wanted, nominations,
+--- deps: database, servers, grudges, killRecaps, grudgePrompt, window, toast, killBanner, badges, profilePanel, networkTest, wanted, nominations,
 ---       assist, kindred, pact, pactTargets, pactNaming, pactRally, pactInvite, bloodboundSummary, view,
----       nearbyWindow, nameplateIcons, corpse, noticeEditor, maintenance, diagnostics, vengeance, identity, log
+---       nearbyWindow, nameplateIcons, corpse, noticeEditor, maintenance, diagnostics, languageChoice, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
     local killBanner, maintenance, diagnostics = deps.killBanner, deps.maintenance, deps.diagnostics
@@ -94,9 +97,9 @@ function ns.CreateSlashCommands(deps)
 
     local function Import()
         if not maintenance.CanImport() then
-            log.Print("No CamelGrudge data found. Log in once with CamelGrudge enabled (or copy over its SavedVariables file), then try again.")
+            log.Print(L("No CamelGrudge data found. Log in once with CamelGrudge enabled (or copy over its SavedVariables file), then try again."))
         else
-            log.Print("|cffff6655Warning:|r This replaces everything in GrudgeHyper with a copy of your CamelGrudge data. Type /ghyper import confirm if you're sure.")
+            log.Print(L("|cffff6655Warning:|r This replaces everything in GrudgeHyper with a copy of your CamelGrudge data. Type /ghyper import confirm if you're sure."))
         end
     end
 
@@ -112,11 +115,15 @@ function ns.CreateSlashCommands(deps)
         nearby = function()
             deps.nearbyWindow.RunDemo()
             if deps.nameplateIcons.RunDemo() == 0 then
-                log.Print("No nameplates on screen. Turn them on and stand near other players or creatures to see the icons.")
+                log.Print(L("No nameplates on screen. Turn them on and stand near other players or creatures to see the icons."))
             end
         end,
         corpse = deps.corpse.RunDemo,
         edit = function() deps.noticeEditor.Open() end,
+        alerts = function()
+            for _, demo in ipairs({ deps.assist.RunDemoTwo, deps.pact.RunDemoInvitation, deps.grudgePrompt.RunDemo, deps.kindred.RunDemoWarning,
+                deps.kindred.RunDemoWarning, deps.nearbyWindow.RunDemo, deps.toast.RunDemo, killBanner.RunDemo }) do demo() end
+        end,
         profile = deps.profilePanel.Run,
         history = OpenHistory("encounters"),
         deaths = OpenHistory("deaths"),
@@ -172,15 +179,15 @@ function ns.CreateSlashCommands(deps)
         vh = OpenVengeanceHall,
         vengeance = OpenVengeanceHall,
         clear = function()
-            log.Print("This clears your PvP history, kill log and death recaps on " .. servers.ActiveKey() .. ". Lifetime totals stay. Type /ghyper clear confirm to go ahead.")
+            log.Print(L("This clears your PvP history, kill log and death recaps on %s. Lifetime totals stay. Type /ghyper clear confirm to go ahead.", servers.ActiveKey()))
         end,
         ["clear confirm"] = maintenance.ClearLogs,
         purgeall = function()
-            log.Print("|cffff6655Warning:|r This deletes everything on every ruleset: Grudge List, Vengeance Hall, logs, totals and settings. Type /ghyper purgeall confirm if you're sure.")
+            log.Print(L("|cffff6655Warning:|r This deletes everything on every ruleset: Grudge List, Vengeance Hall, logs, totals and settings. Type /ghyper purgeall confirm if you're sure."))
         end,
         ["purgeall confirm"] = maintenance.PurgeAll,
         resetkeep = function()
-            log.Print("This deletes logs, totals, characters and settings on every ruleset, but keeps your Grudge List and Vengeance Hall. Type /ghyper resetkeep confirm to go ahead.")
+            log.Print(L("This deletes logs, totals, characters and settings on every ruleset, but keeps your Grudge List and Vengeance Hall. Type /ghyper resetkeep confirm to go ahead."))
         end,
         ["resetkeep confirm"] = maintenance.FreshStart,
         import = Import,
@@ -202,13 +209,15 @@ function ns.CreateSlashCommands(deps)
         if command == "debug" then
             diagnostics.Debug() -- works even when the database failed to open
         elseif not database.IsOpen() then
-            log.Print("Still loading. Try again in a moment.")
+            log.Print(L("Still loading. Try again in a moment."))
         elseif command == "" then
             window.Toggle()
         elseif command:match("^%S+") == "add" then
             grudges.AddTarget(identity.Trim(message):match("^%S+%s*(.*)$")) -- the note keeps its capital letters
         elseif COMMANDS[command] then
             COMMANDS[command]()
+        elseif command:match("^language ?%a*$") then
+            deps.languageChoice.Select(command:match("^language (%a+)$"))
         elseif command:match("^size %d+%%?$") then
             window.SetSize(tonumber(command:match("%d+")))
         else

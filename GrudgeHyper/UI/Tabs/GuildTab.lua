@@ -4,22 +4,23 @@
 -- explains what the tab is for.
 local _, ns = ...
 
+local L = ns.L
 local Shared = ns.VengeanceUI
 
 local PAGES = {
-    { id = "overview", label = "Overview", tip = "Your guild's hunt at a glance." },
-    { id = "board", label = "The Hunt", tip = "Enemy players your guild hunts, and your nominations." },
-    { id = "scores", label = "Leaderboard", tip = "This month's race for guild points, with its rewards." },
-    { id = "assist", label = "Rally", tip = "Guildmates who were killed and want the killer dead." },
-    { id = "guilds", label = "Guild Scout", tip = "Guilds of your faction whose members use GrudgeHyper: how well they avenge their own, and who is recruiting." },
+    { id = "overview", label = L("Overview"), tip = L("Your guild's hunt at a glance.") },
+    { id = "board", label = L("The Hunt"), tip = L("Enemy players your guild hunts, and your nominations.") },
+    { id = "scores", label = L("Leaderboard"), tip = L("This month's race for guild points, with its rewards.") },
+    { id = "assist", label = L("Rally"), tip = L("Guildmates who were killed and want the killer dead.") },
+    { id = "guilds", label = L("Guild Scout"), tip = L("Guilds of your faction whose members use GrudgeHyper: how well they avenge their own, and who is recruiting.") },
 }
 -- The leaderboard's own small bar, at the top of these pages. Reports is for officers and the guild master, Settings
 -- for the guild master only.
 local LEADERBOARD_PAGES = {
-    { id = "scores", label = "Leaderboard", tip = "This month's race for guild points." },
-    { id = "rewards", label = "Rewards", tip = "Gold your guild master promised to the best three." },
-    { id = "reports", label = "Reports", tip = "Players your guild reported, their kills, and bans. For officers and the guild master." },
-    { id = "settings", label = "Settings", tip = "Next month's rewards, last month's results and recruiting. Only for the guild master." },
+    { id = "scores", label = L("Leaderboard"), tip = L("This month's race for guild points.") },
+    { id = "rewards", label = L("Rewards"), tip = L("Gold your guild master promised to the best three.") },
+    { id = "reports", label = L("Reports"), tip = L("Players your guild reported, their kills, and bans. For officers and the guild master.") },
+    { id = "settings", label = L("Settings"), tip = L("Next month's rewards, last month's results and recruiting. Only for the guild master.") },
 }
 local IN_LEADERBOARD = { scores = true, rewards = true, reports = true, settings = true }
 
@@ -27,16 +28,16 @@ local BAR_WIDTH, CONTENT_TOP, CONTENT_HEIGHT = 828, -(Shared.NAV_HEIGHT + 8), 41
 local SUB_HEIGHT, SUB_BUTTON_WIDTH = 40, 130
 local FINDER_HEIGHT = 84
 
-local INTRO = "Hunt the same enemies as your guildmates.\n\n"
+local INTRO = L("Hunt the same enemies as your guildmates.\n\n"
     .. "|cffffc864The Hunt|r   Nominate enemy players, up to 3 each week. Whoever kills one earns guild points.\n\n"
     .. "|cffffc864Rally|r   When an enemy kills you, rally your guild. Helpers earn points for avenging you.\n\n"
     .. "|cffffc864Leaderboard|r   A new race every month. Guild points are separate from your Vengeance Points.\n\n"
-    .. "|cffffc864Rewards|r   Your guild master can promise gold to the first three places, and pays it themselves."
-local RULE = "Nobody can fully prove a kill in an addon. Your officers see who witnessed each one, and can cancel it."
-local PRIVACY = "While this is on, guildmates with GrudgeHyper see your nominations, your kills from the list with their zone and time, "
+    .. "|cffffc864Rewards|r   Your guild master can promise gold to the first three places, and pays it themselves.")
+local RULE = L("Nobody can fully prove a kill in an addon. Your officers see who witnessed each one, and can cancel it.")
+local PRIVACY = L("While this is on, guildmates with GrudgeHyper see your nominations, your kills from the list with their zone and time, "
     .. "who was in your group or saw the enemy, your guild points, and your Vengeance Points and number of achievements if you show your profile. When you rally your guild or help somebody, they also see where you died and where you saw the enemy. "
     .. "Players of other guilds you meet see your guild's name, its active members, and its record of rallies and rewards. "
-    .. "If you report a player, your officers and guild master see your name. Your grudges, notes and other deaths stay private."
+    .. "If you report a player, your officers and guild master see your name. Your grudges, notes and other deaths stay private.")
 
 --- deps: widgets, dialogs, view, wanted, nominations, assist, rallyHistory, moderation, rewards, summaries, overview, guildRepo, guildSync, guildHistory, calendar, settings
 function ns.CreateGuildTab(deps)
@@ -74,23 +75,23 @@ function ns.CreateGuildTab(deps)
             subButtons[page.id] = Shared.CreateSubButton(widgets, subBar, SUB_BUTTON_WIDTH, item, function() nav.ShowPage(page.id) end)
             subButtons[page.id]:SetPoint("LEFT", subBar, "LEFT", 8 + (i - 1) * (SUB_BUTTON_WIDTH + Shared.SUB_GAP), 0)
         end
-        board.leave = widgets.CreateButton(board, 120, "Close Example", function() wanted.ToggleDemo() end, 18)
+        board.leave = widgets.CreateButton(board, 120, L("Close Example"), function() wanted.ToggleDemo() end, 18)
         board.leave:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
     end
 
     local function BuildIntro()
         intro = CreateFrame("Frame", nil, panel)
         intro:SetAllPoints()
-        Shared.CreateHeading(widgets, intro, 0, 0, 828, "HUNT WITH YOUR GUILD")
+        Shared.CreateHeading(widgets, intro, 0, 0, 828, L("HUNT WITH YOUR GUILD"))
         local pane = Shared.CreatePanel(widgets, intro, 0, -32, 828, 400)
         widgets.CreateWrappedText(pane, "GameFontHighlight", 24, -24, 780):SetText(INTRO)
         widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 24, -184, 780):SetText("|cffff9955" .. RULE .. "|r")
         widgets.CreateWrappedText(pane, "GameFontDisable", 24, -214, 780):SetText(PRIVACY)
         widgets.CreateWrappedText(pane, "GameFontNormal", 24, -314, 780)
-            :SetText("Guild sharing is off. Turn it on to take part. You can turn it off again in Settings.")
-        local turnOn = widgets.CreateButton(pane, 200, "Turn On Guild Sharing", function() settings.Set("shareGuild", true) end)
+            :SetText(L("Guild sharing is off. Turn it on to take part. You can turn it off again in Settings."))
+        local turnOn = widgets.CreateButton(pane, 200, L("Turn On Guild Sharing"), function() settings.Set("shareGuild", true) end)
         turnOn:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 24, 22)
-        widgets.CreateButton(pane, 150, "Show an Example", wanted.ToggleDemo):SetPoint("LEFT", turnOn, "RIGHT", 12, 0)
+        widgets.CreateButton(pane, 150, L("Show an Example"), wanted.ToggleDemo):SetPoint("LEFT", turnOn, "RIGHT", 12, 0)
     end
 
     -- Above the list of guilds, for players without one.
@@ -98,10 +99,10 @@ function ns.CreateGuildTab(deps)
         finder = CreateFrame("Frame", nil, panel)
         finder:SetAllPoints()
         local pane = Shared.CreatePanel(widgets, finder, 0, 0, 828, FINDER_HEIGHT)
-        widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -14, 560):SetText("Find a Guild")
+        widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -14, 560):SetText(L("Find a Guild"))
         widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 16, -38, 590)
-            :SetText("You're not in a guild. These are guilds you met whose members use GrudgeHyper. Recruiting ones can be whispered with one click.")
-        widgets.CreateButton(pane, 180, "Show a Guild Example", wanted.ToggleDemo):SetPoint("RIGHT", pane, "RIGHT", -16, 0)
+            :SetText(L("You're not in a guild. These are guilds you met whose members use GrudgeHyper. Recruiting ones can be whispered with one click."))
+        widgets.CreateButton(pane, 180, L("Show a Guild Example"), wanted.ToggleDemo):SetPoint("RIGHT", pane, "RIGHT", -16, 0)
     end
 
     function tab.Build(parent)
@@ -165,20 +166,20 @@ function ns.CreateGuildTab(deps)
 
     local function StatusLine(summary)
         if repo.IsDemo() then
-            return "This is an example. Nothing here is saved or sent."
+            return L("This is an example. Nothing here is saved or sent.")
         end
         local ban = moderation.OwnBan(summary.month)
         if ban then
-            return string.format("You were taken off the leaderboard. Reason: %s.", ns.GuildBoard.REASONS[ban.reason])
+            return L("You were taken off the leaderboard. Reason: %s.", ns.GuildBoard.REASONS[ban.reason])
         end
-        if sync.IsOutdated() then return "Some guildmates use newer rules. Please update GrudgeHyper, or your scores will differ." end
-        if sync.IsUnheard() then return "The game doesn't seem to deliver your guild messages right now. Some players have this problem." end
+        if sync.IsOutdated() then return L("Some guildmates use newer rules. Please update GrudgeHyper, or your scores will differ.") end
+        if sync.IsUnheard() then return L("The game doesn't seem to deliver your guild messages right now. Some players have this problem.") end
         local waiting = deps.guildHistory.Waiting()
         if waiting > 0 then
-            return string.format("%s from while you were away. %d guildmates must confirm %s.",
-                ns.Util.CountOf(waiting, "entry", "entries"), ns.GuildBoard.REQUIRED_COPIES, waiting == 1 and "it" or "them")
+            return L.Count(waiting, "%d entry from while you were away. %d guildmates must confirm it.",
+                "%d entries from while you were away. %d guildmates must confirm them.", ns.GuildBoard.REQUIRED_COPIES)
         end
-        return "Points reset on the 1st of each month, nominations at the weekly reset."
+        return L("Points reset on the 1st of each month, nominations at the weekly reset.")
     end
 
     function nav.ShowPage(pageId)
@@ -201,7 +202,7 @@ function ns.CreateGuildTab(deps)
             guildList.SetFinder(true)
             guildList.SetShown(summary == nil)
             if not summary then guildList.Refresh() end
-            panel.statusText:SetText(not summary and "Guilds are removed 90 days after you last met a member." or "")
+            panel.statusText:SetText(not summary and L("Guilds are removed 90 days after you last met a member.") or "")
             return
         end
         local guild = tostring(repo.GuildName()) .. tostring(repo.IsDemoMaster())

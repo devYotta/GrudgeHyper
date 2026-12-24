@@ -28,7 +28,7 @@ function ns.CreateEnemyMarks(deps)
         local tally = players.Tally(key)
         local mark = ns.TargetMarks.Describe({
             guildBy = hunted and hunted.by, pactBy = pactTarget and pactTarget.by,
-            pactReason = pactTarget and marks.OneLine(pactTarget.reason), isGrudge = grudge ~= nil,
+            pactReason = pactTarget and marks.OneLine(ns.L(pactTarget.reason)), isGrudge = grudge ~= nil,
             note = grudge and marks.OneLine(grudge.note), kills = tally.kills, deaths = tally.deaths,
             title = rival and rival.titleId, debts = rival and rival.activeCount, bounty = rival and rival.activeValue,
             settled = rival and rival.settled, pardoned = rival and rival.pardoned,

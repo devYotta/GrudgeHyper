@@ -3,6 +3,8 @@
 -- Confirmation belongs to the caller (dialog or "... confirm" slash command).
 local _, ns = ...
 
+local L = ns.L
+
 --- deps: database, servers, players, journal, rulesets, environment, vengeance, bus, log
 function ns.CreateMaintenanceService(deps)
     local database, servers, players, journal = deps.database, deps.servers, deps.players, deps.journal
@@ -27,7 +29,7 @@ function ns.CreateMaintenanceService(deps)
         local imported = database.Open()
         Prepare()
         if imported then
-            log.Print("Imported your CamelGrudge data. The original is untouched. You can disable CamelGrudge now, so the two don't track the same kills.")
+            log.Print(L("Imported your CamelGrudge data. The original is untouched. You can disable CamelGrudge now, so the two don't track the same kills."))
         end
     end
 
@@ -36,15 +38,15 @@ function ns.CreateMaintenanceService(deps)
         players.ClearEncounters()
         journal.ClearAll()
         bus.Publish(ns.Events.LOGS_CLEARED)
-        log.Printf("Cleared your PvP history, kill log and death recaps on %s. Lifetime totals are still there.",
-            servers.ActiveKey())
+        log.Print(L("Cleared your PvP history, kill log and death recaps on %s. Lifetime totals are still there.",
+            servers.ActiveKey()))
     end
 
     function maintenance.PurgeAll()
         database.Reset()
         Reinitialize()
         bus.Publish(ns.Events.DATA_RESET)
-        log.Print("Everything is gone. GrudgeHyper starts from scratch.")
+        log.Print(L("Everything is gone. GrudgeHyper starts from scratch."))
     end
 
     --- Everything except Grudge Lists and Vengeance progression, on every ruleset.
@@ -56,8 +58,8 @@ function ns.CreateMaintenanceService(deps)
         servers.Restore("vengeance", progression)
         Reinitialize()
         bus.Publish(ns.Events.DATA_RESET)
-        log.Printf("Fresh start done. Your Vengeance Hall and Grudge List were kept (%s on %s).",
-            ns.Util.CountOf(ns.Util.Count(players.Grudges()), "grudge"), servers.ActiveKey())
+        log.Print(L("Fresh start done. Your Vengeance Hall and Grudge List were kept (%s on %s).",
+            ns.Util.CountOf(ns.Util.Count(players.Grudges()), "grudge"), servers.ActiveKey()))
     end
 
     function maintenance.CanImport()
@@ -72,7 +74,7 @@ function ns.CreateMaintenanceService(deps)
         database.ImportLegacy()
         Reinitialize()
         bus.Publish(ns.Events.DATA_RESET)
-        log.Print("Replaced everything with a copy of your CamelGrudge data. You can disable CamelGrudge now, so the two don't track the same kills.")
+        log.Print(L("Replaced everything with a copy of your CamelGrudge data. You can disable CamelGrudge now, so the two don't track the same kills."))
         return true
     end
 

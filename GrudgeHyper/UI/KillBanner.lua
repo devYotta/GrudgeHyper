@@ -4,18 +4,20 @@
 -- motion: UI/KillBannerView.lua.
 local _, ns = ...
 
-local MAX_PENDING = 2
-local MAX_AGE_SECONDS = 10 -- older notices are worthless
+local L = ns.L
+local MAX_PENDING = 5 -- kills in a row; each banner waits until the one before is over
 local SAFETY_SECONDS = 1.5
 local VOICE_DELAY = 0.5     -- the hit of the sound fades first, otherwise it covers the word
 local SCREENSHOT_DELAY = 1.2 -- the banner is open and the points are counted
 
---- deps: widgets, notices, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, safeApi, clock, bus, log
+--- deps: widgets, noticeGroups, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, safeApi, clock, bus, log
 function ns.CreateKillBanner(deps)
     local players, rivals, wanted, identity = deps.players, deps.rivals, deps.wanted, deps.identity
     local environment, settings, sounds = deps.environment, deps.settings, deps.sounds
     local clock, bus, log = deps.clock, deps.bus, deps.log
-    local view = ns.CreateKillBannerView({ widgets = deps.widgets, notices = deps.notices })
+    local view = ns.CreateKillBannerView({ widgets = deps.widgets, noticeGroups = deps.noticeGroups })
+    local groups = deps.noticeGroups
+    local item = { group = "banner", width = view.WIDTH, Height = function() return view.HEIGHT end, Move = view.Move }
     local killBanner = {}
     local queue, isBusy, isBroken, isEditing = {}, false, false, false
     local token, previewIndex = 0, 0
@@ -28,13 +30,14 @@ function ns.CreateKillBanner(deps)
         isBusy = false
         view.Stop()
         PlayNext()
+        if not isBusy and not isEditing then groups.Leave(item) end
     end
 
     -- A picture of a kill from The Hunt or of a pact target. The chat line comes later, so it is not in the picture.
     local function TakeScreenshot()
         clock.After(SCREENSHOT_DELAY, function()
             if not deps.safeApi.Call(Screenshot) then return end
-            clock.After(1, function() log.Print("Trophy screenshot saved in the Screenshots folder of your game.") end)
+            clock.After(1, function() log.Print(L("Trophy screenshot saved in the Screenshots folder of your game.")) end)
         end)
     end
 
@@ -49,11 +52,13 @@ function ns.CreateKillBanner(deps)
             ShowAsText(moment)
             return
         end
+        groups.Enter(item)
         local ok, duration = pcall(view.Play, moment, Finish)
         if not ok then
             isBroken = true
             log.ReportError("Kill banner", duration)
             pcall(view.Stop)
+            groups.Leave(item)
             ShowAsText(moment)
             return
         end
@@ -61,7 +66,7 @@ function ns.CreateKillBanner(deps)
         token = token + 1
         local current = token
         if settings.Get("killBannerSound") then
-            sounds.Play("debt_paid")
+            sounds.Alert("banner")
             if settings.Get("killBannerVoice") then
                 clock.After(VOICE_DELAY, function()
                     if token == current then sounds.Speak(ns.Assets["VOICE_" .. moment.id]) end
@@ -77,10 +82,8 @@ function ns.CreateKillBanner(deps)
     PlayNext = function()
         if isEditing then return end
         while #queue > 0 and not isBusy do
-            local moment = table.remove(queue, 1)
-            if clock.Now() - moment.t <= MAX_AGE_SECONDS then Start(moment) end
+            Start(table.remove(queue, 1))
         end
-        if #queue > 0 then view.Hurry() end
     end
 
     local function Enqueue(moment)
@@ -111,7 +114,6 @@ function ns.CreateKillBanner(deps)
     -- count: kills of this player by any of the user's characters. points: Vengeance Points after the kill.
     local function Compose(facts, victim, class, count, points)
         local moment = ns.KillMoments.Describe(facts)
-        moment.t = clock.Now()
         moment.victim = (ns.Theme.ClassName(class) and ns.Theme.ClassColor(class) or "|cffff5544") .. EscapePipes(victim) .. "|r"
         if count >= 1 then
             moment.victim = moment.victim .. "  |cffe2ccaa(" .. ns.Util.CountOf(count, "kill") .. ")|r"
@@ -156,13 +158,28 @@ function ns.CreateKillBanner(deps)
         end
     end
 
+    -- number: 1 is the most common kind.
+    local function Example(number)
+        local kinds = ns.KillMoments.KINDS
+        local sample = kinds[#kinds + 1 - number].sample
+        return Compose(sample, "Some Ganker", "ROGUE", sample.kills, 120)
+    end
+
     --- Config button or /ghyper banner: shows another kind each time, at once. Ignores the enable setting.
     function killBanner.Preview(number)
         local kinds = ns.KillMoments.KINDS
         previewIndex = type(number) == "number" and kinds[number] and number or previewIndex % #kinds + 1
-        local sample = kinds[#kinds + 1 - previewIndex].sample -- the most common kind first
         queue, isBusy = {}, false
-        Enqueue(Compose(sample, "Some Ganker", "ROGUE", sample.kills, 120))
+        Enqueue(Example(previewIndex))
+    end
+
+    --- Three banners, one after the other.
+    function killBanner.RunDemo()
+        killBanner.Preview()
+        for _ = 1, 2 do
+            previewIndex = previewIndex % #ns.KillMoments.KINDS + 1
+            Enqueue(Example(previewIndex))
+        end
     end
 
     --- /ghyper screenshot: the banner of a kill from The Hunt, with the picture. Ignores the settings.
@@ -177,16 +194,13 @@ function ns.CreateKillBanner(deps)
         end
     end
 
-    deps.notices.AddSpot({
-        id = "banner", label = "Kill Banner", sound = "banner", Frame = view.Frame, Arrange = view.Arrange,
+    groups.AddExample("banner", {
+        label = L("Kill Banner"), sound = "banner",
         SetEditing = function(value)
             isEditing, isBusy = value, false
-            if value then
-                local sample = ns.KillMoments.KINDS[#ns.KillMoments.KINDS].sample
-                view.ShowStill(Compose(sample, "Some Ganker", "ROGUE", sample.kills, 120))
-            else
-                Finish()
-            end
+            if not value then return Finish() end
+            view.ShowStill(Example(1))
+            return item
         end,
     })
 

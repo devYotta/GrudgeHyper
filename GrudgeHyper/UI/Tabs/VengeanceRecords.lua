@@ -2,6 +2,7 @@
 -- Vengeance Hall sections that are plain lists: Achievements and the Chronicle.
 local _, ns = ...
 
+local L = ns.L
 local Shared, Icons = ns.VengeanceUI, ns.Icons
 local ClockOrNever = Shared.ClockOrNever
 local CHRONICLE_ROWS = 200
@@ -16,16 +17,16 @@ function ns.CreateVengeanceAchievements(deps)
         local item = row.item
         tooltip:SetText(item.definition.title)
         tooltip:AddLine(item.definition.desc, 1, 1, 1, true)
-        tooltip:AddLine(string.format("Progress: %d / %d", item.current, item.definition.target), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Progress: %d / %d", item.current, item.definition.target), 0.9, 0.9, 0.9)
         if item.hint then tooltip:AddLine(item.hint, 0.55, 0.85, 1.0, true) end
-        tooltip:AddLine("Epithet: " .. tostring(item.definition.epithet), 0.92, 0.76, 0.36, true)
+        tooltip:AddLine(L("Epithet: %s", tostring(item.definition.epithet)), 0.92, 0.76, 0.36, true)
         if item.unlocked then
-            tooltip:AddLine("Unlocked " .. ClockOrNever(item.unlockedAt), 0.64, 0.89, 0.21)
+            tooltip:AddLine(L("Unlocked %s", ClockOrNever(item.unlockedAt)), 0.64, 0.89, 0.21)
         end
     end
 
     function section.Build(parent)
-        Shared.CreateHeading(widgets, parent, 0, 0, 828, "Achievements")
+        Shared.CreateHeading(widgets, parent, 0, 0, 828, L("Achievements"))
         list = widgets.CreateList(parent, "AchievementScroll", 0, -32, 828, 378, 60, nil, FillTooltip)
         Shared.AddPanelArt(list.inset, 828, 378)
     end
@@ -62,7 +63,7 @@ function ns.CreateVengeanceAchievements(deps)
             Icons.Apply(row.medal, item.unlocked and Icons.MEDAL.unlocked or Icons.MEDAL.locked)
             row.text:SetText((item.unlocked and "|cffffc864" or "|cffb9a58c") .. definition.title .. "|r")
             row.desc:SetText(definition.desc)
-            row.status:SetText(item.unlocked and ("|cffa3e635Unlocked|r  " .. ClockOrNever(item.unlockedAt))
+            row.status:SetText(item.unlocked and (L("|cffa3e635Unlocked|r  %s", ClockOrNever(item.unlockedAt)))
                 or string.format("|cffc4b28e%d / %d|r", item.current, definition.target))
             row.bar:SetValue(item.unlocked and 1 or item.current / definition.target)
             if item.unlocked then
@@ -89,21 +90,21 @@ function ns.CreateVengeanceChronicle(deps)
 
     local function ConfirmClear()
         dialogs.Confirm({
-            title = "Clear the Chronicle?",
-            message = "This erases every entry on this ruleset. Your points, rank, achievements and Blood Debts stay.",
-            confirmLabel = "Erase It",
+            title = L("Clear the Chronicle?"),
+            message = L("This erases every entry on this ruleset. Your points, rank, achievements and Blood Debts stay."),
+            confirmLabel = L("Erase It"),
             onConfirm = vengeance.ClearChronicle,
         })
     end
 
     function section.Build(parent)
-        Shared.CreateHeading(widgets, parent, 0, 0, 680, "The Chronicle")
-        widgets.CreateButton(parent, 136, "Clear Chronicle", ConfirmClear)
+        Shared.CreateHeading(widgets, parent, 0, 0, 680, L("The Chronicle"))
+        widgets.CreateButton(parent, 136, L("Clear Chronicle"), ConfirmClear)
             :SetPoint("TOPRIGHT", parent, "TOPLEFT", 828, 0)
         list = widgets.CreateList(parent, "ChronicleScroll", 0, -32, 828, 378, 44, nil, FillTooltip)
         Shared.AddPanelArt(list.inset, 828, 378)
         emptyText = widgets.CreateWrappedText(list.inset, "GameFontDisableSmall", 14, -14, 740, 60)
-        emptyText:SetText("The pages are still blank.\n\nYour kills, deaths, pardons, new ranks and achievements are written down here as they happen.")
+        emptyText:SetText(L("The pages are still blank.\n\nYour kills, deaths, pardons, new ranks and achievements are written down here as they happen."))
     end
 
     -- Chronicle sentences can be long: two wrapped lines per row instead of a clipped one.

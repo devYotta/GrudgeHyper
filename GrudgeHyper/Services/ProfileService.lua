@@ -3,6 +3,7 @@
 -- exchange informs both sides. With sharing turned off nothing is sent, and nothing is asked.
 local _, ns = ...
 
+local L = ns.L
 local WireFormat, Profile = ns.WireFormat, ns.Profile
 local ASK_AGAIN_SECONDS = 600
 local ANSWER_AGAIN_SECONDS = 30
@@ -177,7 +178,7 @@ function ns.CreateProfileService(deps)
     function profiles.ShowNotice()
         if IsSharing() and not settings.Get("profileNoticeShown") and not messages.BlockReason() then
             settings.Set("profileNoticeShown", true)
-            log.Print("Players with GrudgeHyper can see your rank, Vengeance Points and achievements when they hover over you or inspect you. You can turn this off in Settings.")
+            log.Print(L("Players with GrudgeHyper can see your rank, Vengeance Points and achievements when they hover over you or inspect you. You can turn this off in Settings."))
         end
     end
 

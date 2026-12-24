@@ -2,6 +2,7 @@
 -- Achievements and daily / weekly challenges, evaluated only from events VengeanceService confirmed.
 local _, ns = ...
 
+local L = ns.L
 local Rules = ns.VengeanceRules
 local ITEMS_PER_PERIOD = 3
 local ACHIEVEMENT_RGB, CHALLENGE_RGB = { 0.94, 0.76, 0.29 }, { 0.64, 0.89, 0.21 }
@@ -28,14 +29,14 @@ function ns.CreateVengeanceProgress(deps)
             local missing = {}
             for _, class in ipairs(Rules.CLASSES) do
                 if not profile.revengeClasses[class] then
-                    missing[#missing + 1] = class:sub(1, 1) .. class:sub(2):lower()
+                    missing[#missing + 1] = ns.Theme.ClassName(class)
                 end
             end
-            return #missing > 0 and ("Still missing: " .. table.concat(missing, ", ")) or nil
+            return #missing > 0 and (L("Still missing: %s", table.concat(missing, ", "))) or nil
         elseif definition.metric == "maxGuildRevenge" then
-            return profile.topRevengeGuild and ("Best so far: <" .. profile.topRevengeGuild .. ">") or nil
+            return profile.topRevengeGuild and (L("Best so far: <%s>", profile.topRevengeGuild)) or nil
         elseif definition.metric == "bestStreak" then
-            return "Dying to a rival who already owes you a Blood Debt breaks the streak."
+            return L("Dying to a rival who already owes you a Blood Debt breaks the streak.")
         end
         return nil
     end
@@ -54,7 +55,7 @@ function ns.CreateVengeanceProgress(deps)
                 record.unlockedAt = clock.Now()
                 state.lastEpithet = definition.epithet
                 repo.AddLedger(state, { type = "ACHIEVEMENT_UNLOCKED", ach = definition.id, name = definition.title })
-                bus.Publish(ns.Events.TOAST, "Achievement unlocked: " .. definition.title,
+                bus.Publish(ns.Events.TOAST, L("Achievement unlocked: %s", definition.title),
                     definition.desc, ACHIEVEMENT_RGB, "achievement")
             end
         end

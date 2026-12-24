@@ -18,7 +18,7 @@ local function People(raw)
             for _, spell in ipairs(type(person.spells) == "table" and person.spells or {}) do
                 if type(spell) == "table" then
                     spells[#spells + 1] = {
-                        name = tostring(spell.name or "Attack"), damage = tonumber(spell.damage) or 0, overkill = tonumber(spell.overkill),
+                        name = tostring(spell.name or ns.L("Attack")), damage = tonumber(spell.damage) or 0, overkill = tonumber(spell.overkill),
                     }
                 end
             end

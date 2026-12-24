@@ -4,6 +4,7 @@
 -- It never handles gold, trades or mail.
 local _, ns = ...
 
+local L = ns.L
 local GuildBoard = ns.GuildBoard
 local ACTIVE_MEMBERS, ACTIVE_SECONDS = 10, 30 * 86400
 local MIN_POINTS = 30
@@ -18,18 +19,18 @@ function ns.CreateRewardService(deps)
     local rewards = { ACTIVE_MEMBERS = ACTIVE_MEMBERS, MIN_POINTS = MIN_POINTS }
 
     local REFUSED = {
-        rank = "Only the guild master can do that.",
-        approved = "The results of that month are already approved.",
-        month = "That month can't be changed any more.",
-        noplan = "There were no rewards that month.",
-        unlisted = "That has already been answered.",
+        rank = L("Only the guild master can do that."),
+        approved = L("The results of that month are already approved."),
+        month = L("That month can't be changed any more."),
+        noplan = L("There were no rewards that month."),
+        unlisted = L("That has already been answered."),
     }
 
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
     local function ThisMonth() return calendar.Month(calendar.Now()) end
 
     local function Say(text)
-        log.Print((repo.IsDemo() and "|cff9c907a(Demo)|r " or "") .. text)
+        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
     end
 
     sync.SetLiveCheck("PLAN", function(event) return not moderation.IsMaster(event.authorKey) and "rank" or nil end)
@@ -78,7 +79,7 @@ function ns.CreateRewardService(deps)
     function rewards.PlanText(plan)
         local parts = {}
         for place = 1, 3 do
-            if plan[place] > 0 then parts[#parts + 1] = string.format("%s %dg", ns.Theme.Ordinal(place), plan[place]) end
+            if plan[place] > 0 then parts[#parts + 1] = ns.Theme.Ordinal(place) .. " " .. L("%dg", plan[place]) end
         end
         return table.concat(parts, ", ")
     end
@@ -155,7 +156,7 @@ function ns.CreateRewardService(deps)
     function rewards.SetPlan(first, second, third)
         local active = rewards.ActiveMembers()
         if active < ACTIVE_MEMBERS and first + second + third > 0 then
-            Say(string.format("Rewards need %d guild members active with GrudgeHyper in the last 30 days. You have %d so far.",
+            Say(L("Rewards need %d guild members active with GrudgeHyper in the last 30 days. You have %d so far.",
                 ACTIVE_MEMBERS, active))
             return false
         end
@@ -184,20 +185,20 @@ function ns.CreateRewardService(deps)
         if repo.Board().ignored[event.id] then return end
         if event.kind == "PLAN" then
             local plan = rewards.Plan(event.month)
-            Say(plan and string.format("Guild rewards for %s: %s.", ns.Theme.MonthName(event.month), rewards.PlanText(plan))
-                or string.format("There will be no guild rewards in %s.", ns.Theme.MonthName(event.month)))
+            Say(plan and L("Guild rewards for %s: %s.", ns.Theme.MonthName(event.month), rewards.PlanText(plan))
+                or L("There will be no guild rewards in %s.", ns.Theme.MonthName(event.month)))
         elseif event.kind == "RESULT" then
             local parts = {}
             for place = 1, 3 do
                 if event["name" .. place] ~= "" then parts[#parts + 1] = ns.Theme.Ordinal(place) .. " " .. event["name" .. place] end
             end
-            Say(#parts > 0 and string.format("Guild results for %s: %s.", ns.Theme.MonthName(event.month), table.concat(parts, ", "))
-                or string.format("Nobody won a guild reward in %s.", ns.Theme.MonthName(event.month)))
+            Say(#parts > 0 and L("Guild results for %s: %s.", ns.Theme.MonthName(event.month), table.concat(parts, ", "))
+                or L("Nobody won a guild reward in %s.", ns.Theme.MonthName(event.month)))
         elseif event.kind == "PAID" and isOwn then
-            Say(event.isPaid == 1 and "Your answer is saved. Enjoy your reward!"
-                or "Your answer is saved. You'll be asked again in a few days.")
+            Say(event.isPaid == 1 and L("Your answer is saved. Enjoy your reward!")
+                or L("Your answer is saved. You'll be asked again in a few days."))
         elseif event.kind == "PAID" and moderation.IsMaster() then
-            Say(string.format(event.isPaid == 1 and "%s says their reward for %s was paid." or "%s says their reward for %s hasn't been paid yet.",
+            Say(L.Format(event.isPaid == 1 and L("%s says their reward for %s was paid.") or L("%s says their reward for %s hasn't been paid yet."),
                 event.author, ns.Theme.MonthName(event.month)))
         end
     end)
@@ -215,13 +216,13 @@ function ns.CreateRewardService(deps)
         if repo.IsDemo() or not sync.IsSharing() or not repo.Store() or not moderation.IsMaster() then return end
         local pending, now = rewards.ToApprove(), calendar.Now()
         if pending then
-            Remind(pending.month, string.format("The guild results for %s are waiting for your approval. You find them in the Guild Vendetta tab under Manage.",
+            Remind(pending.month, L("The guild results for %s are waiting for your approval. You find them in the Guild Vendetta tab under Manage.",
                 ns.Theme.MonthName(pending.month)))
         end
         local month = ThisMonth()
         local nextMonth = calendar.MonthAfter(month)
         if calendar.Month(now + REMIND_SECONDS) == nextMonth and rewards.Plan(month) and not repo.Board().Plan(nextMonth) then
-            Remind(nextMonth, string.format("There are no guild rewards for %s yet. You can set them in the Guild Vendetta tab under Manage.",
+            Remind(nextMonth, L("There are no guild rewards for %s yet. You can set them in the Guild Vendetta tab under Manage.",
                 ns.Theme.MonthName(nextMonth)))
         end
     end

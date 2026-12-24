@@ -2,6 +2,7 @@
 -- The numbers and the latest events of Kindred and the pact, for the overview of the Bloodbound tab. Reads only.
 local _, ns = ...
 
+local L = ns.L
 local PactBoard = ns.PactBoard
 
 --- deps: kindred, pact, pactTargets, pactRally, pactRallies, pactRecord, units, calendar
@@ -53,20 +54,21 @@ function ns.CreateBloodboundSummary(deps)
             list[#list + 1] = { kind = kind, at = at, page = page, text = text, detail = detail }
         end
         for _, warning in ipairs(kindred.Warnings()) do
-            Add("death", warning.at, "kindred", warning.caller .. " was killed", "By " .. warning.enemy .. " in " .. ns.Theme.ZoneName(warning.zone))
+            Add("death", warning.at, "kindred", L("%s was killed", warning.caller), L("By %s in %s", warning.enemy, ns.Theme.ZoneName(warning.zone, warning.position)))
         end
         for _, call in ipairs(deps.pactRallies.List()) do
-            Add("rally", call.at, "rally", call.isOwn and "You rallied the pact" or call.caller .. " rallied the pact",
-                "Against " .. call.enemy .. " in " .. ns.Theme.ZoneName(call.zone))
+            Add("rally", call.at, "rally", call.isOwn and L("You rallied the pact") or L("%s rallied the pact", call.caller),
+                L("Against %s in %s", call.enemy, ns.Theme.ZoneName(call.zone, call.position)))
         end
         for _, kill in ipairs(targets.Kills()) do
-            local name = kill.by == deps.units.OwnFullName() and "You" or kill.by
-            Add("kill", kill.at, "targets", name .. " killed " .. kill.enemy, "A target of your pact")
+            local isOwn = kill.by == deps.units.OwnFullName()
+            Add("kill", kill.at, "targets", isOwn and L("You killed %s", kill.enemy) or L("%s killed %s", kill.by, kill.enemy), L("A target of your pact"))
         end
         for _, target in ipairs(targets.List()) do
             if target.seen then
-                local name = target.seen.by == deps.units.OwnFullName() and "You" or target.seen.by
-                Add("seen", target.seen.at, "targets", name .. " saw " .. target.enemy, "In " .. ns.Theme.ZoneName(target.seen.zone))
+                local seen = target.seen
+                Add("seen", seen.at, "targets", seen.by == deps.units.OwnFullName() and L("You saw %s", target.enemy) or L("%s saw %s", seen.by, target.enemy),
+                    L("In %s", ns.Theme.ZoneName(seen.zone, seen.position)))
             end
         end
         table.sort(list, function(a, b)

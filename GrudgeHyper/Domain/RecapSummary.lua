@@ -12,7 +12,7 @@ end
 local function AddEvent(stats, event, amount)
     stats.hits = stats.hits + 1
     stats.damage = stats.damage + amount
-    local spellName = tostring(event.spellName or "Attack")
+    local spellName = tostring(event.spellName or ns.L("Attack"))
     local spell
     for _, existing in ipairs(stats.spells) do
         if existing.name == spellName then spell = existing break end
@@ -75,7 +75,7 @@ function RecapSummary.Build(death, identity)
             local canonical = identity.Canonical(event.sourceName)
             local stats = summary.players[canonical] or byShortName[canonical] or othersByName[canonical]
             if not stats then
-                stats = NewStats(tostring(event.sourceName or "Unknown"))
+                stats = NewStats(tostring(event.sourceName or ns.L("Unknown")))
                 othersByName[canonical] = stats
                 summary.others[#summary.others + 1] = stats
             end

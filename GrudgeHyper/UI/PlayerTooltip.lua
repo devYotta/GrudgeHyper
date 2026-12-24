@@ -2,6 +2,8 @@
 -- Two lines in the game's player tooltip: rank and Vengeance Points of players who have the addon.
 local _, ns = ...
 
+local L = ns.L
+
 --- deps: safeApi, units, profiles, bus
 function ns.CreatePlayerTooltip(deps)
     local api, units, profiles = deps.safeApi, deps.units, deps.profiles
@@ -9,7 +11,7 @@ function ns.CreatePlayerTooltip(deps)
     local function AddLines(tooltip, profile)
         local rank = ns.VengeanceRules.RankFor(profile.points)
         tooltip:AddLine("|cffe8c574" .. ns.DISPLAY_NAME .. ":|r " .. rank.color .. rank.label .. "|r", 1, 1, 1)
-        tooltip:AddLine(ns.Theme.Number(profile.points) .. " Vengeance Points", 0.88, 0.84, 0.76)
+        tooltip:AddLine(L("%s Vengeance Points", ns.Theme.Number(profile.points)), 0.88, 0.84, 0.76)
     end
 
     local function OnUnitTooltip(tooltip)

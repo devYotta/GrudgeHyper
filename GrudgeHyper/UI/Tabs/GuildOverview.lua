@@ -3,6 +3,7 @@
 -- hunting status, the own place and the guildmates with the addon, number cards, the members with the most Vengeance Points, rallies, and this month at a glance. The page is taller than the tab and scrolls.
 local _, ns = ...
 
+local L = ns.L
 local Theme, GuildBoard, Rules = ns.Theme, ns.GuildBoard, ns.VengeanceRules
 local Shared, Icons, Assets = ns.VengeanceUI, ns.Icons, ns.Assets
 local COPIES, POINTS = GuildBoard.REQUIRED_COPIES, GuildBoard.POINTS
@@ -11,11 +12,11 @@ local ACCENTS, COLUMN, RIGHT, LISTS_Y, LIST_HEIGHT = Parts.ACCENTS, Parts.COLUMN
 local HUNT_COLORS = { open = { 0.35, 0.95, 0.40 }, closed = { 1.0, 0.30, 0.22 } }
 local TOP = 5
 local TABARD_SIZE = 112
-local GUILD_FACTS = { "Kills", "The Hunt", "Busiest zone", "Members", "Rewards" }
-local OWN_FACTS = { "Kills", "Next place", "Nominations", "Rally", "Rallies answered" }
+local GUILD_FACTS = { L("Kills"), L("The Hunt"), L("Busiest zone"), L("Members"), L("Rewards") }
+local OWN_FACTS = { L("Kills"), L("Next place"), L("Nominations"), L("Rally"), L("Rallies answered") }
 
 local ROW_HEIGHT, ROW_STEP = 36, 38
-local BAR_COLUMNS = { { "accepted", "ACCEPTED", 150, ACCENTS.gold }, { "avenged", "AVENGED", 268, ACCENTS.green } }
+local BAR_COLUMNS = { { "accepted", L("ACCEPTED"), 150, ACCENTS.gold }, { "avenged", L("AVENGED"), 268, ACCENTS.green } }
 
 --- deps: widgets, overview, moderation, guildSync, rewards, guildRepo. nav: { ShowPage(pageId) }
 function ns.CreateGuildOverview(deps, nav)
@@ -33,26 +34,26 @@ function ns.CreateGuildOverview(deps, nav)
 
     local function StatusTooltip(_, tooltip)
         local isOpen, count, blocked = sync.Status()
-        tooltip:SetText(isOpen and "Hunt Open" or "Hunt Closed", isOpen and 0.64 or 1, isOpen and 0.90 or 0.40, isOpen and 0.21 or 0.33)
+        tooltip:SetText(isOpen and L("Hunt Open") or L("Hunt Closed"), isOpen and 0.64 or 1, isOpen and 0.90 or 0.40, isOpen and 0.21 or 0.33)
         if blocked then
-            tooltip:AddLine("Paused: " .. blocked .. ".", 0.9, 0.9, 0.9, true)
+            tooltip:AddLine(L("Paused: %s.", blocked), 0.9, 0.9, 0.9, true)
         elseif sync.IsUnheard() then
             tooltip:AddLine(sync.MissingText(count), 1, 0.6, 0.5, true)
         elseif isOpen then
-            tooltip:AddLine(ns.Util.CountOf(count, "guildmate") .. " can record your kills.", 0.9, 0.9, 0.9, true)
+            tooltip:AddLine(L("%s can record your kills.", ns.Util.CountOf(count, "guildmate")), 0.9, 0.9, 0.9, true)
         else
-            tooltip:AddLine(string.format("%d of %d guildmates with GrudgeHyper online. At least %d must record a kill, so kills and nominations don't count now.",
+            tooltip:AddLine(L("%d of %d guildmates with GrudgeHyper online. At least %d must record a kill, so kills and nominations don't count now.",
                 count, COPIES, COPIES), 0.9, 0.9, 0.9, true)
         end
     end
 
     local function FillHelpTooltip(tooltip)
-        tooltip:SetText("|cfff0d394How Guild Points Work|r")
-        tooltip:AddLine("Guild points only exist in GrudgeHyper and start again on the 1st of each month. They are separate from your Vengeance Points.", 0.9, 0.85, 0.75, true)
-        tooltip:AddLine(string.format("+%d for killing a player from The Hunt, +%d for helping.", POINTS.KILL, POINTS.JOINED), 0.8, 0.95, 0.6, true)
-        tooltip:AddLine(string.format("+%d for avenging a guildmate's rally, +%d for helping.", POINTS.AID, POINTS.AID_JOINED), 0.8, 0.95, 0.6, true)
-        tooltip:AddLine("Avenging the same guildmate pays once a day. Only guildmates in the killer's group get points for helping.", 0.9, 0.9, 0.9, true)
-        tooltip:AddLine(string.format("Kills only count while at least %d guildmates with GrudgeHyper are online to record them.", COPIES), 0.9, 0.9, 0.9, true)
+        tooltip:SetText(L("|cfff0d394How Guild Points Work|r"))
+        tooltip:AddLine(L("Guild points only exist in GrudgeHyper and start again on the 1st of each month. They are separate from your Vengeance Points."), 0.9, 0.85, 0.75, true)
+        tooltip:AddLine(L("+%d for killing a player from The Hunt, +%d for helping.", POINTS.KILL, POINTS.JOINED), 0.8, 0.95, 0.6, true)
+        tooltip:AddLine(L("+%d for avenging a guildmate's rally, +%d for helping.", POINTS.AID, POINTS.AID_JOINED), 0.8, 0.95, 0.6, true)
+        tooltip:AddLine(L("Avenging the same guildmate pays once a day. Only guildmates in the killer's group get points for helping."), 0.9, 0.9, 0.9, true)
+        tooltip:AddLine(L("Kills only count while at least %d guildmates with GrudgeHyper are online to record them.", COPIES), 0.9, 0.9, 0.9, true)
     end
 
     -- The guild's own tabard, in place of the crest. Each of its six images holds one half of a layer, made to wrap
@@ -83,9 +84,9 @@ function ns.CreateGuildOverview(deps, nav)
         hero.guild = widgets.CreateText(frame, "GameFontNormalLarge", "TOP", frame, "TOPLEFT", 104, -140, 176)
         hero.guild:SetJustifyH("CENTER")
         hero.text, hero.light = Parts.CreateStatus(widgets, frame, StatusTooltip)
-        Parts.CreateTitle(widgets, frame, "GUILD VENDETTA", "Nobody kills one of us for free.", FillHelpTooltip)
+        Parts.CreateTitle(widgets, frame, L("GUILD VENDETTA"), L("Nobody kills one of us for free."), FillHelpTooltip)
         hero.place, hero.placeCaption, hero.points = Parts.CreateStanding(widgets, frame)
-        hero.users = Parts.CreateFootnote(widgets, frame, Icons.GUILD_MEMBERS, "Guildmates with GrudgeHyper",
+        hero.users = Parts.CreateFootnote(widgets, frame, Icons.GUILD_MEMBERS, L("Guildmates with GrudgeHyper"),
             function() return tips.users or {} end)
     end
 
@@ -98,14 +99,14 @@ function ns.CreateGuildOverview(deps, nav)
     local function BuildCards(parent)
         local art = Icons.GUILD_CARDS
         cards = {
-            kills = BuildCard(parent, 1, art.kills, ACCENTS.red, "GUILD KILLS", "Guild Kills This Month", "kills",
-                "Click to see the leaderboard.", OpenPage("scores")),
-            wanted = BuildCard(parent, 2, art.wanted, ACCENTS.gold, "HUNT KILLS", "The Hunt", "wanted",
-                "Click to see who is still hunted.", OpenPage("board")),
-            calls = BuildCard(parent, 3, art.calls, ACCENTS.green, "RALLIES AVENGED", "Rallies", "calls",
-                "Click to see the open rallies.", OpenPage("assist")),
-            targets = BuildCard(parent, 4, art.targets, ACCENTS.blue, "AVAILABLE TARGETS", "Available Targets", "targets",
-                "Click to see The Hunt.", OpenPage("board")),
+            kills = BuildCard(parent, 1, art.kills, ACCENTS.red, L("GUILD KILLS"), L("Guild Kills This Month"), "kills",
+                L("Click to see the leaderboard."), OpenPage("scores")),
+            wanted = BuildCard(parent, 2, art.wanted, ACCENTS.gold, L("HUNT KILLS"), L("The Hunt"), "wanted",
+                L("Click to see who is still hunted."), OpenPage("board")),
+            calls = BuildCard(parent, 3, art.calls, ACCENTS.green, L("RALLIES AVENGED"), L("Rallies"), "calls",
+                L("Click to see the open rallies."), OpenPage("assist")),
+            targets = BuildCard(parent, 4, art.targets, ACCENTS.blue, L("AVAILABLE TARGETS"), L("Available Targets"), "targets",
+                L("Click to see The Hunt."), OpenPage("board")),
         }
     end
 
@@ -144,7 +145,7 @@ function ns.CreateGuildOverview(deps, nav)
     end
 
     local function BuildTop(page)
-        Shared.CreateHeading(widgets, page, 0, LISTS_Y, COLUMN, "MOST VENGEANCE POINTS")
+        Shared.CreateHeading(widgets, page, 0, LISTS_Y, COLUMN, L("MOST VENGEANCE POINTS"))
         local panel = Shared.CreatePanel(widgets, page, 0, LISTS_Y - 32, COLUMN, LIST_HEIGHT)
         for i = 1, TOP do topRows[i] = BuildTopRow(panel, i) end
         topHint = widgets.CreateText(panel, "GameFontDisableSmall", "BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 8, COLUMN - 32)
@@ -153,14 +154,14 @@ function ns.CreateGuildOverview(deps, nav)
     -- Calls for help ----------------------------------------------------------------------------------
 
     local function BuildCalls(page)
-        Shared.CreateHeading(widgets, page, RIGHT, LISTS_Y, COLUMN, "RALLIES")
+        Shared.CreateHeading(widgets, page, RIGHT, LISTS_Y, COLUMN, L("RALLIES"))
         local panel = Shared.CreatePanel(widgets, page, RIGHT, LISTS_Y - 32, COLUMN, LIST_HEIGHT)
         local function Caption(x, width, text)
             local caption = widgets.CreateText(panel, "GameFontNormalSmall", "TOPLEFT", panel, "TOPLEFT", x, -14, width)
             caption:SetJustifyH("CENTER")
             caption:SetText(text)
         end
-        Caption(84, 56, "RALLIES")
+        Caption(84, 56, L("RALLIES"))
         for _, column in ipairs(BAR_COLUMNS) do Caption(column[3], 108, column[2]) end
         for i = 1, 4 do
             local y = -38 - (i - 1) * 38
@@ -180,7 +181,7 @@ function ns.CreateGuildOverview(deps, nav)
             callRows[i] = row
         end
         widgets.CreateText(panel, "GameFontDisableSmall", "BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 8, COLUMN - 32)
-            :SetText("Rallies you were online for, without canceled ones.")
+            :SetText(L("Rallies you were online for, without canceled ones."))
     end
 
     function section.Build(parent)
@@ -190,8 +191,8 @@ function ns.CreateGuildOverview(deps, nav)
         BuildCards(page)
         BuildTop(page)
         BuildCalls(page)
-        guildFacts = Parts.CreateFacts(widgets, page, 0, "YOUR GUILD THIS MONTH", GUILD_FACTS, Icons.GUILD_FACTS.guild)
-        ownFacts = Parts.CreateFacts(widgets, page, RIGHT, "YOU THIS MONTH", OWN_FACTS, Icons.GUILD_FACTS.own)
+        guildFacts = Parts.CreateFacts(widgets, page, 0, L("YOUR GUILD THIS MONTH"), GUILD_FACTS, Icons.GUILD_FACTS.guild)
+        ownFacts = Parts.CreateFacts(widgets, page, RIGHT, L("YOU THIS MONTH"), OWN_FACTS, Icons.GUILD_FACTS.own)
         return scroll
     end
 
@@ -202,7 +203,7 @@ function ns.CreateGuildOverview(deps, nav)
         local color = isOpen and HUNT_COLORS.open or HUNT_COLORS.closed
         hero.glow:SetVertexColor(color[1], color[2], color[3])
         Icons.Apply(hero.light, isOpen and Icons.STATUS.open or Icons.STATUS.closed)
-        hero.text:SetText(isOpen and "|cffa3e635Hunt Open|r" or "|cffff6655Hunt Closed|r")
+        hero.text:SetText(isOpen and L("|cffa3e635Hunt Open|r") or L("|cffff6655Hunt Closed|r"))
         hero.guild:SetText("|cffffd98a" .. tostring(deps.guildRepo.GuildName()) .. "|r")
         local files = overview.Tabard()
         if files then
@@ -216,9 +217,9 @@ function ns.CreateGuildOverview(deps, nav)
         local isBanned, points = moderation.OwnBan(summary.month) ~= nil, math.max(0, summary.points or 0)
         local isRanked = not isBanned and summary.place ~= nil
         hero.place:SetText(isRanked and "|cffffc864" .. Theme.Ordinal(summary.place) .. "|r" or "")
-        hero.placeCaption:SetText(isBanned and "|cffff6655NOT RANKED THIS MONTH|r" or isRanked and "PLACE THIS MONTH" or "NOT RANKED YET")
-        hero.points:SetText(isBanned and "Your guild master took you off the leaderboard."
-            or isRanked and ns.Util.CountOf(points, "guild point") or "No guild points this month yet")
+        hero.placeCaption:SetText(isBanned and L("|cffff6655NOT RANKED THIS MONTH|r") or isRanked and L("PLACE THIS MONTH") or L("NOT RANKED YET"))
+        hero.points:SetText(isBanned and L("Your guild master took you off the leaderboard.")
+            or isRanked and ns.Util.CountOf(points, "guild point") or L("No guild points this month yet"))
     end
 
     local function Percent(part, whole) return whole > 0 and ns.Util.Round(part / whole * 100) or 0 end
@@ -229,17 +230,17 @@ function ns.CreateGuildOverview(deps, nav)
         cards.wanted:SetText(tostring(guild.bounties))
         cards.calls:SetText(month.count > 0 and Percent(month.avenged, month.count) .. "%" or "-")
         cards.targets:SetText(tostring(guild.open))
-        hero.users:SetText(string.format("|cff94b8ff%d|r online now, |cffffd98a%d|r with GrudgeHyper", guild.online, guild.users))
-        tips.kills = { guild.kills > 0 and string.format("%d this month, by %s.", guild.kills, ns.Util.CountOf(guild.hunters, "member"))
-            or "No kills recorded this month yet." }
-        tips.wanted = { string.format("%d killed this month, %d still hunted.", guild.bounties, guild.open) }
-        tips.calls = { month.count > 0 and string.format("%d of %s in the last 30 days were avenged.", month.avenged, ns.Util.CountOf(month.count, "rally", "rallies"))
-            or "No rallies in the last 30 days." }
-        tips.targets = { guild.open > 0 and string.format("%s on The Hunt list right now. Kill one for guild points.", ns.Util.CountOf(guild.open, "enemy", "enemies"))
-            or "Nobody is on The Hunt list right now. Nominate an enemy who wronged you.", string.format("%d killed this month.", guild.bounties) }
-        tips.users = { string.format("%s online now, not counting you. At least %d must be online for kills to count.", ns.Util.CountOf(guild.online, "guildmate"), COPIES),
-            string.format("%s in the guild have used GrudgeHyper, you and those offline included.", ns.Util.CountOf(guild.users, "member")),
-            ns.Util.CountOf(guild.active, "member") .. " active in the last 30 days." }
+        hero.users:SetText(L("|cff94b8ff%d|r online now, |cffffd98a%d|r with GrudgeHyper", guild.online, guild.users))
+        tips.kills = { guild.kills > 0 and L("%d this month, by %s.", guild.kills, ns.Util.CountOf(guild.hunters, "member"))
+            or L("No kills recorded this month yet.") }
+        tips.wanted = { L("%d killed this month, %d still hunted.", guild.bounties, guild.open) }
+        tips.calls = { month.count > 0 and L("%d of %s in the last 30 days were avenged.", month.avenged, ns.Util.CountOf(month.count, "rally", "rallies"))
+            or L("No rallies in the last 30 days.") }
+        tips.targets = { guild.open > 0 and L("%s on The Hunt list right now. Kill one for guild points.", ns.Util.CountOf(guild.open, "enemy", "enemies"))
+            or L("Nobody is on The Hunt list right now. Nominate an enemy who wronged you."), L("%d killed this month.", guild.bounties) }
+        tips.users = { L("%s online now, not counting you. At least %d must be online for kills to count.", ns.Util.CountOf(guild.online, "guildmate"), COPIES),
+            L("%s in the guild have used GrudgeHyper, you and those offline included.", ns.Util.CountOf(guild.users, "member")),
+            L("%s active in the last 30 days.", ns.Util.CountOf(guild.active, "member")) }
     end
 
     local function ShowTop()
@@ -254,16 +255,16 @@ function ns.CreateGuildOverview(deps, nav)
                 row.own:SetShown(entry.isOwn == true)
                 row.name:SetText((entry.isOwn and "|cffffc864" or "|cffffffff") .. entry.name .. "|r")
                 row.rank:SetText(rank.color .. rank.label .. "|r")
-                row.points:SetText(Theme.Number(entry.points) .. " |cffc4b28eVP|r")
+                row.points:SetText(L("%s |cffc4b28eVP|r", Theme.Number(entry.points)))
                 row.unlocked:SetText(string.format("%d/%d", entry.unlocked, #Rules.ACHIEVEMENTS))
                 row.tip = {
-                    string.format("%s, %s Vengeance Points.", rank.label, Theme.Number(entry.points)),
-                    string.format("%d of %d achievements.", entry.unlocked, #Rules.ACHIEVEMENTS),
+                    L("%s, %s Vengeance Points.", rank.label, Theme.Number(entry.points)),
+                    L("%d of %d achievements.", entry.unlocked, #Rules.ACHIEVEMENTS),
                 }
             end
         end
-        topHint:SetText(known > 1 and string.format("Told by %s themselves, for fun only.", ns.Util.CountOf(known, "member"))
-            or "Guildmates appear once they were online with you.")
+        topHint:SetText(known > 1 and L("Told by %s themselves, for fun only.", ns.Util.CountOf(known, "member"))
+            or L("Guildmates appear once they were online with you."))
     end
 
     local function ShowCalls(calls)
@@ -280,20 +281,20 @@ function ns.CreateGuildOverview(deps, nav)
     end
 
     local function ShowFacts(summary, guild, own)
-        guildFacts[1]:SetText(guild.kills > 0 and string.format("%d by %s", guild.kills, ns.Util.CountOf(guild.hunters, "member")) or "None yet")
-        guildFacts[2]:SetText(string.format("%d killed, %d still hunted", guild.bounties, guild.open))
-        guildFacts[3]:SetText(guild.zone and string.format("%s, %s", guild.zone, ns.Util.CountOf(guild.zoneKills, "kill")) or "None yet")
-        guildFacts[4]:SetText(string.format("%d active in 30 days, %s online now", guild.active, ns.Util.CountOf(guild.online, "guildmate")))
-        guildFacts[5]:SetText(guild.plan and deps.rewards.PlanText(guild.plan) or "None this month")
+        guildFacts[1]:SetText(guild.kills > 0 and L("%d by %s", guild.kills, ns.Util.CountOf(guild.hunters, "member")) or L("None yet"))
+        guildFacts[2]:SetText(L("%d killed, %d still hunted", guild.bounties, guild.open))
+        guildFacts[3]:SetText(guild.zone and string.format("%s, %s", guild.zone, ns.Util.CountOf(guild.zoneKills, "kill")) or L("None yet"))
+        guildFacts[4]:SetText(L("%d active in 30 days, %s online now", guild.active, ns.Util.CountOf(guild.online, "guildmate")))
+        guildFacts[5]:SetText(guild.plan and deps.rewards.PlanText(guild.plan) or L("None this month"))
 
-        ownFacts[1]:SetText(string.format("%d, with %d from The Hunt and %s avenged", own.kills, own.bounties, ns.Util.CountOf(own.answered, "rally", "rallies")))
-        ownFacts[2]:SetText(moderation.OwnBan(summary.month) and "Not ranked this month"
-            or own.isFirst and "You're in the lead" or own.ahead and own.ahead.points > 0
-            and string.format("%s behind %s", ns.Util.CountOf(own.ahead.points, "point"), own.ahead.name)
-            or own.ahead and "Same points as " .. own.ahead.name or "Earn guild points to get ranked")
-        ownFacts[3]:SetText(string.format("%d of %d left this week", own.left, GuildBoard.NOMINATIONS_PER_WEEK))
-        ownFacts[4]:SetText(own.wait > 0 and "Again in " .. ns.AssistText.Duration(own.wait) or "Ready when an enemy kills you")
-        ownFacts[5]:SetText(own.told > 0 and string.format("%d of %d in the last 30 days", own.helped, own.told) or "None to answer in the last 30 days")
+        ownFacts[1]:SetText(L("%d, with %d from The Hunt and %s avenged", own.kills, own.bounties, ns.Util.CountOf(own.answered, "rally", "rallies")))
+        ownFacts[2]:SetText(moderation.OwnBan(summary.month) and L("Not ranked this month")
+            or own.isFirst and L("You're in the lead") or own.ahead and own.ahead.points > 0
+            and L("%s behind %s", ns.Util.CountOf(own.ahead.points, "point"), own.ahead.name)
+            or own.ahead and L("Same points as %s", own.ahead.name) or L("Earn guild points to get ranked"))
+        ownFacts[3]:SetText(L("%d of %d left this week", own.left, GuildBoard.NOMINATIONS_PER_WEEK))
+        ownFacts[4]:SetText(own.wait > 0 and L("Again in %s", ns.AssistText.Duration(own.wait)) or L("Ready when an enemy kills you"))
+        ownFacts[5]:SetText(own.told > 0 and L("%d of %d in the last 30 days", own.helped, own.told) or L("None to answer in the last 30 days"))
     end
 
     function section.Refresh()

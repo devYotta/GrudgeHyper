@@ -3,6 +3,7 @@
 -- player. Each selected or hovered player alerts at most once per cooldown. Nothing is sent to other players.
 local _, ns = ...
 
+local L = ns.L
 local SOUND_SETTINGS = { playTargetSound = true, deathSound = true, killBannerSound = true }
 
 --- deps: players, queries, identity, units, settings, sounds, clock, bus, log
@@ -34,7 +35,7 @@ function ns.CreateAlertService(deps)
     local function Announce(entry, canonical, title)
         local tally = players.Tally(canonical)
         local note = (entry.note and entry.note ~= "") and (": \"" .. entry.note .. "\"") or ""
-        log.Print(string.format("|cffff6655Grudge spotted:|r %s%s (%s)%s",
+        log.Print(L("|cffff6655Grudge spotted:|r %s%s (%s)%s",
             identity.Display(identity.DisplayKey(entry), entry.name, entry.realm), title,
             ns.Util.Record(tally.kills, tally.deaths), note))
     end
@@ -70,7 +71,7 @@ function ns.CreateAlertService(deps)
         end
         for _, player in ipairs(death.players) do
             if player.recapConfirmed and players.FindGrudge(player.displayKey, player.name, player.realm) then
-                sounds.Play("blood_debt")
+                sounds.Alert("death")
                 return
             end
         end

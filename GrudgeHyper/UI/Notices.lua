@@ -1,83 +1,27 @@
 -- GrudgeHyper UI/Notices.lua
 -- The one look of every alert and notification outside the main window: a small flat card with an emblem, up to three
--- short lines, icon buttons and a thin bar for the time left. Hovering it shows the details. The user can move every
--- card (UI/NoticeEditor.lua); what a card says is decided by its own file.
+-- short lines and a thin bar for the time left. A card that needs an answer has a row of buttons below, and those the
+-- user should press glow. Hovering a card shows the details. Where the cards stand is decided by UI/NoticeGroups.lua,
+-- what they say by their own files.
 local _, ns = ...
 
+local L = ns.L
 local Icons = ns.Icons
-local WIDTH, HEIGHT, PADDING = 330, 58, 10
+local PADDING = 10
 local ICON, TEXT_X = 34, 54
-local BUTTON, BUTTON_GAP = 28, 4
+local BUTTON_HEIGHT, BUTTON_GAP, BUTTON_ROW = 26, 6, 34
 local LIST_TOP, LIST_ROW, LIST_ICON, MAX_ROWS = 26, 34, 26, 3
 local MAX_BUTTONS = 3
 local FADE_SECONDS, CONFIRM_SECONDS, COMBAT_CHECK_SECONDS = 0.4, 4, 1
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+local GLOW_RGB = { 1.00, 0.80, 0.34 }
+local GLOW_RINGS = { 0.95, 0.45, 0.18 } -- strength of the rings around a glowing button, from the inside out
 
--- Default places: middle of the upper edge, measured from the middle of the screen's upper edge.
-local PLACES = {
-    banner = { 0, -46 }, popup = { 0, -232 }, rally = { 0, -308 },
-    kindred = { -440, -150 }, pact = { -440, -226 }, reward = { -440, -302 }, killer = { -440, -378 },
-    nearby = { 440, -150 }, corpse = { 440, -302 },
-}
-
---- deps: widgets, settings, units, sounds, clock, bus
+--- deps: widgets, noticeGroups, settings, units, sounds, clock
 function ns.CreateNotices(deps)
-    local widgets, settings, clock = deps.widgets, deps.settings, deps.clock
-    local spots, byId = {}, {}
+    local widgets, groups, settings, clock = deps.widgets, deps.noticeGroups, deps.settings, deps.clock
+    local WIDTH, HEIGHT = groups.WIDTH, groups.HEIGHT
     local notices = {}
-
-    -- Places ---------------------------------------------------------------------------------------
-
-    local function Scale()
-        return ns.Util.Clamp(settings.Number("noticeSize"), settings.Number("minNoticeSize"), settings.Number("maxNoticeSize")) / 100
-    end
-
-    --- Where the middle of an element's upper edge belongs, from the middle of the screen's upper edge.
-    function notices.Place(id)
-        local x, y = settings.NoticePlace(id)
-        if x then return x, y end
-        return PLACES[id][1], PLACES[id][2]
-    end
-
-    --- Adds something the user can move. spot: { id, label, sound, Frame(), Arrange(), SetEditing(isEditing) }
-    function notices.AddSpot(spot)
-        spots[#spots + 1], byId[spot.id] = spot, spot
-    end
-
-    function notices.Spots() return spots end
-
-    --- Saves where the user dropped the element. Near the middle of the screen it snaps to it.
-    function notices.SavePlace(id)
-        local frame = byId[id].Frame()
-        local scale, x, top = frame:GetScale(), frame:GetCenter(), frame:GetTop()
-        if x and top then
-            x, top = x * scale - UIParent:GetWidth() / 2, top * scale - UIParent:GetHeight()
-            settings.SetNoticePlace(id, math.abs(x) < 12 and 0 or ns.Util.Round(x), math.min(0, ns.Util.Round(top)))
-        end
-        byId[id].Arrange()
-    end
-
-    --- id: one element, or nil for all of them.
-    function notices.ResetPlace(id)
-        for _, spot in ipairs(spots) do
-            if not id or spot.id == id then
-                settings.SetNoticePlace(spot.id, nil)
-                spot.Arrange()
-            end
-        end
-    end
-
-    --- Lets a frame be moved; it is saved when it is dropped.
-    function notices.MakeMovable(frame, handle, id)
-        frame:SetMovable(true)
-        handle:RegisterForDrag("LeftButton")
-        handle:SetScript("OnDragStart", function() frame:StartMoving() end)
-        handle:SetScript("OnDragStop", function()
-            frame:StopMovingOrSizing()
-            if type(frame.SetUserPlaced) == "function" then frame:SetUserPlaced(false) end -- the addon saves the place itself
-            notices.SavePlace(id)
-        end)
-    end
 
     -- Parts ----------------------------------------------------------------------------------------
 
@@ -94,20 +38,51 @@ function ns.CreateNotices(deps)
         texture:SetShown(ok == true)
     end
 
-    local function CreateIconButton(parent, onClick)
+    -- A soft golden frame around a button that breathes, so the user sees where an answer is needed.
+    local function CreateGlow(button)
+        local glow = CreateFrame("Frame", nil, button)
+        glow:SetAllPoints()
+        local r, g, b = GLOW_RGB[1], GLOW_RGB[2], GLOW_RGB[3]
+        Fill(glow, "ARTWORK", 0, r, g, b, 0.20):SetAllPoints()
+        for ring, strength in ipairs(GLOW_RINGS) do
+            local out = (ring - 1) * 2
+            for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+                local line, isFlat = Fill(glow, "OVERLAY", 0, r, g, b, strength), side == "TOP" or side == "BOTTOM"
+                local first, last = isFlat and side .. "LEFT" or "TOP" .. side, isFlat and side .. "RIGHT" or "BOTTOM" .. side
+                local x, y = side == "LEFT" and -out or side == "RIGHT" and out or 0, side == "TOP" and out or side == "BOTTOM" and -out or 0
+                if isFlat then line:SetHeight(2) else line:SetWidth(2) end
+                line:SetPoint(first, glow, first, x, y)
+                line:SetPoint(last, glow, last, x, y)
+            end
+        end
+        glow.pulse = glow:CreateAnimationGroup()
+        glow.pulse:SetLooping("BOUNCE")
+        local fade = glow.pulse:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0.15)
+        fade:SetDuration(0.7)
+        fade:SetSmoothing("IN_OUT")
+        glow:Hide()
+        return glow
+    end
+
+    local function CreateActionButton(parent, onClick)
         local button = CreateFrame("Button", nil, parent)
-        button:SetSize(BUTTON, BUTTON)
-        Fill(button, "BACKGROUND", 0, 1, 1, 1, 0.07):SetAllPoints()
+        button:SetHeight(BUTTON_HEIGHT)
+        Fill(button, "BACKGROUND", 0, 1, 1, 1, 0.09):SetAllPoints()
         button.hover = Fill(button, "BACKGROUND", 1, 1, 0.82, 0.42, 0.28)
         button.hover:SetAllPoints()
         button.hover:Hide()
+        button.text = widgets.CreateText(button, "GameFontHighlightSmall", "CENTER", button, "CENTER", 0, 0)
         button.icon = button:CreateTexture(nil, "ARTWORK")
-        button.icon:SetSize(BUTTON - 6, BUTTON - 6)
-        button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
+        button.icon:SetSize(BUTTON_HEIGHT - 8, BUTTON_HEIGHT - 8)
+        button.icon:SetPoint("RIGHT", button.text, "LEFT", -4, 0)
+        button.glow = CreateGlow(button)
         button:SetScript("OnClick", function() onClick(button.action) end)
         widgets.AddTooltip(button, "ANCHOR_BOTTOM", function(_, tooltip)
-            tooltip:SetText(button.label, 1.00, 0.78, 0.39)
-            if button.action and button.action.tip then tooltip:AddLine(button.action.tip, 0.9, 0.9, 0.9, true) end
+            if not button.action or not button.action.tip then return end
+            tooltip:SetText(button.action.label, 1.00, 0.78, 0.39)
+            tooltip:AddLine(button.action.tip, 0.9, 0.9, 0.9, true)
         end)
         button:HookScript("OnEnter", function() button.hover:Show() end)
         button:HookScript("OnLeave", function() button.hover:Hide() end)
@@ -116,16 +91,16 @@ function ns.CreateNotices(deps)
 
     local function CreateClose(parent, onClick)
         local close = CreateFrame("Button", nil, parent)
-        close:SetSize(20, 20)
-        close:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -3, -2)
-        close:SetAlpha(0.5)
+        close:SetSize(24, 24)
+        close:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, -1)
+        close:SetAlpha(0.6)
         local cross = widgets.CreateText(close, "GameFontHighlight", "CENTER", close, "CENTER", 0, 1, 16)
         cross:SetJustifyH("CENTER")
         cross:SetText("x")
         close:SetScript("OnClick", onClick)
         widgets.AddTooltip(close, "ANCHOR_BOTTOM", function(_, tooltip) tooltip:SetText(close.label, 1.00, 0.78, 0.39) end)
         close:HookScript("OnEnter", function() close:SetAlpha(1) end)
-        close:HookScript("OnLeave", function() close:SetAlpha(0.5) end)
+        close:HookScript("OnLeave", function() close:SetAlpha(0.6) end)
         return close
     end
 
@@ -152,11 +127,10 @@ function ns.CreateNotices(deps)
         pulse:SetSmoothing("IN_OUT")
     end
 
-    local function CreateCard(spec, onAction, onClose)
-        local card = CreateFrame("Frame", ns.FRAME_PREFIX .. spec.frameName, UIParent)
+    local function CreateCard(spec, frameName, onAction, onClose)
+        local card = CreateFrame("Frame", ns.FRAME_PREFIX .. frameName, UIParent)
         card:SetSize(WIDTH, HEIGHT)
         card:SetFrameStrata("HIGH")
-        card:SetClampedToScreen(true)
         card:Hide()
         Fill(card, "BACKGROUND", 0, 0.045, 0.038, 0.034, 0.90):SetAllPoints()
         card.wash = card:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -183,10 +157,10 @@ function ns.CreateNotices(deps)
         card.glow:SetSize(ICON * 1.7, ICON * 1.7)
         card.icon = card:CreateTexture(nil, "ARTWORK", nil, 1)
         card.icon:SetSize(ICON, ICON)
-        card.icon:SetPoint("LEFT", card, "LEFT", 12, 0)
+        card.icon:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(HEIGHT - ICON) / 2)
         card.glow:SetPoint("CENTER", card.icon, "CENTER", 0, 0)
         card.title = widgets.CreateText(card, "GameFontNormal", "TOPLEFT", card, "TOPLEFT", TEXT_X, -8, 100)
-        card.time = widgets.CreateText(card, "GameFontHighlightSmall", "TOPRIGHT", card, "TOPRIGHT", -26, -8, 44)
+        card.time = widgets.CreateText(card, "GameFontHighlightSmall", "TOPRIGHT", card, "TOPRIGHT", -28, -8, 44)
         card.time:SetJustifyH("RIGHT")
         card.line = widgets.CreateText(card, "GameFontHighlightSmall", "TOPLEFT", card, "TOPLEFT", TEXT_X, -25, 100)
         card.detail = widgets.CreateText(card, "GameFontDisableSmall", "TOPLEFT", card, "TOPLEFT", TEXT_X, -39, 100)
@@ -205,7 +179,7 @@ function ns.CreateNotices(deps)
             card:EnableMouse(false)
             return card
         end
-        for i = 1, MAX_BUTTONS do card.buttons[i] = CreateIconButton(card, onAction) end
+        for i = 1, MAX_BUTTONS do card.buttons[i] = CreateActionButton(card, onAction) end
         card.close = CreateClose(card, onClose)
         card:EnableMouse(true)
         widgets.AddTooltip(card, "ANCHOR_BOTTOM", function(self, tooltip)
@@ -227,28 +201,43 @@ function ns.CreateNotices(deps)
             row.text:SetText(item and item.text or "")
             row.detail:SetText(item and item.detail or "")
         end
-        card:SetSize(WIDTH, rows and LIST_TOP + math.min(#rows, MAX_ROWS) * LIST_ROW + 6 or HEIGHT)
+        local hasButtons = content.actions ~= nil and #content.actions > 0
+        card:SetSize(WIDTH, (rows and LIST_TOP + math.min(#rows, MAX_ROWS) * LIST_ROW + 6 or HEIGHT) + (hasButtons and BUTTON_ROW or 0))
         card.icon:SetShown(rows == nil)
         card.glow:SetShown(rows == nil)
         card.title:ClearAllPoints()
         card.title:SetPoint("TOPLEFT", card, "TOPLEFT", rows and 12 or TEXT_X, -8)
     end
 
+    -- The buttons share the width of the card, longer labels get more of it.
     local function DrawButtons(card, content)
-        local count = math.min(content.actions and #content.actions or 0, MAX_BUTTONS)
+        local count, letters = math.min(content.actions and #content.actions or 0, MAX_BUTTONS), 0
+        for i = 1, count do letters = letters + ns.Util.Letters(content.actions[i].label) + 5 end
+        local free, x = WIDTH - 2 * PADDING - (count - 1) * BUTTON_GAP, PADDING
         for i, button in ipairs(card.buttons) do
             local action = i <= count and content.actions[i] or nil
             button.action, button.label = action, action and action.label or nil
             button:SetShown(action ~= nil)
             if action then
+                local width = free * (ns.Util.Letters(action.label) + 5) / letters
+                button:SetWidth(width)
                 button:ClearAllPoints()
-                button:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -PADDING - (count - i) * (BUTTON + BUTTON_GAP), 8)
-                Icons.Apply(button.icon, action.icon)
+                button:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", x, 8)
+                x = x + width + BUTTON_GAP
+                button.text:SetText(action.label)
+                button.text:ClearAllPoints()
+                button.text:SetPoint("CENTER", button, "CENTER", action.icon and 11 or 0, 0)
+                button.icon:SetShown(action.icon ~= nil)
+                if action.icon then Icons.Apply(button.icon, action.icon) end
+            end
+            local isGlowing = action ~= nil and action.isWanted == true
+            if isGlowing ~= button.glow:IsShown() then
+                button.glow:SetShown(isGlowing)
+                if isGlowing then button.glow.pulse:Play() else button.glow.pulse:Stop() end
             end
         end
-        local width = WIDTH - TEXT_X - PADDING - count * (BUTTON + BUTTON_GAP)
-        card.line:SetWidth(width)
-        card.detail:SetWidth(width)
+        card.line:SetWidth(WIDTH - TEXT_X - PADDING)
+        card.detail:SetWidth(WIDTH - TEXT_X - PADDING)
     end
 
     local function DrawTime(card, left, total)
@@ -268,162 +257,232 @@ function ns.CreateNotices(deps)
         if content.icon then Icons.Apply(card.icon, content.icon) end
         card.title:SetText(content.title)
         card.title:SetTextColor(r + (1 - r) * 0.35, g + (1 - g) * 0.35, b + (1 - b) * 0.35)
-        card.title:SetWidth(WIDTH - TEXT_X - (content.left and 74 or 28))
+        card.title:SetWidth(WIDTH - TEXT_X - (content.left and 78 or 30))
         card.time:SetText(content.left and ns.AssistText.Timer(content.left) or "")
         card.line:SetText(content.line or "")
         card.detail:SetText(armed and "|cffff6655" .. armed .. "|r" or content.detail or "")
         card.tip = content.tip
-        if card.close then card.close.label = content.closeLabel or "Close" end
+        if card.close then card.close.label = content.closeLabel or L("Close") end
     end
 
     -- Cards ----------------------------------------------------------------------------------------
 
-    --- spec: { id, label, frameName, sound, soundSetting, isCalm, isPassive, onTick(), Sample() }
-    --- sound: a key of ns.ALERT_SOUNDS. A card with soundSetting plays it for each new content, otherwise its service does.
-    --- isCalm: waits until the fight is over. isPassive: ignores the mouse. onTick: called every second while it is shown.
-    --- Sample(): the content shown while the user moves the cards.
+    --- Adds a kind of alert, which can have several cards at the same time.
+    --- spec: { group, label, frameName, sound, soundSetting, isCalm, isPassive, onTick(), Sample() }
+    --- group: an ID from UI/NoticeGroups.lua. sound: a key of ns.ALERT_SOUNDS. With
+    --- soundSetting each new content plays it, otherwise its service does. isCalm: waits until the fight is over.
+    --- isPassive: ignores the mouse. onTick: called every second while any card is shown. Sample(): the example of the edit mode.
     function notices.Create(spec)
-        local notice = {}
-        local card, content, shownKey -- shownKey: of the content on screen
-        local remaining, longest = 0, 0
-        local armed -- { label, at } of a button that wants a second click
-        local isEditing, isWaiting, elapsed = false, false, 0
+        local notice, views = {}, {}
+        local isEditing, elapsed = false, 0
 
-        local function Arrange()
-            if not card then return end
-            local scale, x, y = Scale(), notices.Place(spec.id)
-            card:SetScale(scale)
-            card:ClearAllPoints()
-            card:SetPoint("TOP", UIParent, "TOP", x / scale, y / scale)
-        end
-
-        local function OnAction(action)
-            if isEditing or not action then return end
-            if action.confirm and not (armed and armed.label == action.label and clock.Now() - armed.at <= CONFIRM_SECONDS) then
-                armed = { label = action.label, at = clock.Now(), text = action.confirm }
-                DrawCard(card, content, armed.text)
-                return
-            end
-            armed = nil
-            action.run()
-        end
-
-        local function Leave(callback)
-            notice.Hide()
-            if callback then callback() end
-        end
-
-        local function OnUpdate(_, delta)
-            if isEditing or not content then return end
-            if content.seconds then
-                -- The user can keep it open by holding the mouse over it.
-                if spec.isPassive or not card:IsMouseOver() then remaining = remaining - delta end
-                if remaining <= 0 then return Leave(content.onExpire) end
-                card:SetAlpha(math.min(1, remaining / FADE_SECONDS))
-                DrawTime(card, remaining, content.seconds)
-            end
-            elapsed = elapsed + delta
-            if elapsed >= 1 then
-                elapsed = 0
-                if spec.onTick then spec.onTick() end
+        -- One card on screen keeps the time for all of them.
+        local function TimeKeeper()
+            for _, view in ipairs(views) do
+                if view.IsShown() then return view end
             end
         end
 
-        local function Build()
-            card = CreateCard(spec, OnAction, function()
-                if not isEditing and content then Leave(content.onClose) end
-            end)
-            card:SetScript("OnUpdate", OnUpdate)
-            if not spec.isPassive then notices.MakeMovable(card, card, spec.id) end
-            Arrange()
-        end
+        local function CreateView()
+            local view = { item = { group = spec.group } }
+            local item = view.item
+            local card, content, shownKey -- shownKey: of the content on screen
+            local remaining, longest = 0, 0
+            local armed -- { label, at } of a button that wants a second click
+            local isPausing = false
+            local frameName = spec.frameName .. (#views > 0 and #views + 1 or "")
 
-        local function MustWait()
-            return spec.isCalm and settings.Get("quietCombat") == true and deps.units.InCombat()
-        end
+            function view.IsShown() return shownKey ~= nil end
+            function view.Id() return content and (content.id or "only") end
 
-        local function Draw()
-            if isEditing then return end
-            if not content then
-                shownKey = nil
-                if card then card:Hide() end
-                return
-            end
-            local isNew = content.key ~= shownKey
-            if isNew and MustWait() then
-                if card then card:Hide() end
-                shownKey = nil
-                if isWaiting then return end
-                isWaiting = clock.After(COMBAT_CHECK_SECONDS, function()
-                    isWaiting = false
-                    Draw()
-                end) ~= nil
-                return
-            end
-            if not card then Build() end
-            if isNew then
-                shownKey, remaining, longest, armed, elapsed = content.key, content.seconds or 0, 0, nil, 0
-                card:SetAlpha(1)
-            end
-            if armed and clock.Now() - armed.at > CONFIRM_SECONDS then armed = nil end
-            DrawCard(card, content, armed and armed.text)
-            longest = math.max(longest, content.total or content.left or 0)
-            DrawTime(card, content.left or content.seconds and remaining, content.seconds or longest)
-            card:Show()
-            if not isNew then return end
-            card.appear:Stop()
-            card.appear:Play()
-            card.breathe:Stop()
-            if content.isUrgent then card.breathe:Play() end
-            if spec.soundSetting and settings.Get(spec.soundSetting) == true and not content.isSilent then deps.sounds.Alert(spec.sound, spec.isCalm) end
-        end
-
-        --- content: { key, rgb, title, icon, line, detail, rows, actions, left, total, seconds, isUrgent, isSilent, tip,
-        --- closeLabel, onClose(), onExpire() }. key: the same key updates the card, another one makes it appear anew.
-        --- rows: a list of { icon, text, detail } instead of icon and lines. actions: { label, icon, run(), tip, confirm };
-        --- confirm: text that asks for a second click. left, total: seconds of a countdown the caller keeps. seconds: the
-        --- card closes by itself. tip: a title and lines for the tooltip.
-        function notice.Show(newContent)
-            content = newContent
-            Draw()
-        end
-
-        function notice.Hide()
-            content, armed = nil, nil
-            Draw()
-        end
-
-        notices.AddSpot({
-            id = spec.id, label = spec.label, sound = spec.sound, Arrange = Arrange,
-            Frame = function() return card end,
-            SetEditing = function(value)
-                if value and not card then Build() end
-                isEditing = value
-                if value then
-                    local sample = spec.Sample()
-                    card:SetAlpha(1)
-                    card.breathe:Stop()
-                    DrawCard(card, sample)
-                    card.tip = nil
-                    DrawTime(card, 0.6, 1)
-                    card:Show()
-                elseif card then
-                    shownKey = nil
-                    if content then content.isSilent = true end
-                    Draw()
+            local function OnAction(action)
+                if isEditing or not action then return end
+                if action.confirm and not (armed and armed.label == action.label and clock.Now() - armed.at <= CONFIRM_SECONDS) then
+                    armed = { label = action.label, at = clock.Now(), text = action.confirm }
+                    DrawCard(card, content, armed.text)
+                    return
                 end
+                armed = nil
+                action.run()
+            end
+
+            local function End(callback)
+                view.Hide()
+                if callback then callback() end
+            end
+
+            local function OnUpdate(_, delta)
+                if isEditing or not content then return end
+                if content.seconds then
+                    -- The user can keep it open by holding the mouse over it.
+                    if spec.isPassive or not card:IsMouseOver() then remaining = remaining - delta end
+                    if remaining <= 0 then return End(content.onExpire) end
+                    card:SetAlpha(math.min(1, remaining / FADE_SECONDS))
+                    DrawTime(card, remaining, content.seconds)
+                end
+                if spec.onTick and view == TimeKeeper() then
+                    elapsed = elapsed + delta
+                    if elapsed >= 1 then
+                        elapsed = 0
+                        spec.onTick()
+                    end
+                end
+            end
+
+            local function Build()
+                card = CreateCard(spec, frameName, OnAction, function()
+                    if not isEditing and content then End(content.onClose) end
+                end)
+                card:SetScript("OnUpdate", OnUpdate)
+                if not spec.isPassive then groups.MakeMovable(card, spec.group) end
+            end
+
+            function item.Height() return card:GetHeight() * groups.Scale() end
+            function item.Move(offset)
+                local scale = groups.Scale()
+                card:SetScale(scale)
+                card:ClearAllPoints()
+                card:SetPoint("TOP", groups.Anchor(spec.group), "TOP", 0, offset / scale)
+            end
+
+            local function MustWait()
+                return spec.isCalm and settings.Get("quietCombat") == true and deps.units.InCombat()
+            end
+
+            local function PutAway()
+                shownKey = nil
+                if card then card:Hide() end
+            end
+
+            local function Draw()
+                if isEditing then return end
+                if not content then
+                    PutAway()
+                    return groups.Leave(item)
+                end
+                local isNew = content.key ~= shownKey
+                if isNew and MustWait() then
+                    PutAway()
+                    groups.Leave(item)
+                    if isPausing then return end
+                    isPausing = clock.After(COMBAT_CHECK_SECONDS, function()
+                        isPausing = false
+                        Draw()
+                    end) ~= nil
+                    return
+                end
+                if not card then Build() end
+                if isNew then
+                    remaining, longest, armed = content.seconds or 0, 0, nil
+                    card:SetAlpha(1)
+                end
+                if armed and clock.Now() - armed.at > CONFIRM_SECONDS then armed = nil end
+                DrawCard(card, content, armed and armed.text)
+                longest = math.max(longest, content.total or content.left or 0)
+                DrawTime(card, content.left or content.seconds and remaining, content.seconds or longest)
+                item.isForced = content.isFirst == true
+                if not groups.Enter(item) then return PutAway() end -- the group is full
+                shownKey = content.key
+                card:Show()
+                if not isNew then return end
+                card.appear:Stop()
+                card.appear:Play()
+                card.breathe:Stop()
+                if content.isUrgent then card.breathe:Play() end
+                if spec.soundSetting and settings.Get(spec.soundSetting) == true and not content.isSilent then deps.sounds.Alert(spec.sound, spec.isCalm) end
+            end
+            item.Admit = Draw
+
+            function view.Show(newContent)
+                content = newContent
+                Draw()
+            end
+
+            function view.Hide()
+                content, armed = nil, nil
+                Draw()
+            end
+
+            function view.Pause() if card then card:Hide() end end
+
+            function view.Resume()
+                shownKey = nil
+                if content then content.isSilent = true end
+                Draw()
+            end
+
+            function view.ShowSample(sample)
+                if not card then Build() end
+                card:SetAlpha(1)
+                card.breathe:Stop()
+                DrawCard(card, sample)
+                card.tip = nil
+                DrawTime(card, 0.6, 1)
+                card:Show()
+                return item
+            end
+
+            views[#views + 1] = view
+            return view
+        end
+
+        -- The card with this content, or a free one when isNew.
+        local function ViewFor(id, isNew)
+            local free
+            for _, view in ipairs(views) do
+                if view.Id() == id then return view end
+                if not view.Id() then free = free or view end
+            end
+            return isNew and (free or CreateView()) or nil
+        end
+
+        --- content: { id, key, rgb, title, icon, line, detail, rows, actions, left, total, seconds, isUrgent, isFirst, isSilent, tip,
+        --- closeLabel, onClose(), onExpire() }. id: each one has its own card; without it there is only one. key: the same
+        --- key updates the card, another one makes it appear anew. rows: a list of { icon, text, detail } instead of icon and
+        --- lines. actions: up to three { label, icon, run(), tip, confirm, isWanted }; confirm: text that asks for a second
+        --- click, isWanted: the button glows. left, total: seconds of a countdown the caller keeps. seconds: the card closes
+        --- by itself. isFirst: never waits for a free place. tip: a title and lines for the tooltip.
+        function notice.Show(content)
+            ViewFor(content.id or "only", true).Show(content)
+        end
+
+        --- id: one card, or nil for all of them.
+        function notice.Hide(id)
+            for _, view in ipairs(views) do
+                if view.Id() and (id == nil or view.Id() == id) then view.Hide() end
+            end
+        end
+
+        --- Shows exactly these contents.
+        function notice.Sync(contents)
+            local isWanted = {}
+            for _, content in ipairs(contents) do isWanted[content.id or "only"] = true end
+            for _, view in ipairs(views) do
+                if view.Id() and not isWanted[view.Id()] then view.Hide() end
+            end
+            for _, content in ipairs(contents) do notice.Show(content) end
+        end
+
+        function notice.Count()
+            local count = 0
+            for _, view in ipairs(views) do
+                if view.Id() then count = count + 1 end
+            end
+            return count
+        end
+
+        groups.AddExample(spec.group, {
+            label = spec.label, sound = spec.sound,
+            SetEditing = function(value)
+                isEditing = value
+                for _, view in ipairs(views) do
+                    if value then view.Pause() else view.Resume() end
+                end
+                return value and (views[1] or CreateView()).ShowSample(spec.Sample()) or nil
             end,
         })
         return notice
     end
-
-    deps.bus.Subscribe(ns.Events.SETTING_CHANGED, function(key)
-        if key ~= "noticeSize" then return end
-        for _, spot in ipairs(spots) do spot.Arrange() end
-    end)
-    deps.bus.Subscribe(ns.Events.DATA_RESET, function()
-        for _, spot in ipairs(spots) do spot.Arrange() end
-    end)
 
     return notices
 end

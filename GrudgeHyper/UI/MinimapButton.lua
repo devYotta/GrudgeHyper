@@ -2,6 +2,7 @@
 -- Round button on the minimap rim: left-click toggles the window, right-drag moves the button.
 local _, ns = ...
 
+local L = ns.L
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
 local HOVER = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight" -- the usual glow of minimap buttons
@@ -79,9 +80,9 @@ function ns.CreateMinimapButton(deps)
                 local stats = servers.Stats()
                 GameTooltip:SetOwner(self, "ANCHOR_LEFT")
                 GameTooltip:SetText(ns.DISPLAY_NAME .. " (" .. servers.ActiveKey() .. ")")
-                GameTooltip:AddLine("Lifetime record: " .. ns.Util.Record(stats.totalKills, stats.totalDeaths), 0.92, 0.76, 0.36)
-                GameTooltip:AddLine("Left-click to open or close", 1, 1, 1)
-                GameTooltip:AddLine("Right-drag to move this button", 0.8, 0.8, 0.8)
+                GameTooltip:AddLine(L("Lifetime record: %s", ns.Util.Record(stats.totalKills, stats.totalDeaths)), 0.92, 0.76, 0.36)
+                GameTooltip:AddLine(L("Left-click to open or close"), 1, 1, 1)
+                GameTooltip:AddLine(L("Right-drag to move this button"), 0.8, 0.8, 0.8)
                 GameTooltip:Show()
             end
         end)

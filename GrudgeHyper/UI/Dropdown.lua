@@ -3,6 +3,7 @@
 -- choices uses it, so a push button (widgets.CreateButton) always means "do something now".
 local _, ns = ...
 
+local L = ns.L
 local ARROW = "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-"
 local FIELD_HEIGHT, PADDING, ARROW_INSET = 24, 8, 3
 local MENU_ROW, MENU_MAX_ROWS, MENU_PADDING = 22, 12, 5
@@ -77,7 +78,7 @@ function ns.InstallDropdown(widgets)
             options, current, offset = newOptions, currentValue, 0
             local scrolls = #options > MENU_MAX_ROWS
             frame:SetSize(width, math.min(#options, MENU_MAX_ROWS) * MENU_ROW + 2 * MENU_PADDING + (scrolls and 16 or 0))
-            more:SetText(scrolls and "Scroll for more" or "")
+            more:SetText(scrolls and L("Scroll for more") or "")
             Draw()
             frame:SetScale(owner:GetEffectiveScale() / UIParent:GetEffectiveScale())
             catcher:Show()

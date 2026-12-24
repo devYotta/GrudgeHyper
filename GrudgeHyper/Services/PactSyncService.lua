@@ -4,6 +4,7 @@
 -- What concerns the leaders counts at once from the founder, otherwise when two members say the same.
 local _, ns = ...
 
+local L = ns.L
 local WireFormat, PactBoard = ns.WireFormat, ns.PactBoard
 local PREFIX = "PACT"
 local GREET_SECONDS, ONLINE_SECONDS = 300, 660
@@ -36,7 +37,7 @@ function ns.CreatePactSyncService(deps)
     local SendGreeting          -- completed below
 
     local function Changed(what) bus.Publish(ns.Events.PACT_CHANGED, what) end
-    local function Say(text) log.Print((repo.IsDemo() and "|cff9c907a(Demo)|r " or "") .. text) end
+    local function Say(text) log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text) end
     sync.Say = Say
 
     -- Questions ------------------------------------------------------------------------------------
@@ -166,10 +167,10 @@ function ns.CreatePactSyncService(deps)
     local function Judge()
         if not repo.Pact() then return false end
         if not sync.Own() then
-            Finish("left", "You're no longer in your pact.")
+            Finish("left", L("You're no longer in your pact."))
             return false
         elseif #sync.Members() < PactBoard.MIN then
-            Finish("over", string.format("Your pact has fewer than %d players and is disbanded.", PactBoard.MIN))
+            Finish("over", L("Your pact has fewer than %d players and is disbanded.", PactBoard.MIN))
             return false
         end
         return true
@@ -185,13 +186,13 @@ function ns.CreatePactSyncService(deps)
                 count, hasLeader = count + 1, hasLeader or sync.IsLeader(other)
             end
         end
-        if count >= 2 and hasLeader then Finish("over", "Your pact is disbanded.") end
+        if count >= 2 and hasLeader then Finish("over", L("Your pact is disbanded.")) end
     end
 
     --- The user agrees that the pact ends.
     function sync.ClaimEnd()
         if repo.IsDemo() then
-            Finish("over", "Your pact is disbanded.")
+            Finish("over", L("Your pact is disbanded."))
             return
         end
         local pact = repo.Pact()
@@ -231,14 +232,15 @@ function ns.CreatePactSyncService(deps)
             new[member.key] = true
             local previous, isOwn = old[member.key], member.key == repo.OwnKey()
             if not previous then
-                if not isOwn then Say(string.format("%s joined your pact.", member.name)) end
+                if not isOwn then Say(L("%s joined your pact.", member.name)) end
             elseif previous.role ~= member.role and member.role ~= "M" then
-                local role = member.role == "F" and "the founder" or "a co-founder"
-                Say(isOwn and string.format("You're now %s of your pact.", role) or string.format("%s is now %s of your pact.", member.name, role))
+                local isFounder = member.role == "F"
+                Say(isOwn and (isFounder and L("You're now the founder of your pact.") or L("You're now a co-founder of your pact."))
+                    or L.Format(isFounder and L("%s is now the founder of your pact.") or L("%s is now a co-founder of your pact."), member.name))
             end
         end
         for _, member in ipairs(before) do
-            if not new[member.key] and member.key ~= repo.OwnKey() then Say(string.format("%s is no longer in your pact.", member.name)) end
+            if not new[member.key] and member.key ~= repo.OwnKey() then Say(L("%s is no longer in your pact.", member.name)) end
         end
     end
 
@@ -293,7 +295,7 @@ function ns.CreatePactSyncService(deps)
         for _, member in ipairs(sync.Members()) do
             if member.key ~= own.key and sync.IsOnline(member.key) then sync.SendRecords(member.name, { left }) end
         end
-        Finish("left", "You left your pact.")
+        Finish("left", L("You left your pact."))
     end
 
     --- Starts a pact with these records.
@@ -329,7 +331,7 @@ function ns.CreatePactSyncService(deps)
         local member = pact and pact.id == id and sync.Member(key)
         if not member or name == pact.name and at == pact.namedAt or at < (pact.namedAt or 0) then return end
         if not pact.name or sync.IsConfirmed("NAME;" .. at .. ";" .. name, member) then
-            if name ~= pact.name then Say(string.format("Your pact is now called |cffcfa6ff%s|r.", name)) end
+            if name ~= pact.name then Say(L("Your pact is now called |cffcfa6ff%s|r.", name)) end
             pact.name, pact.namedAt = name, at
             Changed("members")
         end
@@ -375,7 +377,8 @@ function ns.CreatePactSyncService(deps)
             if own and PactBoard.IsActive(own) and #PactBoard.Members(records, now) >= PactBoard.MIN then
                 sync.Begin(id, list, joining.name, joining.namedAt)
                 local name = repo.Pact().name
-                Say(string.format("You're now in %s with %s.", name and "the pact |cffcfa6ff" .. name .. "|r" or "a pact", ns.Util.CountOf(#sync.Members() - 1, "other player")))
+                local others = ns.Util.CountOf(#sync.Members() - 1, "other player")
+                Say(name and L("You're now in the pact |cffcfa6ff%s|r with %s.", name, others) or L("You're now in a pact with %s.", others))
                 sync.Greet(true)
             end
             return

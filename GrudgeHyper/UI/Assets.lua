@@ -1030,9 +1030,9 @@ Assets.NT_INVITE = NOTICE .. "Icons\\Invite"
 Assets.SOUND_DEBT_PAID = ns.MEDIA_PATH .. "Sounds\\DebtPaid.ogg"
 
 -- Short warning sound for a fantasy game: a dagger drawn quickly from its sheath, followed by two low, tense
--- drum hits. It says that an enemy is near. No voice, no melody.
+-- drum hits. It says that an enemy is near. No voice, no melody. The user picks one of 7 versions.
 -- Length: 2.0 seconds
-Assets.SOUND_MARKED = ns.MEDIA_PATH .. "Sounds\\Marked.ogg"
+for i = 1, 7 do Assets["SOUND_MARKED_" .. i] = ns.MEDIA_PATH .. "Sounds\\Marked " .. i .. ".ogg" end
 
 -- Dark death sound for a fantasy game: a soul is torn out of a body and absorbed. A ghostly, breathy wail is
 -- pulled inward, gets deeper and is swallowed by a low, hollow thud. Eerie but not shrill. No words, no melody.

@@ -3,6 +3,7 @@
 -- limits addons. Everything received is text from a stranger: it is checked and cleaned before anyone sees it.
 local _, ns = ...
 
+local L = ns.L
 local PREFIX = "GrudgeHyper"
 local BURST, PER_SECOND = 5, 1       -- well below the game's own limit of 10 at once, then 1 per second
 local MAX_WAITING, KEPT_FREE = 40, 10 -- the last 10 places are only for urgent messages
@@ -55,16 +56,16 @@ function ns.CreateAddonMessages(deps)
     --- Why nothing can be sent right now, or nil.
     function messages.BlockReason()
         if not api.Has(C_ChatInfo, "SendAddonMessage") or not clock.HasTimers() then
-            return "this game version does not support it"
+            return L("this game version does not support it")
         end
         if api.QueryBool(IsInInstance) then
-            return "you are in an instance"
+            return L("you are in an instance")
         end
         if api.QueryBool(C_ChatInfo.InChatMessagingLockdown) then
-            return "the game limits addon messages right now"
+            return L("the game limits addon messages right now")
         end
         if messages.IsTrial() then
-            return "trial accounts can't send messages to other addons"
+            return L("trial accounts can't send messages to other addons")
         end
         return environment.PauseReason()
     end

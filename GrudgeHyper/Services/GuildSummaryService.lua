@@ -4,6 +4,7 @@
 -- the sender as a member of that guild. Summaries of other guilds are never passed on.
 local _, ns = ...
 
+local L = ns.L
 local GuildSummary, WireFormat = ns.GuildSummary, ns.WireFormat
 local SEND_AGAIN_SECONDS = 600
 local MAX_WAITING = 5        -- messages; summaries only use free capacity
@@ -24,7 +25,7 @@ function ns.CreateGuildSummaryService(deps)
     local summaries = {}
 
     local function Say(text)
-        log.Print((repo.IsDemo() and "|cff9c907a(Demo)|r " or "") .. text)
+        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
     end
 
     -- The user's guild -------------------------------------------------------------------------------
@@ -71,13 +72,13 @@ function ns.CreateGuildSummaryService(deps)
 
     --- Only the guild master.
     function summaries.SetRecruiting(isOn)
-        return sync.Try("RECRUIT", { isOn and 1 or 0 }, Say, { rank = "Only the guild master can do that.", unlisted = "Nothing to change." })
+        return sync.Try("RECRUIT", { isOn and 1 or 0 }, Say, { rank = L("Only the guild master can do that."), unlisted = L("Nothing to change.") })
     end
 
     bus.Subscribe(ns.Events.GUILD_EVENT_STORED, function(event, isOwn)
         if event.kind == "RECRUIT" and isOwn then
-            Say(event.isOn == 1 and "Your guild is now shown as recruiting to players your guildmates meet."
-                or "Your guild is no longer shown as recruiting.")
+            Say(event.isOn == 1 and L("Your guild is now shown as recruiting to players your guildmates meet.")
+                or L("Your guild is no longer shown as recruiting."))
         end
     end)
 
@@ -158,9 +159,9 @@ function ns.CreateGuildSummaryService(deps)
     --- Opens an empty whisper to the member who told about the guild. Only from a click.
     function summaries.Contact(entry)
         if repo.IsDemo() then
-            Say(string.format("In a real list, this would open a whisper to %s.", entry.contact))
+            Say(L("In a real list, this would open a whisper to %s.", entry.contact))
         elseif not deps.groupActions.OpenWhisper(entry.contact) then
-            Say(string.format("The chat didn't open. You can whisper %s yourself.", entry.contact))
+            Say(L("The chat didn't open. You can whisper %s yourself.", entry.contact))
         end
     end
 
@@ -173,8 +174,8 @@ function ns.CreateGuildSummaryService(deps)
     local function ScanStep()
         if not scan then return end
         if clock.Now() >= scan.endsAt then
-            Say(scan.asked > 0 and string.format("Asked %s nearby. Guilds they share appear in your list.", ns.Util.CountOf(scan.asked, "player"))
-                or "Nobody new is close enough. Friendly nameplates help, because they show who is around you.")
+            Say(scan.asked > 0 and L("Asked %s nearby. Guilds they share appear in your list.", ns.Util.CountOf(scan.asked, "player"))
+                or L("Nobody new is close enough. Friendly nameplates help, because they show who is around you."))
             scan = nil
             bus.Publish(ns.Events.GUILDS_MET_CHANGED)
             return
@@ -194,13 +195,13 @@ function ns.CreateGuildSummaryService(deps)
         local blocked = messages.BlockReason()
         if scan then return end
         if repo.IsDemo() then
-            Say("In a real list, this would ask the players around you about their guilds.")
+            Say(L("In a real list, this would ask the players around you about their guilds."))
         elseif settings.Get("shareProfile") ~= true then
-            Say("Turn on profile sharing in Settings first. Players only answer those who share as well.")
+            Say(L("Turn on profile sharing in Settings first. Players only answer those who share as well."))
         elseif blocked then
-            Say("You can't look for guilds now: " .. blocked .. ".")
+            Say(L("You can't look for guilds now: %s.", blocked))
         elseif units.InCombat() then
-            Say("You can't look for guilds during combat.")
+            Say(L("You can't look for guilds during combat."))
         else
             scan = { endsAt = clock.Now() + SCAN_SECONDS, asked = 0 }
             ScanStep()

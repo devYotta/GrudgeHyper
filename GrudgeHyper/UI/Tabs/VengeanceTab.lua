@@ -2,19 +2,20 @@
 -- The Vengeance Hall tab: section navigation bar, the five sections, and the status line.
 local _, ns = ...
 
+local L = ns.L
 local Shared = ns.VengeanceUI
 
 local SECTIONS = {
-    { id = "overview", label = "Overview",
-      tip = "Where you stand right now." },
-    { id = "debts", label = "Blood Debts",
-      tip = "Players who killed you and still have it coming." },
-    { id = "nemeses", label = "Hall of Nemeses",
-      tip = "Your worst enemies, ranked." },
-    { id = "achievements", label = "Achievements",
-      tip = "What you've pulled off so far, and what's left." },
-    { id = "chronicle", label = "Chronicle",
-      tip = "The story of your feuds, written as it happens." },
+    { id = "overview", label = L("Overview"),
+      tip = L("Where you stand right now.") },
+    { id = "debts", label = L("Blood Debts"),
+      tip = L("Players who killed you and still have it coming.") },
+    { id = "nemeses", label = L("Hall of Nemeses"),
+      tip = L("Your worst enemies, ranked.") },
+    { id = "achievements", label = L("Achievements"),
+      tip = L("What you've pulled off so far, and what's left.") },
+    { id = "chronicle", label = L("Chronicle"),
+      tip = L("The story of your feuds, written as it happens.") },
 }
 local BUTTON_WIDTH = 156
 
@@ -89,7 +90,7 @@ function ns.CreateVengeanceTab(deps)
         progress.EnsurePeriods(state)
         sections[view.vengeanceSection].Refresh(state)
         local points = state.profile.points
-        panel.statusText:SetText(string.format(
+        panel.statusText:SetText(L(
             "Ruleset: %s  |  Rank: %s, %d VP  |  Open Blood Debts: %d  |  Ranks and points only exist in GrudgeHyper.",
             servers.ActiveKey(), ns.VengeanceRules.RankFor(points).label, points, rivals.CountActiveDebts()))
     end

@@ -5,6 +5,7 @@
 -- death was stored - the damage meter or a later encounter. Everyone else seen recently is merely possible.
 local _, ns = ...
 
+local L = ns.L
 local RECAP_ATTEMPTS = 3          -- first try plus two one-second waits
 local RECAP_RETRY_SECONDS = 1.0
 local METER_CHECK_SECONDS, MAX_METER_CHECKS, MAX_METER_READS = 2, 15, 3 -- the meter becomes readable after combat
@@ -175,8 +176,8 @@ function ns.CreateDeathService(deps)
         known.source = table.concat(known.sources, ", ")
         table.insert(death.players, 1, known)
         players.CountTally("deaths", known.displayKey, known.name, known.realm, death.timestamp)
-        log.Printf("Death Recaps updated: %s is one of the players who attacked you.",
-            identity.Display(known.displayKey, known.name, known.realm))
+        log.Print(L("Death Recaps updated: %s is one of the players who attacked you.",
+            identity.Display(known.displayKey, known.name, known.realm)))
         bus.Publish(ns.Events.DEATH_IDENTIFIED, death)
     end
 
@@ -262,10 +263,10 @@ function ns.CreateDeathService(deps)
         WatchMeter(record)
 
         if #candidates == 0 then
-            log.Printf("Death logged. No known player to blame. Lifetime deaths: %d.", lifetime)
+            log.Print(L("Death logged. No known player to blame. Lifetime deaths: %d.", lifetime))
         else
-            log.Printf("Death logged. %s, %d named by the death recap. Lifetime deaths: %d.",
-                ns.Util.CountOf(#candidates, "suspect"), confirmed, lifetime)
+            log.Print(L("Death logged. %s, %d named by the death recap. Lifetime deaths: %d.",
+                ns.Util.CountOf(#candidates, "suspect"), confirmed, lifetime))
         end
         return record
     end
@@ -274,7 +275,7 @@ function ns.CreateDeathService(deps)
         local ok, err = pcall(deaths.Record)
         if not ok then
             log.ReportError("Death recording", err)
-            log.Print("|cffff6655Couldn't log that death:|r " .. tostring(err))
+            log.Print(L("|cffff6655Couldn't log that death:|r %s", tostring(err)))
         end
     end
 

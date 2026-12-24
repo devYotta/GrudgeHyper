@@ -2,6 +2,7 @@
 -- The enemies a pact hunts: the user's five slots, who received them, kills with their cooldown, and sightings.
 local _, ns = ...
 
+local L = ns.L
 local PactBoard, GuildBoard, WireFormat, AssistCall = ns.PactBoard, ns.GuildBoard, ns.WireFormat, ns.AssistCall
 local SIGHTING_SECONDS = 180
 local PIN_SECONDS = 300
@@ -155,18 +156,18 @@ function ns.CreatePactTargetService(deps)
 
     --- Whether the user may name this enemy, or why not. index: the slot they would replace, if any.
     function targets.CanName(enemy, index)
-        if not repo.Pact() then return false, "You need a pact for this. Found one in the Bloodbound tab." end
+        if not repo.Pact() then return false, L("You need a pact for this. Found one in the Bloodbound tab.") end
         if not index and not targets.FreeSlot() then
-            return false, string.format("Your %d slots are full. Change or remove one of your targets first.", PactBoard.SLOTS)
+            return false, L("Your %d slots are full. Change or remove one of your targets first.", PactBoard.SLOTS)
         end
         if not enemy then return true end
         local listed = targets.Find(enemy.name)
         if listed and not (index and targets.IsOwn(listed) and listed.slot == index) then
-            return false, string.format("%s is already a pact target, named by %s.", enemy.name, targets.IsOwn(listed) and "you" or listed.by)
+            return false, L("%s is already a pact target, named by %s.", enemy.name, targets.IsOwn(listed) and L("you") or listed.by)
         end
         local left = PactBoard.CooldownLeft(repo.Pact().kills[repo.Canonical(enemy.name)], calendar.Now())
         if left then
-            return false, string.format("Your pact killed %s. You can name them again in %s, or as soon as they kill one of you.", enemy.name,
+            return false, L("Your pact killed %s. You can name them again in %s, or as soon as they kill one of you.", enemy.name,
                 ns.AssistText.Duration(left))
         end
         return true
@@ -180,7 +181,7 @@ function ns.CreatePactTargetService(deps)
             return false
         end
         Write(index or targets.FreeSlot(), enemy, reason)
-        Say(string.format("%s is now a target of your pact.", enemy.name))
+        Say(L("%s is now a target of your pact.", enemy.name))
         return true
     end
 
@@ -194,7 +195,7 @@ function ns.CreatePactTargetService(deps)
         local slot = OwnSlots()[index]
         if not slot or slot.enemy == "" then return end
         Write(index, { name = "" })
-        Say(string.format("%s is no longer a target of your pact.", slot.enemy))
+        Say(L("%s is no longer a target of your pact.", slot.enemy))
     end
 
     -- Empties own slots that no longer count.
@@ -204,9 +205,9 @@ function ns.CreatePactTargetService(deps)
         for index, why in pairs(dropped[repo.OwnKey()] or {}) do
             local enemy = OwnSlots()[index].enemy
             if why == "taken" then
-                Say(string.format("%s was named by another member first, so your slot is free again.", enemy))
+                Say(L("%s was named by another member first, so your slot is free again.", enemy))
             elseif why == "cooldown" then
-                Say(string.format("Your pact killed %s less than a day ago, so your slot is free again.", enemy))
+                Say(L("Your pact killed %s less than a day ago, so your slot is free again.", enemy))
             end
             Write(index, { name = "" })
         end
@@ -304,8 +305,8 @@ function ns.CreatePactTargetService(deps)
             local isNew = slot.enemy ~= "" and (not known or known.since ~= slot.since)
             local target = isNew and targets.Find(slot.enemy)
             if target and target.byKey == owner.key and owner.key == member.key and calendar.Now() - slot.since < PIN_SECONDS then
-                Say(string.format("%s named %s a target of your pact.%s", owner.name, slot.enemy,
-                    slot.reason ~= "" and " Reason: " .. slot.reason or ""))
+                Say(L("%s named %s a target of your pact.", owner.name, slot.enemy)
+                    .. (slot.reason ~= "" and " " .. L("Reason: %s", L(slot.reason)) or ""))
             end
         end
         if owner.key == member.key then sync.Send(owner.name, "ACK", Versions(slots)) end
@@ -326,9 +327,11 @@ function ns.CreatePactTargetService(deps)
         if isLive then
             local isOwn = kill.by == units.OwnFullName()
             if isOwn then table.insert(pact.ownKills, kill.at) end
-            Say(string.format("%s killed %s, a target of your pact.%s They can be named again in 24 hours.%s", isOwn and "You" or kill.by, kill.enemy,
-                target and string.format(" %s named them.", targets.IsOwn(target) and "You" or target.by) or "",
-                targets.MayTakeBack(kill) and " If that didn't happen, take the kill back on the Targets page." or ""))
+            local text = isOwn and L("You killed %s, a target of your pact.", kill.enemy) or L("%s killed %s, a target of your pact.", kill.by, kill.enemy)
+            if target then text = text .. " " .. (targets.IsOwn(target) and L("You named them.") or L("%s named them.", target.by)) end
+            text = text .. " " .. L("They can be named again in 24 hours.")
+            if targets.MayTakeBack(kill) then text = text .. " " .. L("If that didn't happen, take the kill back on the Targets page.") end
+            Say(text)
         end
         Sweep()
         Changed()
@@ -346,14 +349,15 @@ function ns.CreatePactTargetService(deps)
         if repo.Canonical(kill.by) == repo.OwnKey() then
             for i = #pact.ownKills, 1, -1 do if pact.ownKills[i] == kill.at then table.remove(pact.ownKills, i) end end
         end
-        Say(string.format("%s took back the kill of %s that %s reported. It doesn't count.", name, kill.enemy, kill.by))
+        Say(name and L("%s took back the kill of %s that %s reported. It doesn't count.", name, kill.enemy, kill.by)
+            or L("You took back the kill of %s that %s reported. It doesn't count.", kill.enemy, kill.by))
         Changed()
     end
 
     --- The kill never happened. The enemy gets one of the user's free slots again.
     function targets.TakeBack(kill)
         if not targets.MayTakeBack(kill) then return end
-        EndFalseKill(kill, "You")
+        EndFalseKill(kill)
         sync.Broadcast("KILL", kill.enemy, kill.class or "", kill.level or 0, kill.at, kill.by, kill.endedAt)
         local index, enemy = targets.FreeSlot(), { name = kill.enemy, class = kill.class, level = kill.level }
         if index and targets.CanName(enemy, index) then Write(index, enemy, kill.reason) end
@@ -389,7 +393,8 @@ function ns.CreatePactTargetService(deps)
         local kill, now = repo.Pact() and repo.Pact().kills[repo.Canonical(enemy)], calendar.Now()
         if not PactBoard.CooldownLeft(kill, now) or now <= kill.at then return false end
         kill.endedAt = now
-        Say(string.format("%s killed %s. The pact can name them again now.", kill.enemy, name))
+        Say(name and L("%s killed %s. The pact can name them again now.", kill.enemy, name)
+            or L("%s killed you. The pact can name them again now.", kill.enemy))
         Changed()
         return true
     end
@@ -398,7 +403,7 @@ function ns.CreatePactTargetService(deps)
         if clock.Now() - (death.timestamp or 0) >= PactBoard.CLOCK_TOLERANCE or not repo.Pact() then return end
         local killer = AssistCall.KillerOf(death, identity.Canonical)
         local name = killer and identity.Spaced(identity.DisplayKey(killer), killer.name, killer.realm)
-        if name and EndCooldown(name, "you") then sync.Broadcast("DIED", name) end
+        if name and EndCooldown(name) then sync.Broadcast("DIED", name) end
     end
     bus.Subscribe(ns.Events.DEATH_RECORDED, OnDeath)
     bus.Subscribe(ns.Events.DEATH_IDENTIFIED, OnDeath)
@@ -422,7 +427,7 @@ function ns.CreatePactTargetService(deps)
         if not sync.Broadcast("SAW", target.enemy, ns.Util.Truncate(zone or "", 40), AssistCall.PositionFields(position)) then return end
         alertedAt[target.key] = clock.Now()
         repo.Pact().seen[target.key] = { at = calendar.Now(), by = units.OwnFullName(), zone = zone, position = position }
-        Say(string.format("You found %s. Your pact knows where.", target.enemy))
+        Say(L("You found %s. Your pact knows where.", target.enemy))
         Changed()
     end
     bus.Subscribe(ns.Events.ENEMY_SEEN, Look)
@@ -433,7 +438,7 @@ function ns.CreatePactTargetService(deps)
         repo.Pact().seen[target.key] = { at = calendar.Now(), by = name, zone = zone, position = position }
         if IsDue(target.key) then
             alertedAt[target.key] = clock.Now()
-            Say(string.format("|cffb880ffPact sighting:|r %s saw |cffffc864%s|r in %s%s.", name, target.enemy, ns.Theme.ZoneName(zone),
+            Say(L("|cffb880ffPact sighting:|r %s saw |cffffc864%s|r in %s%s.", name, target.enemy, ns.Theme.ZoneName(zone, position),
                 position and " (" .. AssistCall.Coordinates(position) .. ")" or ""))
             if settings.Get("pactSound") == true then sounds.Alert("sighting") end
         end

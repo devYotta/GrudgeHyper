@@ -5,6 +5,7 @@
 -- while the banner is visible, and the banner never takes mouse clicks.
 local _, ns = ...
 
+local L = ns.L
 local Assets = ns.Assets
 local WIDTH, HEIGHT = 526, 166
 local STILL_AT = 1.15 -- the moment shown while the user moves the banner
@@ -21,7 +22,6 @@ local SOFT_RING = "Interface\\Buttons\\UI-ActionButton-Border"
 -- Seconds since the start.
 local HIT, UNROLL, COUNT, SWEEP = 0.16, 0.20, 0.55, 1.20
 local UNROLL_SECONDS, COUNT_SECONDS, SWEEP_SECONDS, EXIT_SECONDS = 0.45, 0.60, 0.65, 0.45
-local SHORTEST = 1.35 -- a banner that has to make room is shown at least this long
 local LONGEST_FRAME = 0.1 -- a stutter slows the motion down instead of skipping it
 
 -- Rising embers: start x from the middle of the emblem, drift, rise, life in seconds, delay, size.
@@ -59,11 +59,11 @@ local function Try(region, method, ...)
     end
 end
 
---- deps: widgets, notices
+--- deps: widgets, noticeGroups
 function ns.CreateKillBannerView(deps)
     local widgets = deps.widgets
     local view = {}
-    local isStill, placeX, placeY = false, 0, 0
+    local isStill, anchor, offset = false, nil, 0
     local ui, content, onFinished
     local now, fadeAt = 0, 0
 
@@ -232,7 +232,7 @@ function ns.CreateKillBannerView(deps)
             return
         end
         local counted = Out(Step(t, COUNT, COUNT_SECONDS), 3)
-        ui.points:SetText(string.format("+%d VP", ns.Util.Round(content.points * counted)))
+        ui.points:SetText(L("+%d VP", ns.Util.Round(content.points * counted)))
         ui.points:SetAlpha(Step(t, COUNT - 0.05, 0.12))
         Try(ui.points, "SetTextScale", 1 + 0.22 * Flash(t, COUNT + COUNT_SECONDS - 0.12, 9))
         local value = content.from + (content.to - content.from) * counted
@@ -262,7 +262,7 @@ function ns.CreateKillBannerView(deps)
         RenderEmbers(t)
         local exit = Step(t, fadeAt, EXIT_SECONDS)
         ui.root:SetAlpha(1 - exit * exit)
-        if not isStill then ui.root:SetPoint("TOP", UIParent, "TOP", placeX, placeY + 14 * exit * exit) end
+        if not isStill then ui.root:SetPoint("TOP", anchor, "TOP", 0, offset + 14 * exit * exit) end
     end
 
     -- Use --------------------------------------------------------------------------------------------
@@ -284,7 +284,7 @@ function ns.CreateKillBannerView(deps)
     function view.Play(moment, finished)
         if not ui then Build() end
         isStill = false
-        view.Arrange()
+        view.Move(offset)
         content, onFinished = moment, finished
         now, fadeAt = 0, moment.seconds
         ns.Icons.Apply(ui.emblem, ns.Icons.KILL_EMBLEMS[moment.id])
@@ -300,25 +300,20 @@ function ns.CreateKillBannerView(deps)
         return moment.seconds + EXIT_SECONDS
     end
 
-    --- Lets the running banner leave early, because another one is waiting.
-    function view.Hurry()
-        fadeAt = math.min(fadeAt, math.max(now, SHORTEST))
-    end
-
     function view.Stop()
         if ui then ui.root:Hide() end
     end
 
     -- Edit mode --------------------------------------------------------------------------------------
 
-    function view.Frame() return ui and ui.root end
+    view.WIDTH, view.HEIGHT = WIDTH, HEIGHT
 
-    --- Puts the banner where the user wants it.
-    function view.Arrange()
-        placeX, placeY = deps.notices.Place("banner")
+    --- newOffset: of the upper edge, from the top of the group's anchor.
+    function view.Move(newOffset)
+        anchor, offset = deps.noticeGroups.Anchor("banner"), newOffset
         if not ui then return end
         ui.root:ClearAllPoints()
-        ui.root:SetPoint("TOP", UIParent, "TOP", placeX, placeY)
+        ui.root:SetPoint("TOP", anchor, "TOP", 0, offset)
     end
 
     --- Shows one moment of the banner without motion, until Stop.

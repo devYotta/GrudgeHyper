@@ -5,6 +5,8 @@
 -- every read is already guarded.
 local _, ns = ...
 
+local L = ns.L
+
 --- deps: safeApi
 function ns.CreatePvPEnvironment(deps)
     local api = deps.safeApi
@@ -32,19 +34,19 @@ function ns.CreatePvPEnvironment(deps)
         if ok and api.IsReadable(inside) and inside then
             local kind = api.ToString(instanceType)
             if kind == "pvp" or kind == "arena" then
-                return "battleground or arena"
+                return L("battleground or arena")
             end
         end
         if type(C_PvP) == "table" then
             if api.QueryBool(C_PvP.IsBattleground) then return "battleground" end
             if api.QueryBool(C_PvP.IsArena) then return "arena" end
-            if api.QueryBool(C_PvP.IsMatchActive) then return "PvP match in progress" end
+            if api.QueryBool(C_PvP.IsMatchActive) then return L("PvP match in progress") end
         end
         if RestrictionActive("PvPMatch") then
-            return "the game limits addons in this match"
+            return L("the game limits addons in this match")
         end
         if RestrictionActive("Map") then
-            return "the game limits addons on this map"
+            return L("the game limits addons on this map")
         end
         return nil
     end

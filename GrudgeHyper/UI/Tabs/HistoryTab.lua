@@ -2,12 +2,13 @@
 -- "PvP History": the bar with its three pages. Encounters, Death Recaps and Kill Recaps are in files of their own.
 local _, ns = ...
 
+local L = ns.L
 local Shared = ns.VengeanceUI
 
 local PAGES = {
-    { id = "encounters", label = "Encounters", tip = "Enemies you've come across lately, and the grudges you saw last." },
-    { id = "deaths", label = "Death Recaps", tip = "Who killed you, who helped, and who was lurking nearby." },
-    { id = "kills", label = "Kill Recaps", tip = "How you won each fight, who helped you and who got in the way." },
+    { id = "encounters", label = L("Encounters"), tip = L("Enemies you've come across lately, and the grudges you saw last.") },
+    { id = "deaths", label = L("Death Recaps"), tip = L("Who killed you, who helped, and who was lurking nearby.") },
+    { id = "kills", label = L("Kill Recaps"), tip = L("How you won each fight, who helped you and who got in the way.") },
 }
 local BAR_WIDTH, BUTTON_WIDTH = 828, 142
 local AGE_SECONDS = 30 -- how often the open page is renewed, for the ages and expired enemies
@@ -46,7 +47,7 @@ function ns.CreateHistoryTab(deps)
         content:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(Shared.NAV_HEIGHT + 8))
         content:SetSize(BAR_WIDTH, 410)
         for _, page in pairs(pages) do page.Build(content) end
-        leaveExample = widgets.CreateButton(panel, 120, "Close Example", deps.killRecaps.ToggleDemo, 18)
+        leaveExample = widgets.CreateButton(panel, 120, L("Close Example"), deps.killRecaps.ToggleDemo, 18)
         leaveExample:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
         local elapsed = 0
         panel:SetScript("OnUpdate", function(_, delta)

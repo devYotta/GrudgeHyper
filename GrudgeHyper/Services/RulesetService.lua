@@ -2,6 +2,7 @@
 -- Which ruleset is active, and the character roster filed under it.
 local _, ns = ...
 
+local L = ns.L
 local Normalize = ns.Rulesets.Normalize
 
 --- deps: database, servers, units, identity, safeApi, clock, bus, log
@@ -97,7 +98,7 @@ function ns.CreateRulesetService(deps)
         rulesets.RegisterCharacter()
         bus.Publish(ns.Events.RULESET_CHANGED, servers.ActiveKey())
         if manual then
-            log.Print("Ruleset set to " .. servers.ActiveKey() .. ".")
+            log.Print(L("Ruleset set to %s.", servers.ActiveKey()))
         end
     end
 
@@ -126,7 +127,7 @@ function ns.CreateRulesetService(deps)
         end
         db.lastServer, db.manualServerOverride = nil, false
         rulesets.Select(rulesets.Detect(), false)
-        log.Print("Detected ruleset: " .. servers.ActiveKey() .. ".")
+        log.Print(L("Detected ruleset: %s.", servers.ActiveKey()))
     end
 
     function rulesets.IsManual()

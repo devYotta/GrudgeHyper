@@ -3,6 +3,7 @@
 -- No addon data here.
 local _, ns = ...
 
+local L = ns.L
 local TOOLTIP_BACKGROUND = "Interface\\Tooltips\\UI-Tooltip-Background"
 local TOOLTIP_BORDER = "Interface\\Tooltips\\UI-Tooltip-Border"
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -34,6 +35,19 @@ function Fading.Set(progress)
     fade = 0.12 + 0.88 * progress * progress
     for texture, strength in pairs(fadingTextures) do texture:SetAlpha(fade * strength) end
     for frame, bg in pairs(fadingBackdrops) do FadeBackdrop(frame, bg) end
+end
+
+-- Translations can be longer than the English text. A single line that does not fit is drawn smaller, down to this size,
+-- and only what still does not fit is cut off.
+local SMALLEST_TEXT = 0.8
+
+local function Fit(text, room)
+    if ns.language == "enUS" or room <= 0 or type(text.SetTextScale) ~= "function" then return end
+    pcall(function()
+        text:SetTextScale(1)
+        local width = (text.GetUnboundedStringWidth or text.GetStringWidth)(text)
+        if width > room then text:SetTextScale(math.max(SMALLEST_TEXT, room / width)) end
+    end)
 end
 
 function ns.CreateWidgets()
@@ -69,6 +83,13 @@ function ns.CreateWidgets()
         end
         text:SetJustifyH("LEFT")
         text:SetWordWrap(false)
+        if width and ns.language ~= "enUS" then
+            local SetText = text.SetText
+            function text:SetText(value)
+                SetText(self, value)
+                if not (self.CanWordWrap and self:CanWordWrap()) then Fit(self, self:GetWidth()) end
+            end
+        end
         return text
     end
 
@@ -104,6 +125,14 @@ function ns.CreateWidgets()
     function widgets.CreateButton(parent, width, text, onClick, height)
         local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
         button:SetSize(width, height or 24)
+        if ns.language ~= "enUS" then
+            local SetText = button.SetText
+            function button:SetText(value)
+                SetText(self, value)
+                local label = self:GetFontString()
+                if label then Fit(label, self:GetWidth() - 12) end
+            end
+        end
         button:SetText(text)
         if onClick then
             button:SetScript("OnClick", onClick)
@@ -179,7 +208,7 @@ function ns.CreateWidgets()
         pager.previous, pager.next = CreateArrow("LEFT", "Prev", -1), CreateArrow("RIGHT", "Next", 1)
         function pager.Set(page, pages)
             current, last = page, pages
-            label:SetText(string.format("|cffc4b28ePage|r %d |cffc4b28eof|r %d", page, pages))
+            label:SetText(L("|cffc4b28ePage|r %d |cffc4b28eof|r %d", page, pages))
             pager.previous:SetEnabled(page > 1)
             pager.next:SetEnabled(page < pages)
         end
@@ -232,7 +261,7 @@ function ns.CreateWidgets()
         edit:SetMaxLetters(80)
         edit:SetTextInsets(0, 0, 0, 0)
         local placeholder = widgets.CreateText(edit, "GameFontDisableSmall", "LEFT", edit, "LEFT", 0, 0, width - 28)
-        placeholder:SetText("Search name or note...")
+        placeholder:SetText(L("Search name or note..."))
         local clear = CreateFrame("Button", nil, box)
         clear:SetSize(16, 16)
         clear:SetPoint("RIGHT", box, "RIGHT", -2, 0)

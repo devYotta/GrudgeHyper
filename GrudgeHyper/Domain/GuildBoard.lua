@@ -3,6 +3,7 @@
 -- scores. The result depends only on the events, so every member reaches the same one. No WoW API here.
 local _, ns = ...
 
+local L = ns.L
 local WireFormat = ns.WireFormat
 
 local GuildBoard = {
@@ -17,7 +18,7 @@ local GuildBoard = {
     MAX_OFFICER_RANK = 9,
     MAX_GOLD = 99999,
     -- Reasons for reports and bans. Messages send the number, so new ones are added at the end.
-    REASONS = { "Fake kills", "Kills arranged with the enemy", "Points from a second character", "Something else" },
+    REASONS = { L("Fake kills"), L("Kills arranged with the enemy"), L("Points from a second character"), L("Something else") },
     -- How many past months an event is kept, if not 1.
     KEEP_MONTHS = { PLAN = 12, RESULT = 12, PAID = 12, BAN = 1200, UNBAN = 1200, RECRUIT = 1200, OFFICERS = 1200 },
 }

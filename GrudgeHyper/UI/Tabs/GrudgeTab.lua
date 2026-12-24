@@ -2,6 +2,7 @@
 -- "Grudge List": searchable, filterable list of tracked players and the dossier of the selected one.
 local _, ns = ...
 
+local L = ns.L
 local Theme = ns.Theme
 local HISTORY_LINES = 5
 
@@ -15,9 +16,9 @@ function ns.CreateGrudgeTab(deps)
     local filters = { class = "ALL", zone = "ALL", titleId = "ALL", search = "" }
     local panel, list, dossier, classIcon, editButton, actions
 
-    --- plural "Classes", filter field, menu width, function returning the choices after "All ..."
-    local function AddFilter(x, plural, key, menuWidth, choices)
-        local all = { value = "ALL", label = "All " .. plural:lower() }
+    --- text of the choice for everything, filter field, menu width, function returning the other choices
+    local function AddFilter(x, allText, key, menuWidth, choices)
+        local all = { value = "ALL", label = allText }
         widgets.CreateDropdown(panel, {
             width = 108, menuWidth = menuWidth, label = all.label,
             options = function()
@@ -48,7 +49,7 @@ function ns.CreateGrudgeTab(deps)
     end
 
     local function BuildDossier()
-        Shared.CreateHeading(widgets, panel, 352, 0, 476, "DOSSIER")
+        Shared.CreateHeading(widgets, panel, 352, 0, 476, L("DOSSIER"))
         local inset = Shared.CreatePanel(widgets, panel, 352, -32, 476, 430)
         local function Line(template, y)
             return widgets.CreateText(inset, template, "TOPLEFT", inset, "TOPLEFT", 16, y, 444)
@@ -58,12 +59,12 @@ function ns.CreateGrudgeTab(deps)
             record = Line("GameFontHighlightSmall", -68), meta = Line("GameFontDisableSmall", -90),
         }
         classIcon = Shared.CreateClassIcon(inset, 16, -16)
-        Shared.CreateHeading(widgets, inset, 14, -120, 448, "WHAT THEY DID")
+        Shared.CreateHeading(widgets, inset, 14, -120, 448, L("WHAT THEY DID"))
         dossier.note = widgets.CreateWrappedText(inset, "GameFontHighlight", 16, -152, 444)
-        Shared.CreateHeading(widgets, inset, 14, -232, 448, "NOTE HISTORY")
+        Shared.CreateHeading(widgets, inset, 14, -232, 448, L("NOTE HISTORY"))
         dossier.history = widgets.CreateWrappedText(inset, "GameFontHighlightSmall", 16, -264, 444)
 
-        editButton = widgets.CreateButton(inset, 90, "Edit Note", function()
+        editButton = widgets.CreateButton(inset, 90, L("Edit Note"), function()
             local entry = grudges.Find(view.grudgeKey)
             if entry then dialogs.GrudgeNote(entry) end
         end, 20)
@@ -73,26 +74,26 @@ function ns.CreateGrudgeTab(deps)
             onClick = function()
                 if view.grudgeKey then grudges.Remove(view.grudgeKey) end
             end,
-            tip = function() return "Forgives this player and takes them off your Grudge List, with their notes." end,
+            tip = function() return L("Forgives this player and takes them off your Grudge List, with their notes.") end,
         })
         actions:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 14, 12)
     end
 
     function tab.Build(parent)
         panel = widgets.CreateTabPanel(parent)
-        Shared.CreateHeading(widgets, panel, 0, 0, 340, "YOUR GRUDGES")
+        Shared.CreateHeading(widgets, panel, 0, 0, 340, L("YOUR GRUDGES"))
         local search = widgets.CreateSearchBox(panel, 340, function(text)
             filters.search = text
             if list then tab.Refresh() end
         end)
         search:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -32)
-        AddFilter(0, "Classes", "class", 160, function()
+        AddFilter(0, L("All classes"), "class", 160, function()
             return AsOptions(queries.FilterOptions(grudges.All()), Theme.ClassName)
         end)
-        AddFilter(116, "Zones", "zone", 220, function()
+        AddFilter(116, L("All zones"), "zone", 220, function()
             return AsOptions((select(2, queries.FilterOptions(grudges.All()))))
         end)
-        AddFilter(232, "Titles", "titleId", 180, TitleOptions)
+        AddFilter(232, L("All titles"), "titleId", 180, TitleOptions)
         BuildDossier()
         list = Shared.CreateList(widgets, panel, "GrudgeListScroll", 0, -96, 340, 366, 24, function(row)
             view.grudgeKey = row.item.storageKey
@@ -119,12 +120,12 @@ function ns.CreateGrudgeTab(deps)
     end
 
     local function ShowNoSelection()
-        dossier.name:SetText("Nobody selected")
+        dossier.name:SetText(L("Nobody selected"))
         Shared.ShowClassIcon(classIcon, dossier.name, nil)
         dossier.title:SetText("")
         dossier.record:SetText("")
         dossier.meta:SetText("")
-        dossier.note:SetText("To start a grudge, target an enemy player and type " .. ns.ADD_COMMAND .. " \"reason\". You can also add players from PvP History and Death Recaps.")
+        dossier.note:SetText(L("To start a grudge, target an enemy player and type %s \"reason\". You can also add players from PvP History and Death Recaps.", ns.ADD_COMMAND))
         dossier.history:SetText("")
     end
 
@@ -133,7 +134,7 @@ function ns.CreateGrudgeTab(deps)
         for i = #notes, math.max(1, #notes - HISTORY_LINES + 1), -1 do
             lines[#lines + 1] = string.format("|cffc4b28e%s|r  %s", Theme.Clock(notes[i].timestamp), notes[i].text or "")
         end
-        return #lines > 0 and table.concat(lines, "\n") or "|cff888888No notes yet.|r"
+        return #lines > 0 and table.concat(lines, "\n") or L("|cff888888No notes yet.|r")
     end
 
     local function ShowDossier(entry, counts)
@@ -148,11 +149,11 @@ function ns.CreateGrudgeTab(deps)
         local tally = players.Tally(key)
         dossier.name:SetText("|cffffc864" .. identity.Display(key, entry.name, entry.realm) .. "|r")
         Shared.ShowClassIcon(classIcon, dossier.name, entry.class)
-        dossier.title:SetText(string.format("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")))
-        dossier.record:SetText("Your record: " .. Theme.ColoredRecord(tally.kills, tally.deaths))
-        dossier.meta:SetText(string.format("%s%s  |  Last zone: %s  |  Added %s", Theme.LevelAndClass(entry.level, entry.class),
+        dossier.title:SetText(L("%s%s|r, named in %s", tier.color, tier.label, ns.Util.CountOf(count, "death recap")))
+        dossier.record:SetText(L("Your record: %s", Theme.ColoredRecord(tally.kills, tally.deaths)))
+        dossier.meta:SetText(L("%s%s  |  Last zone: %s  |  Added %s", Theme.LevelAndClass(entry.level, entry.class),
             entry.guild and ("  <" .. entry.guild .. ">") or "", Theme.ZoneName(entry.zone), Theme.Clock(entry.addedAt)))
-        dossier.note:SetText((entry.note and entry.note ~= "") and entry.note or "|cff888888No reason given.|r")
+        dossier.note:SetText((entry.note and entry.note ~= "") and entry.note or L("|cff888888No reason given.|r"))
         dossier.history:SetText(NoteHistory(entry))
     end
 
@@ -174,11 +175,11 @@ function ns.CreateGrudgeTab(deps)
             local key = identity.DisplayKey(entry)
             local tier, tally = queries.Title(key, counts), players.Tally(key)
             row:SetSelected(item.entry == selected)
-            row.text:SetText(string.format("%s %s[%s]|r  |cffe8b85a%dK / %dD|r",
-                identity.Display(key, entry.name, entry.realm), tier.color, tier.label, tally.kills, tally.deaths))
+            row.text:SetText(string.format("%s %s[%s]|r  |cffe8b85a%s|r",
+                identity.Display(key, entry.name, entry.realm), tier.color, tier.label, Theme.Tally(tally.kills, tally.deaths)))
         end)
         ShowDossier(selected, counts)
-        panel.statusText:SetText(string.format("Ruleset: %s  |  Showing %d of %d grudges",
+        panel.statusText:SetText(L("Ruleset: %s  |  Showing %d of %d grudges",
             servers.ActiveKey(), #items, total))
     end
 

@@ -3,6 +3,7 @@
 -- /ghyper profile.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Rules, Shared, Icons = ns.Theme, ns.VengeanceRules, ns.VengeanceUI, ns.Icons
 local WIDTH, HEIGHT, MARGIN = 400, 512, 16
 local INNER = WIDTH - 2 * MARGIN
@@ -22,7 +23,7 @@ function ns.CreateProfilePanel(deps)
         local item = row.item
         tooltip:SetText(item.definition.title)
         tooltip:AddLine(item.definition.desc, 1, 1, 1, true)
-        tooltip:AddLine(string.format("Progress: %d / %d", item.current, item.definition.target), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Progress: %d / %d", item.current, item.definition.target), 0.9, 0.9, 0.9)
     end
 
     local function MakeRow(row)
@@ -70,12 +71,12 @@ function ns.CreateProfilePanel(deps)
         local rank, _, nextRank = Rules.RankFor(shown.points)
         title:SetText("|cfff0d394" .. shown.displayName .. "|r")
         rankText:SetText(rank.color .. rank.label .. "|r")
-        pointsText:SetText(Theme.Number(shown.points) .. " Vengeance Points")
+        pointsText:SetText(L("%s Vengeance Points", Theme.Number(shown.points)))
         Icons.Apply(emblem, Icons.Rank(rank.id))
         bar:SetStatusBarColor(rank.rgb[1], rank.rgb[2], rank.rgb[3], 1)
         bar:SetValue(nextRank and ns.Util.Clamp((shown.points - rank.min) / (nextRank.min - rank.min), 0, 1) or 1)
-        barText:SetText(nextRank and string.format("%d VP to %s", nextRank.min - shown.points, nextRank.label) or "Highest rank reached")
-        heading:SetText(string.format("|cfff0d394Achievements|r  %d of %d unlocked", shown.unlocked, #Rules.ACHIEVEMENTS))
+        barText:SetText(nextRank and L("%d VP to %s", nextRank.min - shown.points, nextRank.label) or L("Highest rank reached"))
+        heading:SetText(L("|cfff0d394Achievements|r  %d of %d unlocked", shown.unlocked, #Rules.ACHIEVEMENTS))
 
         local items = {}
         if shown.achievements then
@@ -90,7 +91,7 @@ function ns.CreateProfilePanel(deps)
             row.activeBar:SetShown(item.unlocked)
             Icons.Apply(row.medal, item.unlocked and Icons.MEDAL.unlocked or Icons.MEDAL.locked)
             row.text:SetText((item.unlocked and "|cffffc864" or "|cffb9a58c") .. item.definition.title .. "|r")
-            row.status:SetText(item.unlocked and "|cffa3e635Unlocked|r"
+            row.status:SetText(item.unlocked and L("|cffa3e635Unlocked|r")
                 or string.format("|cffc4b28e%d / %d|r", item.current, item.definition.target))
         end)
     end
@@ -114,11 +115,11 @@ function ns.CreateProfilePanel(deps)
             local number = request
             local function GiveUp()
                 if number == request then
-                    emptyText:SetText("No answer yet. They may be busy, so try again in a moment.")
+                    emptyText:SetText(L("No answer yet. They may be busy, so try again in a moment."))
                 end
             end
             if ask() then
-                emptyText:SetText("Waiting for their achievements...")
+                emptyText:SetText(L("Waiting for their achievements..."))
                 clock.After(ANSWER_SECONDS, GiveUp)
             else
                 GiveUp()
@@ -143,7 +144,7 @@ function ns.CreateProfilePanel(deps)
         if profile then
             OpenUnit(profile, "target")
         elseif units.IsPlayer("target") and units.IsOwnFaction("target") and not units.IsSelf("target") then
-            log.Print("No profile from your target yet. They may not have GrudgeHyper, or they don't share their profile.")
+            log.Print(L("No profile from your target yet. They may not have GrudgeHyper, or they don't share their profile."))
         else
             Open(profiles.Own())
         end
@@ -165,7 +166,7 @@ function ns.CreateProfilePanel(deps)
         if inspectButton or not InspectFrame then
             return
         end
-        inspectButton = widgets.CreateButton(InspectFrame, 160, "GrudgeHyper Profile", function()
+        inspectButton = widgets.CreateButton(InspectFrame, 160, L("GrudgeHyper Profile"), function()
             local unit = InspectedUnit()
             local profile = unit and profiles.For(unit)
             if profile then OpenUnit(profile, unit) end

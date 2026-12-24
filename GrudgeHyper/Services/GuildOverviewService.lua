@@ -3,10 +3,11 @@
 -- regular sign of life, unless they turned profile sharing off. Nobody can verify these, so nothing is won with them.
 local _, ns = ...
 
+local L = ns.L
 local Profile, GuildBoard = ns.Profile, ns.GuildBoard
 local HOUR, DAY = 3600, 86400
 local KEEP_SECONDS = 30 * DAY
-local PERIODS = { { "Last Hour", HOUR }, { "24 Hours", DAY }, { "7 Days", 7 * DAY }, { "30 Days", 30 * DAY } }
+local PERIODS = { { L("Last Hour"), HOUR }, { L("24 Hours"), DAY }, { L("7 Days"), 7 * DAY }, { L("30 Days"), 30 * DAY } }
 
 --- deps: guildSync, guildRepo, guildRoster, profiles, wanted, assist, rallyHistory, rewards, identity, units, settings, calendar, bus
 function ns.CreateGuildOverviewService(deps)

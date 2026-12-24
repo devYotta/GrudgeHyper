@@ -1,7 +1,9 @@
 -- GrudgeHyper UI/KindredWindow.lua
--- The card for a death warning of a nearby player. It closes by itself, and a newer warning takes its place.
+-- A card for every death warning of a nearby player. It closes by itself, and a newer warning of the same player takes
+-- its place.
 local _, ns = ...
 
+local L = ns.L
 local AssistText, Icons = ns.AssistText, ns.Icons
 local SHOW_SECONDS = 20
 local RED = { 0.94, 0.34, 0.24 }
@@ -9,47 +11,55 @@ local RED = { 0.94, 0.34, 0.24 }
 --- deps: notices, calendar, settings, bus
 function ns.CreateKindredWindow(deps)
     local settings = deps.settings
-    local current, count = nil, 0 -- the shown warning, and how many there were
+    local shown = {} -- caller -> warning
     local window, notice = {}, nil
 
-    local function Hide()
-        current = nil
+    local function HideAll()
+        shown = {}
         notice.Hide()
     end
 
-    local function Draw()
-        if not current then return end
-        local now, warning = deps.calendar.Now(), current
-        local title = warning.caller .. " Was Killed"
-        local remark = warning.isGrudge and "This enemy is on your Grudge List." or nil
+    local function Draw(caller)
+        local now, warning = deps.calendar.Now(), shown[caller]
+        if not warning then return end
+        local function Close()
+            shown[caller] = nil
+            notice.Hide(caller)
+        end
+        local title = L("%s Was Killed", warning.caller)
+        local remark = warning.isGrudge and L("This enemy is on your Grudge List.") or nil
         notice.Show({
-            key = count, rgb = RED, icon = Icons.EVENTS.death, title = title, line = AssistText.EnemyOf(warning),
-            detail = AssistText.Spot(warning, now) .. (warning.isGrudge and "  |cffffc864Grudge|r" or ""),
-            seconds = SHOW_SECONDS, isUrgent = true, closeLabel = "Dismiss", onClose = Hide, onExpire = Hide,
-            tip = { title, "By " .. AssistText.EnemyOf(warning), AssistText.Death(warning, now), remark },
+            id = caller, key = warning, rgb = RED, icon = Icons.EVENTS.death, title = title, line = AssistText.EnemyOf(warning),
+            detail = AssistText.Spot(warning, now) .. (warning.isGrudge and L("  |cffffc864Grudge|r") or ""),
+            seconds = SHOW_SECONDS, isUrgent = true, closeLabel = L("Dismiss"), onClose = Close, onExpire = Close,
+            tip = { title, L("By %s", AssistText.EnemyOf(warning)), AssistText.Death(warning, now), remark },
         })
     end
 
+    local function Refresh()
+        for caller in pairs(shown) do Draw(caller) end
+    end
+
     notice = deps.notices.Create({
-        id = "kindred", label = "Kindred Warning", frameName = "KindredFrame", sound = "kindred", onTick = Draw,
+        group = "warning", label = L("Kindred Warning"), frameName = "KindredFrame", sound = "kindred", onTick = Refresh,
         Sample = function()
-            return { rgb = RED, icon = Icons.EVENTS.death, title = "Selene Ashwood Was Killed", detail = "Duskwood (42.5, 61.0), 5s ago",
+            return { rgb = RED, icon = Icons.EVENTS.death, title = L("%s Was Killed", "Selene Ashwood"), detail = "Duskwood (42.5, 61.0), " .. ns.Theme.Ago(5),
                 line = AssistText.Enemy({ name = "Vexa Gravewhisper", class = "WARLOCK", level = 60 }, 0) }
         end,
     })
 
-    --- Opens the card for a warning.
+    --- Opens a card for a warning.
     function window.Show(warning)
         if settings.Get("kindredWindow") ~= true then return end
-        current, count = warning, count + 1
-        Draw()
+        shown[warning.caller] = warning
+        Draw(warning.caller)
     end
 
     local E = ns.Events
     deps.bus.Subscribe(E.KINDRED_WARNING, window.Show)
-    deps.bus.Subscribe(E.DATA_RESET, Hide)
+    deps.bus.Subscribe(E.DATA_RESET, HideAll)
     deps.bus.Subscribe(E.SETTING_CHANGED, function(setting)
-        if setting == "kindredWindow" or setting == "shareKindred" then Hide() end
+        if setting == "kindredWindow" or setting == "shareKindred" then HideAll() end
     end)
 
     return window

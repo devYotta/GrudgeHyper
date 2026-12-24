@@ -2,6 +2,7 @@
 -- The two cards with a list of enemies: the nearby alert and the corpse warning. They are never open at the same time.
 local _, ns = ...
 
+local L = ns.L
 local Icons, AssistText = ns.Icons, ns.AssistText
 local MAX_ROWS, NEARBY_SECONDS = 3, 12
 local RED, BLUE = { 0.94, 0.34, 0.24 }, { 0.42, 0.74, 0.96 }
@@ -41,8 +42,8 @@ function ns.CreateNearbyWindow(deps)
     end
 
     notice = deps.notices.Create({
-        id = "nearby", label = "Enemy Nearby", frameName = "NearbyFrame", sound = "nearby",
-        Sample = function() return { rgb = RED, title = "Enemies Nearby", rows = Rows(Examples()) } end,
+        group = "warning", label = L("Enemy Nearby"), frameName = "NearbyFrame", sound = "nearby",
+        Sample = function() return { rgb = RED, title = L("Enemy Nearby"), rows = Rows({ Examples()[1] }) } end,
     })
 
     --- enemy: { name, canonical, mark, class, level }
@@ -53,7 +54,7 @@ function ns.CreateNearbyWindow(deps)
         table.insert(enemies, 1, enemy)
         enemies[MAX_ROWS + 1] = nil
         count = count + 1
-        notice.Show({ key = count, rgb = RED, title = #enemies == 1 and "Enemy Nearby" or "Enemies Nearby", rows = Rows(enemies),
+        notice.Show({ key = count, rgb = RED, title = #enemies == 1 and L("Enemy Nearby") or L("Enemies Nearby"), rows = Rows(enemies),
             seconds = NEARBY_SECONDS, onClose = Hide, onExpire = Hide })
     end
 
@@ -83,15 +84,15 @@ function ns.CreateCorpseWindow(deps)
             local seconds = math.max(5, math.floor(sighting.age / 5) * 5)
             rows[i] = {
                 icon = Icons.MAP_PINS.death, text = "|cffffc864" .. sighting.name .. "|r",
-                detail = string.format("Seen %d seconds ago by %s", seconds, sighting.by or "you"),
+                detail = L("Seen %d seconds ago by %s", seconds, sighting.by or L("you")),
             }
         end
-        return { key = "corpse", rgb = BLUE, title = "Enemies Near Your Corpse", rows = rows, onClose = corpse.Dismiss }
+        return { key = "corpse", rgb = BLUE, title = L("Enemies Near Your Corpse"), rows = rows, onClose = corpse.Dismiss }
     end
 
     local notice = deps.notices.Create({
-        id = "corpse", label = "Corpse Warning", frameName = "CorpseFrame", sound = "corpse",
-        Sample = function() return Content({ { name = "Skarn Bloodeye", by = "Mira Dawnfield", age = 20 }, { name = "Vexa Gravewhisper", age = 45 } }) end,
+        group = "warning", label = L("Corpse Warning"), frameName = "CorpseFrame", sound = "corpse",
+        Sample = function() return Content({ { name = "Skarn Bloodeye", by = "Mira Dawnfield", age = 20 } }) end,
     })
 
     function corpseWindow.Refresh()

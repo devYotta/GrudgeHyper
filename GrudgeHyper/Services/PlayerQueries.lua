@@ -3,6 +3,8 @@
 -- `counts` is the optional result of players.DeathCounts(), shared across one refresh.
 local _, ns = ...
 
+local L = ns.L
+
 --- deps: players, identity
 function ns.CreatePlayerQueries(deps)
     local players, identity = deps.players, deps.identity
@@ -19,9 +21,9 @@ function ns.CreatePlayerQueries(deps)
         local tier = queries.Title(playerKey, counts)
         local tally = players.Tally(playerKey)
         local grudge = players.FindGrudge(playerKey)
-        return string.format("%s %s[%s]|r  |cffe8b85a%dK / %dD|r",
+        return string.format("%s %s[%s]|r  |cffe8b85a%s|r",
             grudge and identity.Display(grudge.key, grudge.name, grudge.realm) or identity.Display(playerKey, playerKey),
-            tier.color, tier.label, tally.kills, tally.deaths)
+            tier.color, tier.label, L("%dK / %dD", tally.kills, tally.deaths))
     end
 
     local function MatchesSearch(item, query, counts)

@@ -2,11 +2,12 @@
 -- The "Leaderboard" page of the Guild Vendetta tab: the scores of a month, and reporting a player.
 local _, ns = ...
 
+local L = ns.L
 local Theme, GuildBoard, Shared = ns.Theme, ns.GuildBoard, ns.VengeanceUI
 -- Columns after the name: field of a score, title, left edge, width
 local COLUMNS = {
-    { "points", "Points", 270, 90 }, { "answered", "Rallies Avenged", 375, 120 },
-    { "bounties", "Hunt Kills", 510, 140 }, { "assists", "Kills Helped", 665, 110 },
+    { "points", L("Points"), 270, 90 }, { "answered", L("Rallies Avenged"), 375, 120 },
+    { "bounties", L("Hunt Kills"), 510, 140 }, { "assists", L("Kills Helped"), 665, 110 },
 }
 
 --- deps: widgets, dialogs, wanted, moderation, calendar
@@ -24,20 +25,20 @@ function ns.CreateGuildLeaderboard(deps)
         local score = row.item
         tooltip:SetText(score.name, 1.00, 0.78, 0.39)
         tooltip:AddLine(ns.Util.CountOf(score.points, "guild point"), 0.9, 0.9, 0.9)
-        tooltip:AddLine("Rallies avenged: " .. score.answered, 0.9, 0.9, 0.9)
-        tooltip:AddLine("Hunt kills: " .. score.bounties, 0.9, 0.9, 0.9)
-        tooltip:AddLine("Helped with kills of others: " .. score.assists, 0.9, 0.9, 0.9)
-        tooltip:AddLine("Every addon counts from the same recorded kills.", 0.6, 0.6, 0.6, true)
+        tooltip:AddLine(L("Rallies avenged: %s", score.answered), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Hunt kills: %s", score.bounties), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Helped with kills of others: %s", score.assists), 0.9, 0.9, 0.9)
+        tooltip:AddLine(L("Every addon counts from the same recorded kills."), 0.6, 0.6, 0.6, true)
     end
 
     local function ConfirmReport(reason)
         local score, reportMonth = reported, month or ThisMonth()
         if not score then return end
         dialogs.Confirm({
-            title = string.format("Report %s?", score.name),
-            message = string.format("Reason: %s.\n\nYour officers and guild master will see this report with your name. It changes nothing until they review it.",
+            title = L("Report %s?", score.name),
+            message = L("Reason: %s.\n\nYour officers and guild master will see this report with your name. It changes nothing until they review it.",
                 GuildBoard.REASONS[reason]),
-            confirmLabel = "Send Report",
+            confirmLabel = L("Send Report"),
             onConfirm = function() moderation.Report(score, reportMonth, reason) end,
         })
     end
@@ -46,7 +47,7 @@ function ns.CreateGuildLeaderboard(deps)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
         months = widgets.CreateDropdown(page, {
-            width = 260, caption = "Month:",
+            width = 260, caption = L("Month:"),
             options = function()
                 local current = ThisMonth()
                 local previous = calendar.MonthBefore(current)
@@ -59,7 +60,7 @@ function ns.CreateGuildLeaderboard(deps)
             end,
         })
         months:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -7) -- beside the leaderboard's own buttons
-        widgets.CreateText(page, "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 16, -56, 200):SetText("Player")
+        widgets.CreateText(page, "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 16, -56, 200):SetText(L("Player"))
         for _, column in ipairs(COLUMNS) do
             local title = widgets.CreateText(page, "GameFontNormalSmall", "TOPLEFT", page, "TOPLEFT", 4 + column[3], -56, column[4])
             title:SetJustifyH("CENTER")
@@ -72,7 +73,7 @@ function ns.CreateGuildLeaderboard(deps)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 700)
 
         report = widgets.CreateDropdown(page, {
-            width = 312, caption = "Report:",
+            width = 312, caption = L("Report:"),
             options = function()
                 local options = {}
                 for i, text in ipairs(GuildBoard.REASONS) do options[i] = { value = i, label = text } end
@@ -86,7 +87,7 @@ function ns.CreateGuildLeaderboard(deps)
         })
         report:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -382)
         hint = widgets.CreateText(page, "GameFontDisableSmall", "TOPLEFT", page, "TOPLEFT", 4, -388, 500)
-        hint:SetText("Something looks wrong? Click a player to report them.")
+        hint:SetText(L("Something looks wrong? Click a player to report them."))
         return page
     end
 
@@ -118,7 +119,7 @@ function ns.CreateGuildLeaderboard(deps)
         months.SetLabel(Theme.MonthName(month or summary.month))
         list.Set(summary.ranking, FillScore(summary))
         empty:SetShown(#summary.ranking == 0)
-        empty:SetText(month and "Nobody scored in this month." or "Nobody has scored yet this month. Be the first.")
+        empty:SetText(month and L("Nobody scored in this month.") or L("Nobody has scored yet this month. Be the first."))
         report:SetShown(reported ~= nil)
         report.SetLabel(reported and reported.name or "")
         hint:SetShown(reported == nil and #summary.ranking > 0)

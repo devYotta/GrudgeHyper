@@ -2,17 +2,18 @@
 -- The "Kindred" page of the Bloodbound tab: players nearby on the left, their death warnings on the right.
 local _, ns = ...
 
+local L = ns.L
 local Theme, AssistText, Shared = ns.Theme, ns.AssistText, ns.VengeanceUI
 
-local ABOUT = "Kindred are players of your faction near you who use GrudgeHyper too. You find each other by yourselves: "
+local ABOUT = L("Kindred are players of your faction near you who use GrudgeHyper too. You find each other by yourselves: "
     .. "whoever you see is asked with a hidden message, and both of you are added.\n\n"
     .. "When an enemy player kills you, your Kindred learn who did it and where. When one of them dies on your map, you are warned.\n\n"
-    .. "While you run back as a ghost, they tell you when they see your killer near your corpse."
+    .. "While you run back as a ghost, they tell you when they see your killer near your corpse.")
 local EMPTY = {
-    off = "Kindred is off. Nobody can add you, and you get no warnings.\n\nTurn it on in Settings, under Bloodbound, to take part.",
-    paused = "Kindred is paused: %s.",
-    resting = "Nobody is added while you are in a city or an inn.\n\nGo out into the world to meet Kindred.",
-    ready = "Nobody yet. Players appear here once you see them, by hovering, targeting, grouping or friendly nameplates.",
+    off = L("Kindred is off. Nobody can add you, and you get no warnings.\n\nTurn it on in Settings, under Bloodbound, to take part."),
+    paused = L("Kindred is paused: %s."),
+    resting = L("Nobody is added while you are in a city or an inn.\n\nGo out into the world to meet Kindred."),
+    ready = L("Nobody yet. Players appear here once you see them, by hovering, targeting, grouping or friendly nameplates."),
 }
 
 --- deps: widgets, kindred, pact, pactInvite, groupActions, profilePanel, assistMapPins, clock, calendar, log
@@ -29,7 +30,7 @@ function ns.CreateBloodboundKindred(deps)
         local function Act(action, failure)
             return function()
                 if isDemo then
-                    deps.log.Printf("|cff9c907a(Demo)|r With a real player, the game would now contact %s.", entry.name)
+                    deps.log.Print(L("|cff9c907a(Demo)|r With a real player, the game would now contact %s.", entry.name))
                 elseif action(entry.name) == false and failure then
                     deps.log.Print(failure)
                 end
@@ -38,11 +39,11 @@ function ns.CreateBloodboundKindred(deps)
         local canInvite = deps.pact.IsDemo() == isDemo and deps.pact.CanInvite() and not deps.pact.IsTaken(entry.key)
         menu.Open({
             { label = "|cffffc864" .. entry.name .. "|r", isOff = true },
-            { label = "Invite to Group", run = Act(deps.groupActions.Invite, "The game didn't send the invitation. Try inviting them by hand.") },
-            { label = canInvite and "Invite to Pact" or "|cff8a8172Invite to Pact|r", isOff = not canInvite,
+            { label = L("Invite to Group"), run = Act(deps.groupActions.Invite, L("The game didn't send the invitation. Try inviting them by hand.")) },
+            { label = canInvite and L("Invite to Pact") or L("|cff8a8172Invite to Pact|r"), isOff = not canInvite,
                 run = function() deps.pactInvite.Invite(entry.name, entry.class) end },
-            { label = "Whisper", run = Act(deps.groupActions.OpenWhisper, "The chat couldn't be opened.") },
-            { label = entry.profile and "View GrudgeHyper Profile" or "|cff8a8172No profile received|r", isOff = entry.profile == nil,
+            { label = L("Whisper"), run = Act(deps.groupActions.OpenWhisper, L("The chat couldn't be opened.")) },
+            { label = entry.profile and L("View GrudgeHyper Profile") or L("|cff8a8172No profile received|r"), isOff = entry.profile == nil,
                 run = function() deps.profilePanel.Show(entry.profile, isDemo) end },
         })
     end
@@ -50,7 +51,7 @@ function ns.CreateBloodboundKindred(deps)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        Shared.CreateHeading(widgets, page, 0, 0, 400, "KINDRED NEARBY")
+        Shared.CreateHeading(widgets, page, 0, 0, 400, L("KINDRED NEARBY"))
         count = widgets.CreateText(page, "GameFontDisableSmall", "TOPRIGHT", page, "TOPLEFT", 396, -1, 160)
         count:SetJustifyH("RIGHT")
         list = Shared.CreateList(widgets, page, "KindredScroll", 0, -32, 400, 324, 40, function(row, button)
@@ -61,23 +62,23 @@ function ns.CreateBloodboundKindred(deps)
         menu = widgets.CreateContextMenu(page, 200)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
 
-        Shared.CreateHeading(widgets, page, 416, 0, 412, "DEATH WARNINGS")
+        Shared.CreateHeading(widgets, page, 416, 0, 412, L("DEATH WARNINGS"))
         warnings = Shared.CreateList(widgets, page, "KindredWarningScroll", 416, -32, 412, 324, 56, function(row)
             clicked = row.item.id
             section.Refresh()
             deps.assistMapPins.ShowDeath(row.item)
         end)
         noWarnings = widgets.CreateWrappedText(warnings.inset, "GameFontDisable", 20, -20, 360)
-        noWarnings:SetText("No warnings yet.\n\n" .. ABOUT)
+        noWarnings:SetText(L("No warnings yet.\n\n%s", ABOUT))
 
         widgets.CreateWrappedText(page, "GameFontDisableSmall", 418, -366, 400)
-            :SetText("Click a warning to see the place on the map. New ones are marked there for 5 minutes, and a right click removes the marker.")
-        example = widgets.CreateButton(page, 150, "Show an Example", function() kindred.ToggleDemo() end)
+            :SetText(L("Click a warning to see the place on the map. New ones are marked there for 5 minutes, and a right click removes the marker."))
+        example = widgets.CreateButton(page, 150, L("Show an Example"), function() kindred.ToggleDemo() end)
         example:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -366)
-        tryWarning = widgets.CreateButton(page, 150, "Try a Warning", kindred.RunDemoWarning)
+        tryWarning = widgets.CreateButton(page, 150, L("Try a Warning"), kindred.RunDemoWarning)
         tryWarning:SetPoint("LEFT", example, "RIGHT", 10, 0)
         widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -393, 400)
-            :SetText("Right-click a player to invite, whisper or inspect them.")
+            :SetText(L("Right-click a player to invite, whisper or inspect them."))
         return page
     end
 
@@ -93,7 +94,7 @@ function ns.CreateBloodboundKindred(deps)
             Shared.ShowClassIcon(row.class, row.text, entry.class)
             row:SetSelected(entry.key == chosenKin)
             row.text:SetText(string.format("%s |cff9c907a%s|r", entry.name, (entry.level or 0) > 0 and entry.level or ""))
-            row.detail:SetText("Seen " .. Theme.Ago(math.max(0, now - entry.seenAt)))
+            row.detail:SetText(L("Seen %s", Theme.Ago(math.max(0, now - entry.seenAt))))
         end
     end
 
@@ -109,8 +110,8 @@ function ns.CreateBloodboundKindred(deps)
                 end
             end
             row:SetSelected(warning.id == selected)
-            row.text:SetText(string.format("|cfff0d394%s|r was killed", warning.caller))
-            row.lines[1]:SetText("By " .. AssistText.EnemyOf(warning))
+            row.text:SetText(L("|cfff0d394%s|r was killed", warning.caller))
+            row.lines[1]:SetText(L("By %s", AssistText.EnemyOf(warning)))
             row.lines[2]:SetText(AssistText.Death(warning, now))
         end
     end
@@ -119,8 +120,8 @@ function ns.CreateBloodboundKindred(deps)
         local status, reason = kindred.Status()
         local players, received = kindred.List(), kindred.Warnings()
         list.Set(players, FillKindred(clock.Now()))
-        count:SetText(string.format("%d of %d", #players, ns.Kindred.MAX))
-        empty:SetText(#players == 0 and (status == "paused" and string.format(EMPTY.paused, reason) or EMPTY[status]) or "")
+        count:SetText(L("%d of %d", #players, ns.Kindred.MAX))
+        empty:SetText(#players == 0 and (status == "paused" and L.Format(EMPTY.paused, reason) or EMPTY[status]) or "")
         local chosen
         for _, warning in ipairs(received) do
             if warning.id == clicked then chosen = warning end
@@ -129,16 +130,16 @@ function ns.CreateBloodboundKindred(deps)
         selected = chosen and chosen.id or nil
         warnings.Set(received, FillWarning(calendar.Now()))
         noWarnings:SetShown(#received == 0)
-        example:SetText(status == "demo" and "Close Example" or "Show an Example")
+        example:SetText(status == "demo" and L("Close Example") or L("Show an Example"))
         tryWarning:SetShown(status == "demo")
     end
 
     function section.StatusLine()
         local status, reason = kindred.Status()
-        if status == "demo" then return "This is an example. Nothing here is saved or sent." end
-        if status == "off" then return "Kindred is off." end
-        if status == "paused" then return "Kindred is paused: " .. reason .. "." end
-        return "Players leave the list an hour after you last saw them."
+        if status == "demo" then return L("This is an example. Nothing here is saved or sent.") end
+        if status == "off" then return L("Kindred is off.") end
+        if status == "paused" then return L("Kindred is paused: %s.", reason) end
+        return L("Players leave the list an hour after you last saw them.")
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

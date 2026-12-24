@@ -3,6 +3,8 @@
 -- players of the opposing faction can be added.
 local _, ns = ...
 
+local L = ns.L
+
 --- deps: database, players, identity, units, environment, encounters, settings, safeApi, clock, bus, log
 function ns.CreateGrudgeService(deps)
     local database, players, identity = deps.database, deps.players, deps.identity
@@ -30,7 +32,7 @@ function ns.CreateGrudgeService(deps)
         local encounter = not info.faction and players.FindEncounter(key, info.name, info.realm) or nil
         local faction = api.ToString(info.faction) or (encounter and encounter.faction)
         if units.Allegiance(faction) == "own" then
-            return false, string.format("%s is on your side (%s). Only enemy players can go on the Grudge List.",
+            return false, L("%s is on your side (%s). Only enemy players can go on the Grudge List.",
                 identity.Display(key, info.name, info.realm), faction)
         end
         return true
@@ -72,7 +74,7 @@ function ns.CreateGrudgeService(deps)
         players.SaveGrudge(canonical, entry, previousKey)
 
         bus.Publish(ns.Events.GRUDGE_CHANGED, "added", canonical)
-        log.Print(string.format(isNew and "%s is now on your Grudge List" or "Updated your grudge against %s",
+        log.Print(L.Format(isNew and L("%s is now on your Grudge List") or L("Updated your grudge against %s"),
             identity.Display(fullKey, name, realm))
             .. (text ~= "" and (": \"" .. text .. "\"") or "."))
         return true
@@ -85,27 +87,27 @@ function ns.CreateGrudgeService(deps)
         end
         players.DeleteGrudge(storageKey)
         bus.Publish(ns.Events.GRUDGE_CHANGED, "removed", storageKey)
-        log.Printf("%s is off your Grudge List.", identity.Display(identity.DisplayKey(entry), entry.name, entry.realm))
+        log.Print(L("%s is off your Grudge List.", identity.Display(identity.DisplayKey(entry), entry.name, entry.realm)))
     end
 
     --- /grudge "message" or /ghyper add "message" on the current target.
     function grudges.AddTarget(message)
         if not units.Exists("target") then
-            log.Printf("You have no target. Target an enemy player, then type %s \"note\".", ns.ADD_COMMAND)
+            log.Print(L("You have no target. Target an enemy player, then type %s \"note\".", ns.ADD_COMMAND))
             return
         end
         if not units.IsPlayer("target") then
-            log.Print("Your target isn't a player.")
+            log.Print(L("Your target isn't a player."))
             return
         end
         local key, name, realm = units.PlayerKey("target")
         if not key then
-            log.Print("The game won't let addons read this player right now. Try again later.")
+            log.Print(L("The game won't let addons read this player right now. Try again later."))
             return
         end
         local class, level, faction = units.Metadata("target")
         if not units.Allegiance(faction) and not players.FindGrudge(key, name, realm) then
-            log.Print("Couldn't tell which faction your target is on. Only enemy players can go on the Grudge List.")
+            log.Print(L("Couldn't tell which faction your target is on. Only enemy players can go on the Grudge List."))
             return
         end
         local text = identity.Trim(message)

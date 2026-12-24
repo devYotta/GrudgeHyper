@@ -3,22 +3,23 @@
 -- the rallies on the left, active or past ones, and the selected one on the right.
 local _, ns = ...
 
+local L = ns.L
 local AssistText, Shared = ns.AssistText, ns.VengeanceUI
 local BUTTONS = 3
 local CALL_HEIGHT, CALL_WIDTH, CALL_SIZE = 62, 200, { height = 46, icon = 28 }
 local LIST_TOP, LIST_HEIGHT = -104, 294
 
 local GUILD = {
-    viewKey = "guildCall", scroll = "GuildCallScroll", callLabel = "Rally Your Guild", whom = "your guild",
+    viewKey = "guildCall", scroll = "GuildCallScroll", callLabel = L("Rally Your Guild"), offer = L("%s killed you. %s left to rally your guild."),
     lines = {
-        "When an enemy player kills you, you can rally your guild.",
-        "Killing the enemy earns helpers guild points, like a kill from The Hunt does.",
-        "Avenging the same guildmate pays once a day, and helpers must be in the killer's group.",
+        L("When an enemy player kills you, you can rally your guild."),
+        L("Killing the enemy earns helpers guild points, like a kill from The Hunt does."),
+        L("Avenging the same guildmate pays once a day, and helpers must be in the killer's group."),
     },
 }
 
-local VIEWS = { { value = "active", label = "Active Rallies" }, { value = "past", label = "Rally History" } }
-local RESULTS = { killed = "|cffa3e635%s killed the enemy|r", canceled = "|cff9c907aCanceled by the caller|r", expired = "|cffff6655Nobody got the enemy in time|r" }
+local VIEWS = { { value = "active", label = L("Active Rallies") }, { value = "past", label = L("Rally History") } }
+local RESULTS = { killed = L("|cffa3e635%s killed the enemy|r"), canceled = L("|cff9c907aCanceled by the caller|r"), expired = L("|cffff6655Nobody got the enemy in time|r") }
 
 --- deps: widgets, assist, rallyHistory, calendar, view. words: what differs between a guild and a pact.
 function ns.CreateGuildAssistance(deps, words)
@@ -45,7 +46,7 @@ function ns.CreateGuildAssistance(deps, words)
         callButton = group.buttons[1]
         callHint = widgets.CreateText(strip, "GameFontHighlight", "LEFT", group, "RIGHT", 14, 0, 828 - CALL_WIDTH - 36)
 
-        Shared.CreateHeading(widgets, page, 0, LIST_TOP + 32, 400, "RALLIES")
+        Shared.CreateHeading(widgets, page, 0, LIST_TOP + 32, 400, L("RALLIES"))
         viewField = widgets.CreateDropdown(page, {
             width = 160, label = VIEWS[1].label, options = VIEWS,
             current = function() return isHistory and "past" or "active" end,
@@ -65,7 +66,7 @@ function ns.CreateGuildAssistance(deps, words)
         end)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
 
-        Shared.CreateHeading(widgets, page, 416, LIST_TOP + 32, 412, "DETAILS")
+        Shared.CreateHeading(widgets, page, 416, LIST_TOP + 32, 412, L("DETAILS"))
         local pane = Shared.CreatePanel(widgets, page, 416, LIST_TOP, 412, LIST_HEIGHT)
         detail = { pane = pane, lines = {} }
         detail.title = widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -16, 380)
@@ -98,9 +99,9 @@ function ns.CreateGuildAssistance(deps, words)
         return function(row, entry)
             PrepareRow(row)
             row:SetSelected(entry.id == pastId)
-            row.text:SetText(string.format("%s |cffc4b28evs|r %s", entry.isOwn and "You" or entry.caller, entry.enemy))
-            row.detail:SetText(string.format("%s, %s", ns.Theme.ZoneName(entry.zone), entry.result == "killed" and "enemy killed"
-                or entry.result == "canceled" and "canceled" or "enemy got away"))
+            row.text:SetText(L("%s |cffc4b28evs|r %s", entry.isOwn and L("You") or entry.caller, entry.enemy))
+            row.detail:SetText(string.format("%s, %s", ns.Theme.ZoneName(entry.zone), entry.result == "killed" and L("enemy killed")
+                or entry.result == "canceled" and L("canceled") or L("enemy got away")))
             row.left:SetText(ns.Theme.Ago(now - entry.at))
         end
     end
@@ -114,15 +115,15 @@ function ns.CreateGuildAssistance(deps, words)
         chosen = chosen or past[1]
         pastId = chosen and chosen.id
         list.Set(past, FillPast(now))
-        empty:SetText("No rallies in the last 30 days. Every rally you are told about is kept here.")
+        empty:SetText(L("No rallies in the last 30 days. Every rally you are told about is kept here."))
         empty:SetShown(#past == 0)
         actions = {}
-        detail.title:SetText(not chosen and "No rally selected" or chosen.isOwn and "Your rally" or chosen.caller)
+        detail.title:SetText(not chosen and L("No rally selected") or chosen.isOwn and L("Your rally") or chosen.caller)
         local texts = chosen and {
-            "Enemy: " .. AssistText.EnemyOf(chosen), string.format("In %s, %s", ns.Theme.ZoneName(chosen.zone), ns.Theme.Clock(chosen.at)),
-            #chosen.helpers > 0 and "Helpers: " .. table.concat(chosen.helpers, ", ") or "Nobody answered.",
-            string.format(RESULTS[chosen.result], chosen.killer or "Somebody"),
-            chosen.isOwn and "" or chosen.isAnswered and "|cffa3e635You answered this rally.|r" or "|cff9c907aYou didn't answer this rally.|r",
+            L("Enemy: %s", AssistText.EnemyOf(chosen)), L("In %s, %s", ns.Theme.ZoneName(chosen.zone), ns.Theme.Clock(chosen.at)),
+            #chosen.helpers > 0 and L("Helpers: %s", table.concat(chosen.helpers, ", ")) or L("Nobody answered."),
+            L.Format(RESULTS[chosen.result], chosen.killer or L("Somebody")),
+            chosen.isOwn and "" or chosen.isAnswered and L("|cffa3e635You answered this rally.|r") or L("|cff9c907aYou didn't answer this rally.|r"),
         } or {}
         for i, line in ipairs(detail.lines) do line:SetText(texts[i] or "") end
         for _, button in ipairs(detail.buttons) do button:Hide() end
@@ -132,8 +133,8 @@ function ns.CreateGuildAssistance(deps, words)
         return function(row, call)
             PrepareRow(row)
             row:SetSelected(call.id == view[words.viewKey])
-            row.text:SetText(string.format("%s |cffc4b28evs|r %s", assist.Role(call) == "own" and "You" or call.caller, call.enemy))
-            row.detail:SetText(string.format("%s, %s", ns.Theme.ZoneName(call.zone), ns.Util.CountOf(ns.Util.Count(call.helpers), "helper")))
+            row.text:SetText(L("%s |cffc4b28evs|r %s", assist.Role(call) == "own" and L("You") or call.caller, call.enemy))
+            row.detail:SetText(string.format("%s, %s", ns.Theme.ZoneName(call.zone, call.position), ns.Util.CountOf(ns.Util.Count(call.helpers), "helper")))
             row.left:SetText(AssistText.Timer(call.endsAt - now))
         end
     end
@@ -142,12 +143,12 @@ function ns.CreateGuildAssistance(deps, words)
         actions = call and AssistText.Actions(assist, call) or {}
         local texts = {}
         if call then
-            texts = { "Enemy: " .. AssistText.EnemyOf(call), AssistText.Death(call, now), AssistText.Sighting(call, now),
-                AssistText.Status(assist, call), "Ends in " .. AssistText.Timer(call.endsAt - now) }
+            texts = { L("Enemy: %s", AssistText.EnemyOf(call)), AssistText.Death(call, now), AssistText.Sighting(call, now),
+                AssistText.Status(assist, call), L("Ends in %s", AssistText.Timer(call.endsAt - now)) }
         else
             texts[1], texts[3], texts[5] = words.lines[1], words.lines[2], words.lines[3]
         end
-        detail.title:SetText(not call and "No rally selected" or assist.Role(call) == "own" and "Your rally" or call.caller)
+        detail.title:SetText(not call and L("No rally selected") or assist.Role(call) == "own" and L("Your rally") or call.caller)
         for i, line in ipairs(detail.lines) do line:SetText(texts[i] or "") end
         for i, button in ipairs(detail.buttons) do
             button:SetShown(actions[i] ~= nil)
@@ -166,15 +167,15 @@ function ns.CreateGuildAssistance(deps, words)
             ShowPast(now)
         else
             list.Set(calls, FillRow(now))
-            empty:SetText("Nobody needs help right now.")
+            empty:SetText(L("Nobody needs help right now."))
             empty:SetShown(#calls == 0)
             ShowDetail(selected, now)
         end
         local offer = assist.Offer()
         callButton:SetUsable(offer ~= nil)
-        callHint:SetText(offer and string.format("%s killed you. %s left to rally %s.", offer.killer.name, AssistText.Timer(offer.left), words.whom)
-            or assist.WaitLeft() > 0 and string.format("|cff9c907aYou can rally again in %s.|r", AssistText.Duration(assist.WaitLeft()))
-            or string.format("|cff9c907aFor 5 minutes after an enemy player killed you. Wait between two rallies: %s.|r", AssistText.Duration(assist.PAUSE_SECONDS)))
+        callHint:SetText(offer and L.Format(words.offer, offer.killer.name, AssistText.Timer(offer.left))
+            or assist.WaitLeft() > 0 and L("|cff9c907aYou can rally again in %s.|r", AssistText.Duration(assist.WaitLeft()))
+            or L("|cff9c907aFor 5 minutes after an enemy player killed you. Wait between two rallies: %s.|r", AssistText.Duration(assist.PAUSE_SECONDS)))
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

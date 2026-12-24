@@ -123,15 +123,16 @@ Register("diagnostics", ns.CreateDiagnosticsService,
 -- Presentation -------------------------------------------------------------------------------------
 Register("widgets", ns.CreateWidgets)
 Register("view", ns.CreateViewState, { "bus" })
-Register("dialogs", ns.CreateDialogs, { "widgets", "grudges", "identity", "settings", "log" })
+Register("dialogs", ns.CreateDialogs, { "widgets", "grudges", "identity", "settings", "clock", "log" })
 Register("nominations", ns.CreateNominations, { "dialogs", "wanted", "view" })
 Register("pactNaming", ns.CreatePactNaming, { "dialogs", "pactTargets", "wanted", "view", "log" })
 Register("badges", ns.CreateTargetBadges,
     { "widgets", "players", "queries", "enemyMarks", "settings", "database", "safeApi", "clock", "bus" })
-Register("notices", ns.CreateNotices, { "widgets", "settings", "units", "sounds", "clock", "bus" })
+Register("noticeGroups", ns.CreateNoticeGroups, { "widgets", "settings", "bus" })
+Register("notices", ns.CreateNotices, { "widgets", "noticeGroups", "settings", "units", "sounds", "clock" })
 Register("toast", ns.CreateToast, { "notices", "settings", "clock", "bus" })
 Register("killBanner", ns.CreateKillBanner,
-    { "widgets", "notices", "players", "rivals", "wanted", "pactTargets", "identity", "environment", "settings", "sounds", "safeApi", "clock", "bus", "log" })
+    { "widgets", "noticeGroups", "players", "rivals", "wanted", "pactTargets", "identity", "environment", "settings", "sounds", "safeApi", "clock", "bus", "log" })
 Register("playerTooltip", ns.CreatePlayerTooltip, { "safeApi", "units", "profiles", "bus" })
 Register("profilePanel", ns.CreateProfilePanel,
     { "widgets", "profiles", "units", "safeApi", "clock", "log", "bus" })
@@ -147,7 +148,7 @@ Register("assistMapPins", ns.CreateAssistMapPins,
     { "widgets", "assist", "pactRally", "pactTargets", "kindred", "units", "worldMap", "safeApi", "settings", "calendar", "bus",
       "log" })
 Register("rewardWindow", ns.CreateRewardWindow, { "notices", "rewards", "clock", "bus" })
-Register("noticeEditor", ns.CreateNoticeEditor, { "widgets", "notices", "sounds", "safeApi", "view" })
+Register("noticeEditor", ns.CreateNoticeEditor, { "widgets", "noticeGroups", "sounds", "safeApi", "view" })
 Register("historyTab", ns.CreateHistoryTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "rivals", "wanted", "pactTargets", "journal", "killRecaps", "servers",
       "identity", "units", "layers", "environment", "settings", "assistMapPins", "log", "clock", "deathRecap" })
@@ -162,8 +163,9 @@ Register("bloodboundTab", ns.CreateBloodboundTab,
 Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity",
       "grudges", "wanted", "nominations", "pactTargets", "pactNaming" })
+Register("languageChoice", ns.CreateLanguageChoice, { "settings", "dialogs", "log" })
 Register("configTab", ns.CreateConfigTab,
-    { "widgets", "dialogs", "view", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "nearbyWindow", "nameplateIcons",
+    { "widgets", "languageChoice", "dialogs", "view", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "nearbyWindow", "nameplateIcons",
       "noticeEditor", "maintenance", "vengeance", "log" })
 Register("window", ns.CreateMainWindow,
     { "widgets", "dialogs", "view", "settings", "servers", "bus", "log",
@@ -173,9 +175,9 @@ Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "
 
 -- App ----------------------------------------------------------------------------------------------
 Register("slash", ns.CreateSlashCommands,
-    { "database", "servers", "grudges", "killRecaps", "grudgePrompt", "window", "killBanner", "badges", "profilePanel", "networkTest", "wanted", "nominations", "assist",
+    { "database", "servers", "grudges", "killRecaps", "grudgePrompt", "window", "toast", "killBanner", "badges", "profilePanel", "networkTest", "wanted", "nominations", "assist",
       "kindred", "pact", "pactTargets", "pactNaming", "pactRally", "pactInvite", "bloodboundSummary", "view",
-      "nearbyWindow", "nameplateIcons", "corpse", "noticeEditor", "maintenance", "diagnostics", "vengeance", "identity", "log" })
+      "nearbyWindow", "nameplateIcons", "corpse", "noticeEditor", "maintenance", "diagnostics", "languageChoice", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
       "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "guildHistory", "moderation", "rewards",

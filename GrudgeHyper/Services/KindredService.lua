@@ -3,6 +3,7 @@
 -- enemy player kills one of them. Everything is sent as a hidden message to one player, and lives only during the session.
 local _, ns = ...
 
+local L = ns.L
 local WireFormat, DeathWarning, GuildBoard, AssistCall = ns.WireFormat, ns.DeathWarning, ns.GuildBoard, ns.AssistCall
 local MAX_KINDRED, KEEP_SECONDS = 15, 3600
 local REPLACE_SECONDS = 600       -- a full list lets go of a player who was not seen for this long
@@ -32,7 +33,7 @@ function ns.CreateKindredService(deps)
     local kindred = {}
 
     local function Changed() bus.Publish(ns.Events.KINDRED_CHANGED) end
-    local function Say(text) log.Print((demo and "|cff9c907a(Demo)|r " or "") .. text) end
+    local function Say(text) log.Print((demo and L("|cff9c907a(Demo)|r ") or "") .. text) end
 
     local function IsOn() return settings.Get("shareKindred") == true end
 
@@ -231,7 +232,7 @@ function ns.CreateKindredService(deps)
             end
         end
         if count > 0 then
-            Say(string.format("%s nearby %s being warned about your killer.", ns.Util.CountOf(count, "Kindred", "Kindred"), count == 1 and "is" or "are"))
+            Say(L.Count(count, "%d Kindred nearby is being warned about your killer.", "%d Kindred nearby are being warned about your killer."))
         end
     end
 
@@ -259,7 +260,7 @@ function ns.CreateKindredService(deps)
         local list = kindred.Warnings()
         table.insert(list, 1, warning)
         list[MAX_WARNINGS + 1] = nil
-        Say(string.format("|cffff6655Kindred warning:|r %s was killed by %s in %s.", warning.caller, ns.AssistText.EnemyOf(warning),
+        Say(L("|cffff6655Kindred warning:|r %s was killed by %s in %s.", warning.caller, ns.AssistText.EnemyOf(warning),
             ns.Theme.ZoneName(warning.zone)))
         if settings.Get("kindredSound") == true then sounds.Alert("kindred") end
         Changed()
@@ -380,7 +381,7 @@ function ns.CreateKindredService(deps)
     function kindred.ShowNotice()
         if IsOn() and not settings.Get("kindredNoticeShown") and not messages.BlockReason() then
             settings.Set("kindredNoticeShown", true)
-            log.Print("Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and in which zone. Those you met, your guild and your pact see the exact place, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab.")
+            log.Print(L("Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and in which zone. Those you met, your guild and your pact see the exact place, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab."))
         end
     end
 

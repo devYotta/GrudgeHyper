@@ -3,6 +3,7 @@
 -- invitation of a new pact it also asks for the pact's name.
 local _, ns = ...
 
+local L = ns.L
 local PactBoard = ns.PactBoard
 local WIDTH, MARGIN, ROWS, ROW_HEIGHT = 390, 16, 6, 22
 local NAME_HEIGHT = 74 -- the part for the pact's name
@@ -36,7 +37,7 @@ function ns.CreatePactInvite(deps)
                 row.source:SetText(item.source)
             end
         end
-        note:SetText(#shown == 0 and text == "" and "Kindred nearby and players you whispered with appear here." or "")
+        note:SetText(#shown == 0 and text == "" and L("Kindred nearby and players you whispered with appear here.") or "")
         Mark(text ~= "" and 1 or nil)
         local isAllowed = pact.CanInvite()
         invite:SetEnabled(isAllowed and suggestions.Read(text) ~= nil and (not NeedsName() or PactBoard.ReadPactName(nameEdit:GetText()) ~= nil))
@@ -56,7 +57,7 @@ function ns.CreatePactInvite(deps)
         playerPart:ClearAllPoints()
         playerPart:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y)
         frame:SetSize(WIDTH, 250 - y)
-        title:SetText("|cffcfa6ff" .. (pact.Has() and "Invite Player to Pact" or "Found a Pact") .. "|r")
+        title:SetText("|cffcfa6ff" .. (pact.Has() and L("Invite Player to Pact") or L("Found a Pact")) .. "|r")
     end
 
     local function Submit()
@@ -103,9 +104,9 @@ function ns.CreatePactInvite(deps)
         namePart:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -44)
         playerPart:SetSize(WIDTH, 160)
         note = widgets.CreateWrappedText(playerPart, "GameFontDisableSmall", MARGIN + 4, -50, WIDTH - 2 * MARGIN - 8)
-        invite = widgets.CreateButton(frame, 130, "Invite", Submit)
+        invite = widgets.CreateButton(frame, 130, L("Invite"), Submit)
         invite:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", MARGIN, 14)
-        widgets.CreateButton(frame, 110, "Close", function() frame:Hide() end):SetPoint("LEFT", invite, "RIGHT", 10, 0)
+        widgets.CreateButton(frame, 110, L("Close"), function() frame:Hide() end):SetPoint("LEFT", invite, "RIGHT", 10, 0)
         for i = 1, ROWS do
             local row = widgets.CreateSelectButton(playerPart, WIDTH - 2 * MARGIN, ROW_HEIGHT, function() Take(i) end)
             row:SetPoint("TOPLEFT", playerPart, "TOPLEFT", MARGIN, -46 - (i - 1) * (ROW_HEIGHT + 1))
@@ -117,11 +118,11 @@ function ns.CreatePactInvite(deps)
         end
 
         widgets.CreateText(namePart, "GameFontHighlightSmall", "TOPLEFT", namePart, "TOPLEFT", MARGIN, 0, WIDTH - 2 * MARGIN)
-            :SetText("Name of your pact")
+            :SetText(L("Name of your pact"))
         widgets.CreateText(namePart, "GameFontDisableSmall", "TOPLEFT", namePart, "TOPLEFT", MARGIN, -44, WIDTH - 2 * MARGIN)
-            :SetText(string.format("%d to %d letters. Only members ever see it.", PactBoard.MIN_NAME, PactBoard.MAX_NAME))
+            :SetText(L("%d to %d letters. Only members ever see it.", PactBoard.MIN_NAME, PactBoard.MAX_NAME))
         widgets.CreateText(playerPart, "GameFontHighlightSmall", "TOPLEFT", playerPart, "TOPLEFT", MARGIN, 0, WIDTH - 2 * MARGIN)
-            :SetText("Name of the player")
+            :SetText(L("Name of the player"))
         -- The fields come last: filling them updates everything above.
         playerEdit = CreateEdit(playerPart, "PactInvitePlayer", -16, 60)
         nameEdit = CreateEdit(namePart, "PactInviteName", -16, PactBoard.MAX_NAME)

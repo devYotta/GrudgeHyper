@@ -6,6 +6,7 @@ local GuildDemo = {
     HELPER = "Torvald Ironhand",
     CALLER = "Mira Dawnfield",
     KILLER = { name = "Skarn Bloodeye", class = "HUNTER", level = 60 },
+    OTHER_KILLER = { name = "Vexa Gravewhisper", class = "WARLOCK", level = 60 },
 }
 ns.GuildDemo = GuildDemo
 

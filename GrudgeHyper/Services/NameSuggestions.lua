@@ -3,6 +3,7 @@
 -- whispers, and the names the game itself suggests. Whispers are never read, only who they were with, for this session.
 local _, ns = ...
 
+local L = ns.L
 local MAX_RECENT, MAX_FROM_GAME = 20, 10
 
 --- deps: kindred, pact, identity, units, safeApi
@@ -55,9 +56,9 @@ function ns.CreateNameSuggestions(deps)
             list[#list + 1] = { name = name, class = class, source = source }
         end
         if deps.kindred.Status() ~= "demo" or deps.pact.IsDemo() then
-            for _, entry in ipairs(deps.kindred.List()) do Add(entry.name, "Kindred", entry.class) end
+            for _, entry in ipairs(deps.kindred.List()) do Add(entry.name, L("Kindred"), entry.class) end
         end
-        for _, name in ipairs(recent) do Add(name, "Whisper") end
+        for _, name in ipairs(recent) do Add(name, L("Whisper")) end
         if text ~= "" then
             for _, name in ipairs(FromGame(text)) do Add(name, "") end
         end

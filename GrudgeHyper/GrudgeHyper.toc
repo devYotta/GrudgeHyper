@@ -1,15 +1,29 @@
 ## Interface: 16001
 ## Title: GrudgeHyper
 ## Notes: Remembers who killed you in world PvP, and keeps score until you get even. Grudge List, death recaps, Blood Debts and ranks for WoW Forever.
+## Notes-deDE: Merkt sich, wer dich im Welt-PvP getötet hat, und zählt mit, bis ihr quitt seid. Groll-Liste, Todesübersichten, Blutschulden und Ränge für WoW Forever.
+## Notes-frFR: Retient qui vous a tué en JcJ sauvage et tient les comptes jusqu'à votre revanche. Liste de rancunes, récapitulatifs de mort, dettes de sang et rangs pour WoW Forever.
+## Notes-esES: Recuerda quién te mató en JcJ en el mundo y lleva la cuenta hasta que te vengues. Lista de rencores, resúmenes de muerte, deudas de sangre y rangos para WoW Forever.
+## Notes-ptBR: Lembra quem matou você no JxJ em mundo aberto e marca o placar até você dar o troco. Lista de rancores, resumos de morte, dívidas de sangue e postos para WoW Forever.
+## Notes-ruRU: Помнит, кто убил вас в PvP в открытом мире, и ведёт счёт, пока вы не поквитаетесь. Список обид, отчёты о смерти, кровные долги и звания для WoW Forever.
+## Notes-koKR: 야외 PvP에서 누가 나를 죽였는지 기억하고, 되갚을 때까지 점수를 셉니다. WoW Forever용 원한 목록, 죽음 요약, 피의 빚, 등급.
 ## Author: Yotta
 ## Version: 1.0.0-alpha
 ## IconTexture: Interface\AddOns\GrudgeHyper\UI\Assets\Icons\GrudgeHyperIcon
 ## Category: PvP
 ## SavedVariables: GrudgeHyperDB
+## LoadSavedVariablesFirst: 1
 ## OptionalDeps: CamelGrudge, Grudgekeeper
 
 # 1. Core: namespace, event bus, DI container (no WoW API)
 Core\Namespace.lua
+Core\Locale.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\koKR.lua
 Core\EventBus.lua
 Core\Container.lua
 
@@ -115,6 +129,7 @@ UI\Theme.lua
 UI\Dropdown.lua
 UI\Widgets.lua
 UI\Dialogs.lua
+UI\LanguageChoice.lua
 UI\ViewState.lua
 UI\RefreshScheduler.lua
 UI\TargetBadgeView.lua
@@ -135,6 +150,7 @@ UI\Tabs\VengeanceRivals.lua
 UI\Tabs\VengeanceRecords.lua
 UI\Tabs\VengeanceTab.lua
 UI\AssistText.lua
+UI\NoticeGroups.lua
 UI\Notices.lua
 UI\Toast.lua
 UI\Tabs\GuildOverview.lua

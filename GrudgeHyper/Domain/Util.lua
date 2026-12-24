@@ -50,13 +50,9 @@ function Util.Count(map)
     return n
 end
 
-function Util.Plural(n, one, many)
-    return n == 1 and one or many
-end
-
---- "1 kill", "3 kills". many: optional irregular plural.
+--- "1 kill", "3 kills" in the user's language. many: optional irregular plural.
 function Util.CountOf(n, one, many)
-    return string.format("%d %s", n, Util.Plural(n, one, many or one .. "s"))
+    return ns.L.Count(n, "%d " .. one, "%d " .. (many or one .. "s"))
 end
 
 --- "1 kill, 2 deaths"
@@ -64,7 +60,35 @@ function Util.Record(kills, deaths)
     return Util.CountOf(kills, "kill") .. ", " .. Util.CountOf(deaths, "death")
 end
 
---- Shortens without splitting a UTF-8 character.
+-- Lower-case letters outside of ASCII, for the translations.
+local UPPER = { ["\195"] = { 160, 190, "\195", -32 }, ["\208"] = { 176, 191, "\208", -32 }, ["\209"] = { 128, 143, "\208", 32 } }
+
+--- Like string.upper, also for letters with accents and Cyrillic ones.
+function Util.Upper(text)
+    return (text:upper():gsub("([\195\208\209])([\128-\191])", function(lead, letter)
+        local rule, byte = UPPER[lead], letter:byte()
+        if lead == "\209" and byte == 145 then return "\208\129" end
+        if byte >= rule[1] and byte <= rule[2] and not (lead == "\195" and byte == 183) then return rule[3] .. string.char(byte + rule[4]) end
+    end))
+end
+
+--- Number of letters, not bytes.
+function Util.Letters(text)
+    return select(2, text:gsub("[^\128-\191]", ""))
+end
+
+--- Shortens a text on the screen to a number of letters.
+function Util.Shorten(text, maxLetters)
+    text = tostring(text or "")
+    if Util.Letters(text) <= maxLetters then return text end
+    local count = 0
+    for at in text:gmatch("()[^\128-\191]") do
+        count = count + 1
+        if count > maxLetters - 3 then return text:sub(1, at - 1) .. "..." end
+    end
+end
+
+--- Shortens to a number of bytes, for messages, without splitting a UTF-8 character.
 function Util.Truncate(text, maxLength)
     text = tostring(text or "")
     if #text <= maxLength then

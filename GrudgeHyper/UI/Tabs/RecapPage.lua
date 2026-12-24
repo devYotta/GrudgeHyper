@@ -3,6 +3,7 @@
 -- actions, and below it either the people in it with the details of one of them, or its damage log.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Shared = ns.Theme, ns.VengeanceUI
 
 local ROWS_PER_PAGE, ROW_HEIGHT = 5, 58 -- only these rows are ever filled in
@@ -59,9 +60,9 @@ function ns.CreateRecapPage(deps, spec)
     local function BuildList()
         Shared.CreateHeading(widgets, frame, 0, 0, LEFT_WIDTH, spec.listTitle)
         characterField = widgets.CreateDropdown(frame, {
-            width = LEFT_WIDTH, caption = "Character:",
+            width = LEFT_WIDTH, caption = L("Character:"),
             options = function()
-                local options = { { value = "ALL", label = "All characters" } }
+                local options = { { value = "ALL", label = L("All characters") } }
                 for _, character in ipairs(servers.Characters()) do
                     options[#options + 1] = { value = character.fullName, label = servers.CharacterLabel(character.fullName) }
                 end
@@ -142,9 +143,9 @@ function ns.CreateRecapPage(deps, spec)
             details[i] = widgets.CreateText(inset, template, "TOPLEFT", inset, "TOPLEFT", 14, 8 - i * 17, TEXT_WIDTH)
         end
         addButton = Shared.CreateButtonGroup(widgets, inset, ADD_WIDTH, { {
-            label = "Add to Grudge", icon = ns.Icons.RECAPS.grudge,
+            label = L("Add to Grudge"), icon = ns.Icons.RECAPS.grudge,
             onClick = function() if selectedPerson then spec.OnAdd(selectedPerson) end end,
-            tip = function() return "Puts this player on your Grudge List. You can write down the reason." end,
+            tip = function() return L("Puts this player on your Grudge List. You can write down the reason.") end,
         } }, nil, ADD_SIZE)
         addButton:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -6)
     end
@@ -262,7 +263,7 @@ function ns.CreateRecapPage(deps, spec)
     function page.LogAction(record, peopleLabel, peopleHint, logHint)
         local isOpen = State().isLogOpen == true
         return {
-            text = isOpen and peopleLabel or "Damage Log", icon = isOpen and ns.Icons.RECAPS.people or ns.Icons.RECAPS.log, hint = isOpen and peopleHint or logHint, isEnabled = record ~= nil,
+            text = isOpen and peopleLabel or L("Damage Log"), icon = isOpen and ns.Icons.RECAPS.people or ns.Icons.RECAPS.log, hint = isOpen and peopleHint or logHint, isEnabled = record ~= nil,
             onClick = function()
                 State().isLogOpen = not isOpen
                 page.Refresh()
@@ -273,7 +274,7 @@ function ns.CreateRecapPage(deps, spec)
     --- Label of the character whose records are shown.
     function page.CharacterLabel()
         local character = State().character
-        return character == "ALL" and "All characters" or servers.CharacterLabel(character)
+        return character == "ALL" and L("All characters") or servers.CharacterLabel(character)
     end
 
     --- Whether a record belongs to the character chosen above the list.
@@ -309,8 +310,8 @@ local DAY = 86400
 
 --- "Level 60 Rogue  <Guild>"
 function RecapText.Profile(player)
-    return string.format("Level %s %s%s|r%s", tostring(player.level or "?"), Theme.ClassColor(player.class),
-        Theme.ClassName(player.class) or "(class unknown)", player.guild and ("  |cff40e659<" .. player.guild .. ">|r") or "")
+    return L("Level %s %s%s|r%s", tostring(player.level or "?"), Theme.ClassColor(player.class),
+        Theme.ClassName(player.class) or L("(class unknown)"), player.guild and ("  |cff40e659<" .. player.guild .. ">|r") or "")
 end
 
 --- "Fireball 1,200, Scorch 300 (+2 more)"
@@ -319,21 +320,21 @@ function RecapText.Names(list)
     for i = 1, math.min(#list, MAX_LISTED) do
         parts[i] = list[i].name .. (list[i].damage > 0 and (" " .. Theme.Number(list[i].damage)) or "")
     end
-    return table.concat(parts, ", ") .. (#list > MAX_LISTED and string.format(" (+%d more)", #list - MAX_LISTED) or "")
+    return table.concat(parts, ", ") .. (#list > MAX_LISTED and L(" (+%d more)", #list - MAX_LISTED) or "")
 end
 
 --- How long before the end a player was seen.
 function RecapText.Seen(player, record)
     local lastSeen, endedAt = tonumber(player.lastSeen), tonumber(record.timestamp)
-    if not lastSeen or not endedAt then return "seen recently" end
+    if not lastSeen or not endedAt then return L("seen recently") end
     local seconds = math.max(0, ns.Util.Round(endedAt - lastSeen))
-    return seconds < 60 and string.format("seen %ds before", seconds) or string.format("seen %dm before", math.floor(seconds / 60))
+    return seconds < 60 and L("seen %ds before", seconds) or L("seen %dm before", math.floor(seconds / 60))
 end
 
 --- The faction, with a warning when it is the user's own.
 function RecapText.Faction(units, faction)
     if not faction then return "" end
-    return "  |  " .. faction .. (units.Allegiance(faction) == "own" and " |cffff8844(your faction)|r" or "")
+    return "  |  " .. faction .. (units.Allegiance(faction) == "own" and L(" |cffff8844(your faction)|r") or "")
 end
 
 --- The most frequent name of a list and how often it is in there; the first one when tied.
@@ -359,5 +360,5 @@ function RecapText.Totals(records, clock, zoneLabel)
         end
     end
     local zone, count = MostFrequent(zones)
-    return string.format("Today: %d  |  Last 7 days: %d%s", today, week, zone and string.format("  |  %s: %s (%d)", zoneLabel, zone, count) or "")
+    return L("Today: %d  |  Last 7 days: %d%s", today, week, zone and string.format("  |  %s: %s (%d)", zoneLabel, zone, count) or "")
 end

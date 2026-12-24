@@ -3,13 +3,14 @@
 -- and storing in Services/PactSyncService.lua. Nobody is ever added without clicking Accept.
 local _, ns = ...
 
+local L = ns.L
 local PactBoard, GuildBoard, WireFormat = ns.PactBoard, ns.GuildBoard, ns.WireFormat
 local MUTE_SECONDS = 600       -- after a refusal, that player cannot ask again for this long
 local TICK_SECONDS = 5
 local NO = {
-    busy = "%s is already in a pact, or was just asked to join one.", no = "%s declined.",
-    off = "%s doesn't accept pact invitations.", full = "The pact of %s is full.", cancel = "%s took the invitation back.",
-    offline = "%s isn't online, or the name is wrong.",
+    busy = L("%s is already in a pact, or was just asked to join one."), no = L("%s declined."),
+    off = L("%s doesn't accept pact invitations."), full = L("The pact of %s is full."), cancel = L("%s took the invitation back."),
+    offline = L("%s isn't online, or the name is wrong."),
 }
 
 --- deps: pactRepo, pactSync, identity, units, messages, settings, calendar, clock, bus, log
@@ -62,10 +63,10 @@ function ns.CreatePactService(deps)
             Say(pact.NAME_RULE)
         elseif name ~= pact.Name() then
             sync.SetName(name)
-            Say(string.format("Your pact is now called |cffcfa6ff%s|r.", name))
+            Say(L("Your pact is now called |cffcfa6ff%s|r.", name))
         end
     end
-    pact.NAME_RULE = string.format("A pact's name has %d to %d letters.", PactBoard.MIN_NAME, PactBoard.MAX_NAME)
+    pact.NAME_RULE = L("A pact's name has %d to %d letters.", PactBoard.MIN_NAME, PactBoard.MAX_NAME)
 
     --- Whether a player is in the pact already, or was asked.
     function pact.IsTaken(key)
@@ -113,15 +114,15 @@ function ns.CreatePactService(deps)
     --- Whether the user may invite somebody now, or why not.
     function pact.CanInvite()
         if not repo.Pact() then
-            if sync.IsJoining() then return false, "You already agreed to join a pact." end
+            if sync.IsJoining() then return false, L("You already agreed to join a pact.") end
             if founding and ns.Util.Count(founding.invited) >= PactBoard.CO_FOUNDERS then
-                return false, "You already asked two players. Wait for their answers, or cancel."
+                return false, L("You already asked two players. Wait for their answers, or cancel.")
             end
             return true
         end
-        if not sync.IsLeader(sync.Own()) then return false, "Only the founder and co-founders can invite players." end
+        if not sync.IsLeader(sync.Own()) then return false, L("Only the founder and co-founders can invite players.") end
         if #sync.Members() + CountOutgoing() >= PactBoard.MAX then
-            return false, string.format("A pact has room for %d players.", PactBoard.MAX)
+            return false, L("A pact has room for %d players.", PactBoard.MAX)
         end
         return true
     end
@@ -131,7 +132,7 @@ function ns.CreatePactService(deps)
         if not entry then return end
         if founding then founding.invited[key] = nil end
         outgoing[key] = nil
-        Say(string.format(NO[reason] or NO.no, entry.name))
+        Say(L.Format(NO[reason] or NO.no, entry.name))
         Changed()
     end
 
@@ -139,11 +140,11 @@ function ns.CreatePactService(deps)
     local function SendInvitation(entry, key, id, kind, count)
         local isAccepted = sync.Send(entry.name, "INV", id, kind, count, OwnClass())
         if not isAccepted then
-            Say("The invitation couldn't be sent: " .. (messages.BlockReason() or "too many messages are waiting") .. ".")
+            Say(L("The invitation couldn't be sent: %s.", messages.BlockReason() or L("too many messages are waiting")))
             return false
         end
         StartTicking()
-        if pact.IsTaken(key) then Say(string.format("You asked %s to %s.", entry.name, kind == "C" and "found a pact with you" or "join your pact")) end
+        if pact.IsTaken(key) then Say(kind == "C" and L("You asked %s to found a pact with you.", entry.name) or L("You asked %s to join your pact.", entry.name)) end
         return true
     end
 
@@ -157,10 +158,10 @@ function ns.CreatePactService(deps)
             Say(why or pact.NAME_RULE)
             return false
         elseif not GuildBoard.ReadName(name) or key == repo.OwnKey() then
-            Say("Enter the full name of another player.")
+            Say(L("Enter the full name of another player."))
             return false
         elseif pact.IsTaken(key) then
-            Say(string.format("%s was already asked, or is in your pact.", name))
+            Say(L("%s was already asked, or is in your pact.", name))
             return false
         end
         local entry = { name = name, class = class, at = clock.Now() }
@@ -188,7 +189,7 @@ function ns.CreatePactService(deps)
         if not founding then return end
         for _, entry in pairs(founding.invited) do sync.Send(entry.name, "NO", founding.id, "cancel") end
         founding = nil
-        Say(text or "You stopped founding a pact.")
+        Say(text or L("You stopped founding a pact."))
         Changed()
     end
 
@@ -207,8 +208,8 @@ function ns.CreatePactService(deps)
             sync.Hear(list[i].name)
             sync.SendRecords(list[i].name)
         end
-        Say("Your pact is founded. You can invite more players on the Members page.")
-        bus.Publish(ns.Events.TOAST, name, "You and two others stand together.", { 0.72, 0.50, 1.00 }, "pact")
+        Say(L("Your pact is founded. You can invite more players on the Members page."))
+        bus.Publish(ns.Events.TOAST, name, L("You and two others stand together."), { 0.72, 0.50, 1.00 }, "pact")
     end
 
     -- sender: the name as the game writes it. The user may have typed it differently.
@@ -221,7 +222,7 @@ function ns.CreatePactService(deps)
             local entry, ready = founding.invited[key], 0
             entry.answer = "yes"
             for _, other in pairs(founding.invited) do if other.answer == "yes" then ready = ready + 1 end end
-            Say(string.format("%s accepted.", entry.name))
+            Say(L("%s accepted.", entry.name))
             if ready >= PactBoard.CO_FOUNDERS then Found() else Changed() end
         elseif current and outgoing[key] then
             local entry = outgoing[key]
@@ -251,7 +252,7 @@ function ns.CreatePactService(deps)
         if IsAsked(key, fields[1]) then
             Refused(key, reason)
         elseif question and question.id == fields[1] and repo.Canonical(question.from) == key and not repo.Pact() then
-            Say(string.format(NO[reason] or NO.cancel, question.from))
+            Say(L.Format(NO[reason] or NO.cancel, question.from))
             question = nil
             sync.Expect(nil)
             Changed()
@@ -261,15 +262,15 @@ function ns.CreatePactService(deps)
     -- Being asked ----------------------------------------------------------------------------------
 
     local ASKED = {
-        C = "%s asks you to found a pact together.", M = "%s invites you to their pact.",
-        R = "%s says that you belong to their pact.", D = "%s wants to disband your pact.",
-        K = "%s wants to remove another player from your pact and needs a co-founder to agree.",
+        C = L("%s asks you to found a pact together."), M = L("%s invites you to their pact."),
+        R = L("%s says that you belong to their pact."), D = L("%s wants to disband your pact."),
+        K = L("%s wants to remove another player from your pact and needs a co-founder to agree."),
     }
 
     local function Ask(kind, id, from, count)
         question = { kind = kind, id = id, from = from, count = count, at = clock.Now() }
         StartTicking()
-        Say(string.format(ASKED[kind], from) .. " You can answer in the window or in the Bloodbound tab.")
+        Say(L("%s You can answer in the window or in the Bloodbound tab.", L.Format(ASKED[kind], from)))
         Changed()
     end
 
@@ -327,7 +328,7 @@ function ns.CreatePactService(deps)
         if not pact.Question() then return end
         if repo.IsDemo() then
             question = nil
-            Say(isYes and "In a real invitation, you would join now." or "In a real invitation, they would learn that you declined.")
+            Say(isYes and L("In a real invitation, you would join now.") or L("In a real invitation, they would learn that you declined."))
             Changed()
             return
         end
@@ -358,12 +359,12 @@ function ns.CreatePactService(deps)
                 isSent = sync.Send(asked.from, "YES", asked.id, OwnClass())
             end
             if isSent then
-                Say(string.format("You accepted. Waiting for %s...", asked.from))
+                Say(L("You accepted. Waiting for %s...", asked.from))
                 StartTicking()
             else
                 question = nil
                 sync.Expect(nil)
-                Say("Your answer couldn't be sent. Ask them to invite you again.")
+                Say(L("Your answer couldn't be sent. Ask them to invite you again."))
             end
         end
         Changed()
@@ -384,10 +385,10 @@ function ns.CreatePactService(deps)
         for _, other in ipairs(member.role == "M" and pact.CoFounders() or {}) do
             if sync.IsOnline(other.key) and sync.Send(other.name, "ASK", "K", member.name) then count = count + 1 end
         end
-        Say(string.format("You removed %d players within an hour. ", PactBoard.FREE_REMOVALS) .. (count > 0
-            and string.format("Your co-founders were asked: %s goes as soon as one of them agrees.", member.name)
-            or member.role == "M" and "A co-founder must agree to the next one, but none is online."
-            or "Wait a while before you remove a co-founder."))
+        Say(L("You removed %d players within an hour.", PactBoard.FREE_REMOVALS) .. " " .. (count > 0
+            and L("Your co-founders were asked: %s goes as soon as one of them agrees.", member.name)
+            or member.role == "M" and L("A co-founder must agree to the next one, but none is online.")
+            or L("Wait a while before you remove a co-founder.")))
     end
 
     --- The founder removes a few players per hour alone. After that a co-founder must agree.
@@ -443,24 +444,24 @@ function ns.CreatePactService(deps)
             if sync.IsOnline(member.key) and sync.Send(member.name, "ASK", "D") then count = count + 1 end
         end
         if count == 0 then
-            Say("No co-founder is online. One of them must agree to disband the pact.")
+            Say(L("No co-founder is online. One of them must agree to disband the pact."))
             return
         end
         endAskedAt = clock.Now()
-        Say("Your co-founders were asked. The pact ends as soon as one of them agrees.")
+        Say(L("Your co-founders were asked. The pact ends as soon as one of them agrees."))
     end
 
     function Tick()
         ticking = false
         local now = clock.Now()
         if founding and now - founding.at >= PactBoard.INVITE_SECONDS then
-            pact.CancelFounding("Not enough players accepted within 10 minutes, so the pact wasn't founded.")
+            pact.CancelFounding(L("Not enough players accepted within 10 minutes, so the pact wasn't founded."))
         end
         for key, entry in pairs(outgoing) do
             if now - entry.at >= PactBoard.INVITE_SECONDS then Refused(key, "no") end
         end
         if question and now - question.at >= PactBoard.INVITE_SECONDS then
-            if question.isAnswered and not repo.Pact() then Say("The pact wasn't founded in time.") end
+            if question.isAnswered and not repo.Pact() then Say(L("The pact wasn't founded in time.")) end
             question = nil
             Changed()
         end

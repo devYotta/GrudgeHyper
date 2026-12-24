@@ -5,6 +5,7 @@
 -- the map. Nothing of the game's map is changed or hooked.
 local _, ns = ...
 
+local L = ns.L
 local Icons, AssistText = ns.Icons, ns.AssistText
 local REDRAW_SECONDS, PIN_SIZE = 0.3, 22
 local SIGHTING_SECONDS = 300 -- the enemy has moved on after that
@@ -36,15 +37,16 @@ function ns.CreateAssistMapPins(deps)
         local place, now = self.place, calendar.Now()
         local item = place.item
         if place.kind == "death" then
-            tooltip:SetText(item.caller .. " died here", 1.00, 0.78, 0.39)
-            tooltip:AddLine("Killed by " .. item.enemy, 0.9, 0.9, 0.9)
+            tooltip:SetText(L("%s died here", item.caller), 1.00, 0.78, 0.39)
+            tooltip:AddLine(L("Killed by %s", item.enemy), 0.9, 0.9, 0.9)
         else
             local seen = place.kind == "target" and item.seen or item.sighting
             tooltip:SetText(item.enemy, 1.00, 0.78, 0.39)
-            tooltip:AddLine((place.kind == "target" and "Pact target, seen " or "Seen ") .. ns.Theme.Ago(now - seen.at), 0.9, 0.9, 0.9)
+            local ago = ns.Theme.Ago(now - seen.at)
+            tooltip:AddLine(place.kind == "target" and L("Pact target, seen %s", ago) or L("Seen %s", ago), 0.9, 0.9, 0.9)
         end
         local isEnding = place.left < 60
-        tooltip:AddLine(AssistText.Timer(place.left) .. " left, right-click to remove", isEnding and 1 or 0.6, isEnding and 0.45 or 0.6, isEnding and 0.35 or 0.6)
+        tooltip:AddLine(L("%s left, right-click to remove", AssistText.Timer(place.left)), isEnding and 1 or 0.6, isEnding and 0.45 or 0.6, isEnding and 0.35 or 0.6)
     end
 
     local function CreatePin(index)
@@ -188,17 +190,17 @@ function ns.CreateAssistMapPins(deps)
     function mapPins.ShowDeath(item)
         local mapId = item.position and item.position.mapId or item.mapId
         if deps.units.InCombat() then
-            deps.log.Print("The game doesn't let addons open the map while you're in combat.")
+            deps.log.Print(L("The game doesn't let addons open the map while you're in combat."))
         elseif not mapId then
-            deps.log.Printf("The place where %s died isn't known.", item.caller)
+            deps.log.Print(L("The place where %s died isn't known.", item.caller))
         else
             local key = "death:" .. item.id
             removed[key] = nil
             focus = item.position and { key = key, item = item, endsAt = calendar.Now() + FOCUS_SECONDS } or nil
             if not deps.worldMap.Open(mapId) then
-                deps.log.Print("The map couldn't be opened. Open it yourself, the place is highlighted for a minute.")
+                deps.log.Print(L("The map couldn't be opened. Open it yourself, the place is highlighted for a minute."))
             elseif not item.position then
-                deps.log.Printf("The exact place where %s died isn't known.", item.caller)
+                deps.log.Print(L("The exact place where %s died isn't known.", item.caller))
             end
             Attach()
         end

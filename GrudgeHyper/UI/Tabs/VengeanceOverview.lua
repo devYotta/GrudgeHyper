@@ -3,6 +3,7 @@
 -- The page is taller than the window and scrolls.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Rules, Shared = ns.Theme, ns.VengeanceRules, ns.VengeanceUI
 local Icons, Assets = ns.Icons, ns.Assets
 local ACCENTS = {
@@ -93,7 +94,7 @@ function ns.CreateVengeanceOverview(deps, nav)
         local area = CreateFrame("Frame", nil, frame)
         area:SetSize(592, 56)
         area:SetPoint("TOPLEFT", frame, "TOPLEFT", 192, -120)
-        widgets.CreateText(area, "GameFontNormalSmall", "TOPLEFT", area, "TOPLEFT", 2, 0, 200):SetText("RANK PROGRESS")
+        widgets.CreateText(area, "GameFontNormalSmall", "TOPLEFT", area, "TOPLEFT", 2, 0, 200):SetText(L("RANK PROGRESS"))
         local bar = Shared.CreateBar(area, 520, 18)
         bar:SetPoint("TOPLEFT", area, "TOPLEFT", 36, -25)
         -- The frame lies above the bar, and the text above the frame.
@@ -115,7 +116,7 @@ function ns.CreateVengeanceOverview(deps, nav)
         }
         rankBar.text:SetJustifyH("CENTER")
         rankBar.next:SetJustifyH("RIGHT")
-        MakeInteractive(area, "Rank progress", function() return rankBar.tip end)
+        MakeInteractive(area, L("Rank progress"), function() return rankBar.tip end)
     end
 
     local function BuildHero(parent)
@@ -147,9 +148,9 @@ function ns.CreateVengeanceOverview(deps, nav)
         hero.rank:SetJustifyH("CENTER")
         hero.epithet:SetJustifyH("CENTER")
         widgets.CreateText(frame, hugeFont, "TOPLEFT", frame, "TOPLEFT", 193, -30, 480)
-            :SetText("|cffffe2a0VENGEANCE HALL|r")
+            :SetText(L("|cffffe2a0VENGEANCE HALL|r"))
         widgets.CreateText(frame, "GameFontHighlight", "TOPLEFT", frame, "TOPLEFT", 194, -66, 480)
-            :SetText("They had their fun. Now it's your turn.")
+            :SetText(L("They had their fun. Now it's your turn."))
         BuildRankBar(frame)
         local help = widgets.CreateButton(frame, 26, "?", nil, 24)
         help:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -14)
@@ -181,27 +182,27 @@ function ns.CreateVengeanceOverview(deps, nav)
 
     local function BuildCards(parent)
         cards = {
-            points = BuildCard(parent, 1, Icons.CARDS.points, ACCENTS.gold, "VENGEANCE POINTS", "Vengeance Points (VP)", {
-                "Your score. Kills raise it, deaths lower it, and it decides your rank.",
-                "Hover over the ? in the banner for the full rules.",
+            points = BuildCard(parent, 1, Icons.CARDS.points, ACCENTS.gold, L("VENGEANCE POINTS"), L("Vengeance Points (VP)"), {
+                L("Your score. Kills raise it, deaths lower it, and it decides your rank."),
+                L("Hover over the ? in the banner for the full rules."),
             }),
-            kills = BuildCard(parent, 2, Icons.CARDS.kills, ACCENTS.green, "HONORABLE KILLS", "Honorable kills", {
-                "Your kills out in the open world.",
-                "Battlegrounds and arenas don't count.",
+            kills = BuildCard(parent, 2, Icons.CARDS.kills, ACCENTS.green, L("HONORABLE KILLS"), L("Honorable kills"), {
+                L("Your kills out in the open world."),
+                L("Battlegrounds and arenas don't count."),
             }),
-            debts = BuildCard(parent, 3, Icons.CARDS.debts, ACCENTS.red, "OPEN BLOOD DEBTS", "Open Blood Debts", {
-                "Deaths you haven't avenged yet.",
-                "Kill the player who did it to settle the debt.",
-            }, "Click to see who owes you.", OpenSection("debts")),
-            nemeses = BuildCard(parent, 4, Icons.CARDS.nemeses, ACCENTS.blue, "NEMESES", "Nemeses", {
-                "Everyone you've killed, or who has killed you.",
-                "Just being nearby doesn't count.",
-            }, "Click to see them ranked.", OpenSection("nemeses")),
+            debts = BuildCard(parent, 3, Icons.CARDS.debts, ACCENTS.red, L("OPEN BLOOD DEBTS"), L("Open Blood Debts"), {
+                L("Deaths you haven't avenged yet."),
+                L("Kill the player who did it to settle the debt."),
+            }, L("Click to see who owes you."), OpenSection("debts")),
+            nemeses = BuildCard(parent, 4, Icons.CARDS.nemeses, ACCENTS.blue, L("NEMESES"), L("Nemeses"), {
+                L("Everyone you've killed, or who has killed you."),
+                L("Just being nearby doesn't count."),
+            }, L("Click to see them ranked."), OpenSection("nemeses")),
         }
     end
 
     local function BuildDebts(page)
-        Shared.CreateHeading(widgets, page, 0, LISTS_Y, COLUMN, "OPEN BLOOD DEBTS")
+        Shared.CreateHeading(widgets, page, 0, LISTS_Y, COLUMN, L("OPEN BLOOD DEBTS"))
         local panel = Shared.CreatePanel(widgets, page, 0, LISTS_Y - 32, COLUMN, LIST_HEIGHT)
         local fillTooltip = Shared.CreateRivalTooltip(identity)
         debtRows = {}
@@ -212,18 +213,18 @@ function ns.CreateVengeanceOverview(deps, nav)
                 if row.item then
                     fillTooltip(row, tooltip)
                 else
-                    tooltip:SetText("Blood Debts")
-                    tooltip:AddLine("Click to see them all.", 0.55, 0.85, 1.0, true)
+                    tooltip:SetText(L("Blood Debts"))
+                    tooltip:AddLine(L("Click to see them all."), 0.55, 0.85, 1.0, true)
                 end
             end)
             debtRows[i]:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -10 - (i - 1) * 37)
         end
         debtEmpty = widgets.CreateWrappedText(panel, "GameFontDisableSmall", 20, -20, COLUMN - 40, 120)
-        debtEmpty:SetText("Nobody owes you blood right now.\n\nWhen a player kills you, they end up here until you return the favor.")
+        debtEmpty:SetText(L("Nobody owes you blood right now.\n\nWhen a player kills you, they end up here until you return the favor."))
     end
 
     local function BuildChallenges(page)
-        Shared.CreateHeading(widgets, page, RIGHT, LISTS_Y, COLUMN, "CHALLENGES")
+        Shared.CreateHeading(widgets, page, RIGHT, LISTS_Y, COLUMN, L("CHALLENGES"))
         local panel = Shared.CreatePanel(widgets, page, RIGHT, LISTS_Y - 32, COLUMN, LIST_HEIGHT)
         challengeRows = {}
         for i = 1, CHALLENGE_LINES do
@@ -239,9 +240,9 @@ function ns.CreateVengeanceOverview(deps, nav)
             row.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, y + 3)
             challengeRows[i] = row
         end
-        MakeInteractive(panel, "Challenges", {
-            "Small goals for a few extra Vengeance Points. Daily ones reset at midnight, weekly ones on Monday.",
-            "You can hide them in Settings.",
+        MakeInteractive(panel, L("Challenges"), {
+            L("Small goals for a few extra Vengeance Points. Daily ones reset at midnight, weekly ones on Monday."),
+            L("You can hide them in Settings."),
         })
     end
 
@@ -268,16 +269,16 @@ function ns.CreateVengeanceOverview(deps, nav)
         BuildDebts(page)
         BuildChallenges(page)
 
-        local panel, text, icon = BuildLatest(page, 0, "LATEST ACHIEVEMENT")
+        local panel, text, icon = BuildLatest(page, 0, L("LATEST ACHIEVEMENT"))
         achievement = { text = text, icon = icon }
-        MakeInteractive(panel, "Achievements", { "The latest one gives you the epithet under your rank." },
-            "Click to see them all.", OpenSection("achievements"))
+        MakeInteractive(panel, "Achievements", { L("The latest one gives you the epithet under your rank.") },
+            L("Click to see them all."), OpenSection("achievements"))
 
-        panel, chronicleText, icon = BuildLatest(page, RIGHT, "FROM THE CHRONICLE")
+        panel, chronicleText, icon = BuildLatest(page, RIGHT, L("FROM THE CHRONICLE"))
         Icons.Apply(icon, Icons.CHRONICLE)
-        MakeInteractive(panel, "The Chronicle", function()
-            return { latestChronicle or "Your kills and deaths will be written down here." }
-        end, "Click to read the whole story.", OpenSection("chronicle"), "ANCHOR_LEFT")
+        MakeInteractive(panel, L("The Chronicle"), function()
+            return { latestChronicle or L("Your kills and deaths will be written down here.") }
+        end, L("Click to read the whole story."), OpenSection("chronicle"), "ANCHOR_LEFT")
     end
 
     -- Refresh --------------------------------------------------------------------------------------
@@ -290,28 +291,28 @@ function ns.CreateVengeanceOverview(deps, nav)
         rankBar.bar:SetStatusBarColor(rank.rgb[1], rank.rgb[2], rank.rgb[3], 1)
         if not nextRank then
             rankBar.bar:SetValue(1)
-            rankBar.text:SetText("HIGHEST RANK REACHED")
-            rankBar.next:SetText("Nothing left to prove")
-            rankBar.tip = { "No rank stands above yours.", "You carry the " .. rank.seal .. "." }
+            rankBar.text:SetText(L("HIGHEST RANK REACHED"))
+            rankBar.next:SetText(L("Nothing left to prove"))
+            rankBar.tip = { L("No rank stands above yours."), L("You carry the %s.", rank.seal) }
             return
         end
         local fraction = ns.Util.Clamp((points - rank.min) / math.max(1, nextRank.min - rank.min), 0, 1)
         rankBar.bar:SetValue(fraction)
         rankBar.text:SetText(string.format("%d / %d VP  (%d%%)", points, nextRank.min, math.floor(fraction * 100)))
-        rankBar.next:SetText("Next rank: " .. nextRank.label)
+        rankBar.next:SetText(L("Next rank: %s", nextRank.label))
         rankBar.tip = {
-            string.format("%d VP to go until you're ranked %s (%d VP).", math.max(0, nextRank.min - points), nextRank.label, nextRank.min),
-            "You carry the " .. rank.seal .. ".",
+            L("%d VP to go until you're ranked %s (%d VP).", math.max(0, nextRank.min - points), nextRank.label, nextRank.min),
+            L("You carry the %s.", rank.seal),
         }
     end
 
     -- List of { heading } and { title, reward, done }.
     local function ChallengeItems(challenges)
         if not settings.Get("vhShowChallenges") then
-            return { { heading = "|cff9ca3afChallenges are hidden. You can bring them back in Settings.|r" } }
+            return { { heading = L("|cff9ca3afChallenges are hidden. You can bring them back in Settings.|r") } }
         end
         local items = {}
-        for _, group in ipairs({ { "DAILY", challenges.daily }, { "WEEKLY", challenges.weekly } }) do
+        for _, group in ipairs({ { L("DAILY"), challenges.daily }, { L("WEEKLY"), challenges.weekly } }) do
             local period = group[2]
             items[#items + 1] = { heading = "|cffffc45e" .. group[1] .. "|r" }
             for _, item in ipairs(period.items) do
@@ -319,7 +320,7 @@ function ns.CreateVengeanceOverview(deps, nav)
                 if definition then
                     items[#items + 1] = {
                         title = item.done and ("|cff8fe08f" .. definition.title .. "|r") or definition.title, done = item.done,
-                        reward = string.format("%d/%d  |cffc4b28e+%d VP|r",
+                        reward = L("%d/%d  |cffc4b28e+%d VP|r",
                             math.min(definition.target, progress.ChallengeValue(period, definition.metric)),
                             definition.target, definition.reward),
                     }
@@ -348,11 +349,11 @@ function ns.CreateVengeanceOverview(deps, nav)
             local item = i <= shown and debts[i] or nil
             row.item = item
             if item then
-                row.text:SetText(string.format("%s%s  |cffff765c%d VP|r  |cffc4b28e%dK / %dD|r",
+                row.text:SetText(L("%s%s  |cffff765c%d VP|r  |cffc4b28e%dK / %dD|r",
                     identity.Display(item.displayKey, item.name, item.realm), Theme.StatusTag(item.status),
                     item.activeValue, item.kills, item.deaths))
             elseif #debts > shown then
-                row.text:SetText(string.format("|cffffc45eView all %d Blood Debts|r", #debts))
+                row.text:SetText(L("|cffffc45eView all %d Blood Debts|r", #debts))
             end
             row:SetShown(item ~= nil or (i == DEBT_ROWS and #debts > shown))
         end
@@ -382,17 +383,17 @@ function ns.CreateVengeanceOverview(deps, nav)
         RefreshChallenges(state.challenges)
 
         local latest, unlockedAt = LatestAchievement(state)
-        hero.epithet:SetText(latest and ("|cffffd98a" .. latest.epithet .. "|r") or "|cffb9a58cNo epithet yet|r")
+        hero.epithet:SetText(latest and ("|cffffd98a" .. latest.epithet .. "|r") or L("|cffb9a58cNo epithet yet|r"))
         Icons.Apply(achievement.icon, latest and Icons.MEDAL.unlocked or Icons.MEDAL.locked)
         achievement.text:SetText(latest and string.format("|cffffd16b%s|r\n|cffc4b28e%s|r\n|cff9c907a%s|r",
                 latest.title, latest.desc, Shared.ClockOrNever(unlockedAt))
-            or "|cff9ca3afNone yet. Your first honorable kill will change that.|r")
+            or L("|cff9ca3afNone yet. Your first honorable kill will change that.|r"))
 
         local entry = rivals.Chronicle(1)[1]
         latestChronicle = entry and entry.text
         chronicleText:SetText(entry
-            and ("|cffffd16b" .. Shared.ClockOrNever(entry.t) .. "|r\n" .. ns.Util.Truncate(entry.text, 150))
-            or "|cff9ca3afNothing written yet. Go make some history.|r")
+            and ("|cffffd16b" .. Shared.ClockOrNever(entry.t) .. "|r\n" .. ns.Util.Shorten(entry.text, 150))
+            or L("|cff9ca3afNothing written yet. Go make some history.|r"))
     end
 
     return overview

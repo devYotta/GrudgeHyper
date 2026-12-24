@@ -2,6 +2,7 @@
 -- How a call for assistance reads, and which buttons belong to it. Shared by the window and the Guild Vendetta tab.
 local _, ns = ...
 
+local L = ns.L
 local Theme, AssistCall, Icons = ns.Theme, ns.AssistCall, ns.Icons
 
 local AssistText = {}
@@ -25,7 +26,7 @@ end
 function AssistText.Enemy(enemy, others)
     local class = enemy.class ~= "UNKNOWN" and enemy.class or nil
     return string.format("|cffffc864%s|r, %s%s", enemy.name, Theme.LevelAndClass(enemy.level > 0 and enemy.level or nil, class),
-        others > 0 and ", and " .. ns.Util.CountOf(others, "other") or "")
+        others > 0 and L(", and %s", ns.Util.CountOf(others, "other")) or "")
 end
 
 function AssistText.EnemyOf(call)
@@ -34,23 +35,23 @@ end
 
 --- Where the caller died.
 function AssistText.Death(call, now)
-    local where = Theme.ZoneName(call.zone) .. (call.position and " (" .. AssistCall.Coordinates(call.position) .. ")" or "")
-    return string.format("Died in %s, %s", where, Theme.Ago(now - call.at))
+    local where = Theme.ZoneName(call.zone, call.position) .. (call.position and " (" .. AssistCall.Coordinates(call.position) .. ")" or "")
+    return L("Died in %s, %s", where, Theme.Ago(now - call.at))
 end
 
 --- Where the enemy was seen last.
 function AssistText.Sighting(call, now)
-    if not call.sighting then return "The enemy hasn't been seen since." end
-    return string.format("Enemy last seen near %s, %s by %s", AssistCall.Coordinates(call.sighting.position),
+    if not call.sighting then return L("The enemy hasn't been seen since.") end
+    return L("Enemy last seen near %s, %s by %s", AssistCall.Coordinates(call.sighting.position),
         Theme.Ago(now - call.sighting.at), call.sighting.by)
 end
 
 --- The best known place in a few words: where the enemy was seen last, or where the caller died.
 function AssistText.Spot(call, now)
     if call.sighting then
-        return string.format("Seen at %s, %s", AssistCall.Coordinates(call.sighting.position), Theme.Ago(now - call.sighting.at))
+        return L("Seen at %s, %s", AssistCall.Coordinates(call.sighting.position), Theme.Ago(now - call.sighting.at))
     end
-    return string.format("%s%s, %s", Theme.ZoneName(call.zone), call.position and " (" .. AssistCall.Coordinates(call.position) .. ")" or "",
+    return string.format("%s%s, %s", Theme.ZoneName(call.zone, call.position), call.position and " (" .. AssistCall.Coordinates(call.position) .. ")" or "",
         Theme.Ago(now - call.at))
 end
 
@@ -59,34 +60,36 @@ function AssistText.Status(assist, call)
     local role, helpers = assist.Role(call), assist.Helpers(call)
     if role == "helping" then
         local left = assist.JoinTimeLeft(call)
-        return left and string.format("Join their group within |cffff9955%s|r.", AssistText.Timer(left)) or "|cffa3e635You're ready to help.|r"
+        return left and L("Join their group within |cffff9955%s|r.", AssistText.Timer(left)) or L("|cffa3e635You're ready to help.|r")
     end
     if #helpers == 0 then
-        return role == "own" and "Waiting for answers..." or "Nobody is helping yet."
+        return role == "own" and L("Waiting for answers...") or L("Nobody is helping yet.")
     end
     local names = {}
     for i = 1, math.min(3, #helpers) do names[i] = helpers[i].name end
-    local more = #helpers > 3 and string.format(" and %d more", #helpers - 3) or ""
-    return "Helping: " .. table.concat(names, ", ") .. more
+    local more = #helpers > 3 and L(" and %d more", #helpers - 3) or ""
+    return L("Helping: %s%s", table.concat(names, ", "), more)
 end
 
---- Up to three buttons: { label, icon, run }
+--- Up to two buttons: { label, icon, run, isWanted }. isWanted: the user should press it now.
 function AssistText.Actions(assist, call)
     local role, actions = assist.Role(call), {}
-    local function Add(label, icon, run) actions[#actions + 1] = { label = label, icon = Icons.ACTIONS[icon], run = run } end
+    local function Add(label, icon, run, isWanted)
+        actions[#actions + 1] = { label = label, icon = Icons.ACTIONS[icon], run = run, isWanted = isWanted }
+    end
     if role == "open" then
-        Add("I'm Coming", "help", function() assist.Accept(call) end)
+        Add(L("I'm Coming"), "help", function() assist.Accept(call) end, true)
     elseif role == "helping" and assist.JoinTimeLeft(call) then
-        Add("Ask to Join", "join", function() assist.AskToJoin(call) end)
+        Add(L("Ask to Join"), "join", function() assist.AskToJoin(call) end, true)
     elseif role == "own" then
         for _, helper in ipairs(assist.Helpers(call)) do
             if not helper.isGrouped then
-                Add("Invite " .. ns.Util.Truncate(helper.name:match("^%S+"), 12), "invite", function() assist.Invite(helper.name) end)
+                Add(L("Invite %s", ns.Util.Shorten(helper.name:match("^%S+"), 12)), "invite", function() assist.Invite(helper.name) end, true)
                 break
             end
         end
     end
-    if role == "helping" then Add("Stop Helping", "decline", assist.Stop) end
-    if role == "own" then Add("Cancel Call", "decline", assist.Cancel) end
+    if role == "helping" then Add(L("Stop Helping"), "decline", assist.Stop) end
+    if role == "own" then Add(L("Cancel Call"), "decline", assist.Cancel) end
     return actions
 end

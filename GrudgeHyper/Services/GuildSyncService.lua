@@ -5,6 +5,7 @@
 -- The game only delivers guild messages from guild members and attaches the sender's name, so that is trusted.
 local _, ns = ...
 
+local L = ns.L
 local GuildBoard, WireFormat = ns.GuildBoard, ns.WireFormat
 local HELLO_SECONDS, MAX_HELLO_SECONDS = 120, 300 -- between two signs of life, in a small and in a big guild
 local SMALL_GUILD, BIG_GUILD = 20, 60        -- members with the addon who are online
@@ -109,9 +110,9 @@ function ns.CreateGuildSyncService(deps)
     --- Why an event was not stored, as a sentence. copies: members who did store it.
     function sync.MissingText(copies)
         if sync.IsUnheard() then
-            return "The game doesn't seem to deliver your guild messages right now, so nobody can record this. Some players have this problem."
+            return L("The game doesn't seem to deliver your guild messages right now, so nobody can record this. Some players have this problem.")
         end
-        return string.format("Not enough guildmates online to record this (%d of %d).", copies, GuildBoard.REQUIRED_COPIES)
+        return L("Not enough guildmates online to record this (%d of %d).", copies, GuildBoard.REQUIRED_COPIES)
     end
 
     local function PublishStatus()
@@ -304,20 +305,20 @@ function ns.CreateGuildSyncService(deps)
 
     --- Why an event could not be sent. reasons: texts of the caller's own rules.
     local function Explain(reason, reasons)
-        if reason == "noguild" then return "You need to be in a guild for this." end
-        if reason == "off" then return "Guild sharing is off. You can turn it on in the Guild Vendetta tab." end
+        if reason == "noguild" then return L("You need to be in a guild for this.") end
+        if reason == "off" then return L("Guild sharing is off. You can turn it on in the Guild Vendetta tab.") end
         if reason == "closed" then
             local _, count, blocked = sync.Status()
-            if blocked then return "Guild features are paused: " .. blocked .. "." end
-            return sync.MissingText(count) .. " Try again later."
+            if blocked then return L("Guild features are paused: %s.", blocked) end
+            return L("%s Try again later.", sync.MissingText(count))
         end
-        return reasons[reason] or "That didn't work. Please try again."
+        return reasons[reason] or L("That didn't work. Please try again.")
     end
 
     --- Like Send, and says why when it fails. Returns whether it was sent.
     function sync.Try(kind, fields, say, reasons)
         local isSent, reason = sync.Send(kind, fields, function(isStored, copies)
-            if not isStored then say(sync.MissingText(copies) .. " Try again later.") end
+            if not isStored then say(L("%s Try again later.", sync.MissingText(copies))) end
         end)
         if not isSent then say(Explain(reason, reasons)) end
         return isSent
@@ -378,7 +379,7 @@ function ns.CreateGuildSyncService(deps)
         if fields[5] ~= "=" then onGreeting({ fields[5], fields[6], fields[7] }, member) end
         if member.rules > GuildBoard.RULES_VERSION and not wasToldRules then
             wasToldRules = true
-            log.Print("Some of your guildmates use a newer version of GrudgeHyper with other rules. Please update, or your leaderboard will differ from theirs.")
+            log.Print(L("Some of your guildmates use a newer version of GrudgeHyper with other rules. Please update, or your leaderboard will differ from theirs."))
         end
         if fields[1] == "1" then onArrival(member) end
         -- A newcomer learns who is here at once from some members, and from everybody else's next sign of life.

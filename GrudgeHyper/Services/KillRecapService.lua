@@ -51,7 +51,7 @@ function ns.CreateKillRecapService(deps)
             local helper = row.creature ~= "" and row.creature or (isYou and row.isPet and row.name) or nil
             person.damage = person.damage + row.amount
             person.spells[#person.spells + 1] = {
-                name = (row.spell or "Attack") .. (helper and " (" .. helper .. ")" or ""), damage = row.amount,
+                name = (row.spell or ns.L("Attack")) .. (helper and " (" .. helper .. ")" or ""), damage = row.amount,
                 overkill = row.overkill > 0 and row.overkill or nil,
             }
         end

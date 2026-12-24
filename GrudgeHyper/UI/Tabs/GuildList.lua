@@ -3,10 +3,11 @@
 -- whole tab, to find one.
 local _, ns = ...
 
+local L = ns.L
 local Theme, Shared = ns.Theme, ns.VengeanceUI
 local ORDERS = {
-    { value = "met", label = "Last met" }, { value = "active", label = "Active members" },
-    { value = "calls", label = "Rallies avenged" }, { value = "rewards", label = "Rewards paid" }, { value = "name", label = "Name" },
+    { value = "met", label = L("Last met") }, { value = "active", label = L("Active members") },
+    { value = "calls", label = L("Rallies avenged") }, { value = "rewards", label = L("Rewards paid") }, { value = "name", label = L("Name") },
 }
 local BACKED = 3
 local HEIGHT, FINDER_HEIGHT = 410, 370 -- below the page buttons, or below the introduction of "Find a Guild"
@@ -23,7 +24,7 @@ function ns.CreateGuildList(deps)
     local function ShowScan()
         local left = summaries.ScanSecondsLeft()
         scan:SetEnabled(left == nil)
-        scan:SetText(left and string.format("Looking... %ds", math.ceil(left)) or "Look for Guilds Nearby")
+        scan:SetText(left and L("Looking... %ds", math.ceil(left)) or L("Look for Guilds Nearby"))
     end
 
     function section.Build(parent)
@@ -36,9 +37,9 @@ function ns.CreateGuildList(deps)
             elapsed = 0
             if summaries.ScanSecondsLeft() then ShowScan() end
         end)
-        Shared.CreateHeading(widgets, page, 0, 0, 400, "GUILDS YOU MET")
+        Shared.CreateHeading(widgets, page, 0, 0, 400, L("GUILDS YOU MET"))
         order = widgets.CreateDropdown(page, {
-            width = 400, caption = "Sort by:", label = ORDERS[1].label, options = ORDERS,
+            width = 400, caption = L("Sort by:"), label = ORDERS[1].label, options = ORDERS,
             current = function() return orderBy end,
             onSelect = function(value)
                 orderBy = value
@@ -51,17 +52,17 @@ function ns.CreateGuildList(deps)
             section.Refresh()
         end)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
-        empty:SetText("No guilds yet. Only guilds whose members use GrudgeHyper can be scouted. They appear when you hover over or target one of those members.")
-        scan = widgets.CreateButton(page, 200, "Look for Guilds Nearby", function()
+        empty:SetText(L("No guilds yet. Only guilds whose members use GrudgeHyper can be scouted. They appear when you hover over or target one of those members."))
+        scan = widgets.CreateButton(page, 200, L("Look for Guilds Nearby"), function()
             summaries.Scan()
             section.Refresh()
         end)
         scan:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 2)
         local why = widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", scan, "RIGHT", 10, 0, 190)
         why:SetWordWrap(true)
-        why:SetText("These guilds are here because their members use GrudgeHyper.")
+        why:SetText(L("These guilds are here because their members use GrudgeHyper."))
 
-        Shared.CreateHeading(widgets, page, 416, 0, 412, "DETAILS")
+        Shared.CreateHeading(widgets, page, 416, 0, 412, L("DETAILS"))
         local pane = Shared.CreatePanel(widgets, page, 416, -32, 412, HEIGHT - 32)
         detail = { pane = pane, lines = {} }
         detail.name = widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -16, 380)
@@ -98,40 +99,40 @@ function ns.CreateGuildList(deps)
             end
             row:SetSelected(selected ~= nil and entry.name == selected.name)
             row.text:SetText((entry.isOld and "|cff8a8172" or "|cffffc864") .. entry.name .. "|r")
-            row.detail:SetText(string.format("%s, met %s", ns.Util.CountOf(entry.summary.active, "active member"), Theme.Ago(now - entry.at)))
-            row.state:SetText(entry.summary.isRecruiting and not entry.isOld and "|cffa3e635Recruiting|r" or "")
+            row.detail:SetText(L("%s, met %s", ns.Util.CountOf(entry.summary.active, "active member"), Theme.Ago(now - entry.at)))
+            row.state:SetText(entry.summary.isRecruiting and not entry.isOld and L("|cffa3e635Recruiting|r") or "")
         end
     end
 
     -- "8 of 10 (80%)"
     local function Share(part, whole, missing)
         if whole == 0 then return "|cff9c907a" .. missing .. "|r" end
-        return string.format("%d of %d (%d%%)", part, whole, math.floor(part / whole * 100 + 0.5))
+        return L("%d of %d (%d%%)", part, whole, math.floor(part / whole * 100 + 0.5))
     end
 
     local function ShowDetail(now)
         local entry = selected
         local summary = entry and entry.summary
-        detail.name:SetText(entry and entry.name or "No guild selected")
+        detail.name:SetText(entry and entry.name or L("No guild selected"))
         local lines = entry and {
-            { "Active members with GrudgeHyper", string.format("%d in the last 30 days", summary.active) },
-            { "Rallies avenged", Share(summary.avenged, summary.finished, "No rallies in the last 30 days") },
-            { "Rewards paid, say the winners", Share(summary.paid, summary.rewards, "No rewards in the last 12 months")
-                .. (summary.unanswered > 0 and string.format("|cff9c907a, %d without an answer|r", summary.unanswered) or "") },
-            { "Last met", string.format("%s, %s of this guild so far", Theme.Ago(now - entry.at), ns.Util.CountOf(entry.met, "member")) },
+            { L("Active members with GrudgeHyper"), L("%d in the last 30 days", summary.active) },
+            { L("Rallies avenged"), Share(summary.avenged, summary.finished, L("No rallies in the last 30 days")) },
+            { L("Rewards paid, say the winners"), Share(summary.paid, summary.rewards, L("No rewards in the last 12 months"))
+                .. (summary.unanswered > 0 and L("|cff9c907a, %d without an answer|r", summary.unanswered) or "") },
+            { L("Last met"), L("%s, %s of this guild so far", Theme.Ago(now - entry.at), ns.Util.CountOf(entry.met, "member")) },
         } or {}
         for i, line in ipairs(detail.lines) do
             line.label:SetText(lines[i] and lines[i][1] or "")
             line.text:SetText(lines[i] and lines[i][2] or "")
         end
-        detail.note:SetText(not entry and "Pick a guild to see its numbers."
-            or entry.isOld and "These numbers are more than 30 days old."
-            or entry.backedBy >= BACKED and string.format("%d members reported about the same this week.", entry.backedBy)
-            or entry.backedBy > 1 and string.format("Reported by %d members. GrudgeHyper can't check these numbers.", entry.backedBy)
-            or "Only one report so far, so take these numbers with care.")
+        detail.note:SetText(not entry and L("Pick a guild to see its numbers.")
+            or entry.isOld and L("These numbers are more than 30 days old.")
+            or entry.backedBy >= BACKED and L("%d members reported about the same this week.", entry.backedBy)
+            or entry.backedBy > 1 and L("Reported by %d members. GrudgeHyper can't check these numbers.", entry.backedBy)
+            or L("Only one report so far, so take these numbers with care."))
         local canContact = entry ~= nil and summary.isRecruiting and not entry.isOld
         detail.contact:SetShown(canContact)
-        if canContact then detail.contact:SetText("Whisper " .. ns.Util.Truncate(entry.contact, 26)) end
+        if canContact then detail.contact:SetText(L("Whisper %s", ns.Util.Shorten(entry.contact, 26))) end
     end
 
     function section.Refresh()

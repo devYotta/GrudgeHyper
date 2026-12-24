@@ -2,20 +2,22 @@
 -- The main window: frame, title bar, opacity slider and bookmark tabs. Built on first open.
 local _, ns = ...
 
+local L = ns.L
+
 -- Top to bottom. Titles appear as tooltips only.
 local BOOKMARKS = {
-    { id = "vengeance", title = "Vengeance Hall",
-      desc = "Your rank, Blood Debts, rivals and achievements." },
-    { id = "guild", title = "Guild Vendetta",
-      desc = "The Hunt, rallies, rewards and the race among your guildmates." },
-    { id = "bloodbound", title = "Bloodbound",
-      desc = "Players near you who warn each other, and your sworn pact." },
-    { id = "history", title = "PvP History",
-      desc = "Enemies you've come across lately, and a recap of every death and every kill." },
-    { id = "grudge", title = "Grudge List",
-      desc = "The players you haven't forgiven, and why." },
-    { id = "config", title = "Settings",
-      desc = "Alerts, sounds, ruleset and your saved data." },
+    { id = "vengeance", title = L("Vengeance Hall"),
+      desc = L("Your rank, Blood Debts, rivals and achievements.") },
+    { id = "guild", title = L("Guild Vendetta"),
+      desc = L("The Hunt, rallies, rewards and the race among your guildmates.") },
+    { id = "bloodbound", title = L("Bloodbound"),
+      desc = L("Players near you who warn each other, and your sworn pact.") },
+    { id = "history", title = L("PvP History"),
+      desc = L("Enemies you've come across lately, and a recap of every death and every kill.") },
+    { id = "grudge", title = L("Grudge List"),
+      desc = L("The players you haven't forgiven, and why.") },
+    { id = "config", title = L("Settings"),
+      desc = L("Alerts, sounds, ruleset and your saved data.") },
 }
 local WIDTH, HEIGHT, BOOKMARK_WIDTH = 868, 566, 48
 local GOLD, BRONZE = { 0.98, 0.78, 0.34, 1.0 }, { 0.66, 0.48, 0.20, 1.0 }
@@ -39,7 +41,7 @@ function ns.CreateMainWindow(deps)
     end
 
     function window.RefreshTitle()
-        rulesetText:SetText(string.format("|cffe8b85a%s|r ruleset", servers.ActiveKey()))
+        rulesetText:SetText(L("|cffe8b85a%s|r ruleset", servers.ActiveKey()))
     end
 
     --- Redraws the visible tab. A failing tab is reported and leaves the window usable.
@@ -92,7 +94,7 @@ function ns.CreateMainWindow(deps)
     function window.SetSize(percent)
         local low, high = ns.DEFAULTS.minWindowSize, ns.DEFAULTS.maxWindowSize
         if percent then settings.Set("windowSize", ns.Util.Clamp(percent, low, high)) end
-        log.Printf("Window size: %d%%. Type /ghyper size and a number from %d to %d to change it.", settings.Number("windowSize"), low, high)
+        log.Print(L("Window size: %d%%. Type /ghyper size and a number from %d to %d to change it.", settings.Number("windowSize"), low, high))
     end
 
     bus.Subscribe(ns.Events.SETTING_CHANGED, function(key)
@@ -161,7 +163,7 @@ function ns.CreateMainWindow(deps)
         local name = ns.FRAME_PREFIX .. "OpacitySlider"
         local label = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -208, -17, 55)
         label:SetJustifyH("RIGHT")
-        label:SetText("Opacity")
+        label:SetText(L("Opacity"))
         local slider = CreateFrame("Slider", name, frame, "OptionsSliderTemplate")
         slider:SetSize(130, 16)
         slider:SetPoint("LEFT", label, "RIGHT", 8, 0)
@@ -217,7 +219,7 @@ function ns.CreateMainWindow(deps)
         CreateFrame("Button", nil, frame, "UIPanelCloseButton"):SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
         local hint = widgets.CreateText(frame, "GameFontDisableSmall", "TOPRIGHT", frame, "TOPRIGHT", -18, -45, 460)
         hint:SetJustifyH("RIGHT")
-        hint:SetText(ns.ADD_COMMAND .. " \"note\" marks your target  |  /ghyper help lists all commands")
+        hint:SetText(L("%s \"note\" marks your target  |  /ghyper help lists all commands", ns.ADD_COMMAND))
     end
 
     local function CreateWindow()

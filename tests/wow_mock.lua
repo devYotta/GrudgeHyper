@@ -8,7 +8,7 @@ SetFrameLevel SetFrameStrata SetJustifyH SetJustifyV SetMaxLetters SetMovable Se
 SetStatusBarColor SetStatusBarTexture SetTexCoord SetTextColor SetTextInsets SetValueStep SetVertexColor SetWordWrap
 StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetPoint
 SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping SetNormalTexture SetPushedTexture
-SetClipsChildren SetDesaturated SetMotionScriptsWhileDisabled SetDisabledTexture SetHighlightTexture SetRotation SetSnapToPixelGrid SetTexelSnappingBias SetTextScale]]
+SetClipsChildren SetDesaturated SetMotionScriptsWhileDisabled SetDisabledTexture SetHighlightTexture SetRotation SetSnapToPixelGrid SetTexelSnappingBias]]
 
 local W = {}
 W.__index = W
@@ -68,6 +68,20 @@ function W:SetWidth(w) self.width = w end
 function W:SetHeight(h) self.height = h end
 function W:GetWidth() return self.width end
 function W:GetHeight() return self.height end
+-- As if every letter was 5 wide and 12 high.
+function W:GetUnboundedStringWidth()
+    return #tostring(self.shownText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\128-\191]", "") * 5
+end
+function W:GetStringHeight()
+    return self.wraps and math.max(1, math.ceil(self:GetUnboundedStringWidth() / math.max(1, self.width))) * 12 or 12
+end
+function W:SetWordWrap(wraps) self.wraps = wraps end
+function W:CanWordWrap() return self.wraps == true end
+function W:SetTextScale(scale) self.textScale = scale end
+function W:GetFontString()
+    local button = self
+    return { GetUnboundedStringWidth = function() return button:GetUnboundedStringWidth() end, SetTextScale = function(_, scale) button.textScale = scale end }
+end
 function W:SetAlpha(a) self.alpha = a end
 -- place: { middle, top }, where a test dropped the frame
 function W:GetCenter() if self.place then return self.place[1], self.place[2] - 20 end return 100, 100 end

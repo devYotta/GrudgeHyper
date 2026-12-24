@@ -2,7 +2,10 @@
 -- The modal dialogs: write a grudge note, confirm a destructive action, and pick from a few choices before one.
 local _, ns = ...
 
---- deps: widgets, grudges, identity, settings, log
+local L = ns.L
+local RELOAD_SECONDS = 1 -- after that the game did not do it
+
+--- deps: widgets, grudges, identity, settings, clock, log
 function ns.CreateDialogs(deps)
     local widgets, grudges, identity, settings = deps.widgets, deps.grudges, deps.identity, deps.settings
     local noteDialog, confirmDialog, choiceDialog, reasonDialog
@@ -50,17 +53,17 @@ function ns.CreateDialogs(deps)
         close:SetPoint("TOPRIGHT", dialog, "TOPRIGHT", -2, -2)
         dialog.accept = widgets.CreateButton(dialog, acceptWidth, "")
         dialog.accept:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", -16, 14)
-        local cancel = widgets.CreateButton(dialog, cancelWidth, "Cancel", function() dialog:Hide() end)
+        local cancel = widgets.CreateButton(dialog, cancelWidth, L("Cancel"), function() dialog:Hide() end)
         cancel:SetPoint("RIGHT", dialog.accept, "LEFT", -8, 0)
         return dialog
     end
 
     local function CreateNoteDialog()
         local dialog = CreateDialog("NoteDialog", 390, 170, 116, 95)
-        dialog.accept:SetText("Save Grudge")
+        dialog.accept:SetText(L("Save Grudge"))
         dialog.player = widgets.CreateText(dialog, "GameFontHighlight", "TOPLEFT", dialog, "TOPLEFT", 16, -38, 355)
         widgets.CreateText(dialog, "GameFontDisableSmall", "TOPLEFT", dialog, "TOPLEFT", 16, -60, 355)
-            :SetText("What did they do? (optional)")
+            :SetText(L("What did they do? (optional)"))
         local edit = CreateFrame("EditBox", ns.FRAME_PREFIX .. "NoteEditBox", dialog, "InputBoxTemplate")
         edit:SetSize(354, 24)
         edit:SetPoint("TOPLEFT", dialog, "TOPLEFT", 20, -80)
@@ -89,8 +92,8 @@ function ns.CreateDialogs(deps)
         local key = identity.DisplayKey(record)
         local existing = grudges.Find(key, record.name, record.realm)
         noteDialog.record = record
-        noteDialog.title:SetText(existing and "|cfff0d394Edit Grudge|r" or "|cfff0d394New Grudge|r")
-        noteDialog.player:SetText("Player: |cffffc864" .. identity.Display(key, record.name, record.realm) .. "|r")
+        noteDialog.title:SetText(existing and L("|cfff0d394Edit Grudge|r") or L("|cfff0d394New Grudge|r"))
+        noteDialog.player:SetText(L("Player: |cffffc864%s|r", identity.Display(key, record.name, record.realm)))
         noteDialog.edit:SetText(existing and existing.note or "")
         noteDialog:Show()
         noteDialog.edit:SetFocus()
@@ -120,7 +123,7 @@ function ns.CreateDialogs(deps)
         reasonDialog.edit:SetScript("OnEnterPressed", Submit)
         reasonDialog.accept:SetText(options.confirmLabel)
         reasonDialog.title:SetText("|cffcfa6ff" .. options.title .. "|r")
-        reasonDialog.player:SetText(options.player and "Player: |cffffc864" .. options.player .. "|r" or "")
+        reasonDialog.player:SetText(options.player and L("Player: |cffffc864%s|r", options.player) or "")
         reasonDialog.prompt:SetText(options.prompt)
         reasonDialog.edit:SetMaxLetters(options.maxLetters)
         reasonDialog.edit:SetText(options.value or "")
@@ -129,7 +132,7 @@ function ns.CreateDialogs(deps)
         reasonDialog.edit:HighlightText()
     end
 
-    --- options: { title, message, confirmLabel, onConfirm }
+    --- options: { title, message, confirmLabel, onConfirm, reloads }. reloads: the interface is reloaded after onConfirm.
     function dialogs.Confirm(options)
         if not confirmDialog then
             confirmDialog = CreateDialog("ConfirmDialog", 420, 174, 124, 96)
@@ -140,8 +143,17 @@ function ns.CreateDialogs(deps)
         confirmDialog.body:SetText(options.message)
         confirmDialog.accept:SetText(options.confirmLabel)
         confirmDialog.accept:SetScript("OnClick", function()
-            confirmDialog:Hide()
+            if not options.reloads then
+                confirmDialog:Hide()
+                options.onConfirm()
+                return
+            end
+            -- The game only allows this directly in the click, so the dialog stays open.
             options.onConfirm()
+            ReloadUI()
+            deps.clock.After(RELOAD_SECONDS, function()
+                confirmDialog.body:SetText(L("The game didn't allow the reload. Type /reload in the chat and press Enter. Your choice is already saved."))
+            end)
         end)
         confirmDialog:Show()
     end

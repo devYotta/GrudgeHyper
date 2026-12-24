@@ -1,18 +1,15 @@
 -- GrudgeHyper Platform/SoundPlayer.lua
--- Plays one short preset at a time. Built-in WoW sounds are stopped after a fixed maximum duration; the
--- addon's own files are short enough to play to their end. A voice line plays on top of a preset.
+-- Plays one short sound at a time. Built-in WoW sounds are stopped after a fixed maximum duration; the
+-- addon's own files are short enough to play to their end. A voice line plays on top of it.
 local _, ns = ...
 
--- asset: name of the path in UI/Assets.lua. kitKey, fallbackId: built-in WoW sound.
-ns.SOUND_PRESETS = {
-    { id = "marked",      label = "Marked",               asset = "SOUND_MARKED" },
-    { id = "debt_paid",   label = "Debt Paid",            asset = "SOUND_DEBT_PAID" },
-    { id = "blood_debt",  label = "Blood Debt",           asset = "SOUND_BLOOD_DEBT" },
-    { id = "horn_queue",  label = "War Horn",             kitKey = "PVP_ENTERQUEUE",                   fallbackId = 8458 },
-    { id = "battle_drum", label = "Battle Countdown",     kitKey = "UI_BATTLEGROUND_COUNTDOWN_TIMER", fallbackId = 8995 },
-    { id = "raid_alert",  label = "Ready Check",          kitKey = "READY_CHECK",                      fallbackId = 8960 },
-    { id = "duel_gong",   label = "Arena Bell",           kitKey = "PVP_THROUGHPUT_INDICATOR",         fallbackId = 10788 },
-}
+local L = ns.L
+
+-- The choices for the alert sound. asset: name of the path in UI/Assets.lua.
+ns.SOUND_PRESETS = {}
+for i = 1, 7 do
+    ns.SOUND_PRESETS[i] = { id = i == 1 and "marked" or "marked_" .. i, label = L("Mark %d", i), asset = "SOUND_MARKED_" .. i }
+end
 
 -- The sound of each alert. asset: as above. kitKey, fallbackId: a built-in WoW sound while the file does not exist.
 ns.ALERT_SOUNDS = {
@@ -25,6 +22,7 @@ ns.ALERT_SOUNDS = {
     reward = { asset = "SOUND_REWARD", kitKey = "LOOT_WINDOW_COIN_SOUND", fallbackId = 120 },
     triumph = { asset = "SOUND_TRIUMPH", kitKey = "IG_QUEST_LIST_COMPLETE", fallbackId = 878 },
     banner = { asset = "SOUND_DEBT_PAID" },
+    death = { asset = "SOUND_BLOOD_DEBT" },
 }
 local QUIET_SECONDS = 2.5 -- a polite sound stays silent this long after another one
 
