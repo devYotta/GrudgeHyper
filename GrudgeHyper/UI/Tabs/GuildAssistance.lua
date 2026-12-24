@@ -1,10 +1,12 @@
 -- GrudgeHyper UI/Tabs/GuildAssistance.lua
--- The "Rally" page of the Guild Vendetta tab, and of a pact in the Bloodbound tab: rallies on the
--- left, active or past ones, and the selected one on the right.
+-- The "Rally" page of the Guild Vendetta tab, and of a pact in the Bloodbound tab: the user's own rally on top, below it
+-- the rallies on the left, active or past ones, and the selected one on the right.
 local _, ns = ...
 
 local AssistText, Shared = ns.AssistText, ns.VengeanceUI
 local BUTTONS = 3
+local CALL_HEIGHT, CALL_WIDTH, CALL_SIZE = 62, 200, { height = 46, icon = 28 }
+local LIST_TOP, LIST_HEIGHT = -104, 294
 
 local GUILD = {
     viewKey = "guildCall", scroll = "GuildCallScroll", callLabel = "Rally Your Guild", whom = "your guild",
@@ -31,7 +33,19 @@ function ns.CreateGuildAssistance(deps, words)
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
-        Shared.CreateHeading(widgets, page, 0, 0, 400, "RALLIES")
+        local strip = Shared.CreatePanel(widgets, page, 0, 0, 828, CALL_HEIGHT)
+        local group = Shared.CreateButtonGroup(widgets, strip, CALL_WIDTH, { {
+            label = words.callLabel, icon = ns.Icons.EVENTS.rally, tip = function() return callHint:GetText() end,
+            onClick = function()
+                assist.CallForHelp()
+                section.Refresh()
+            end,
+        } }, nil, CALL_SIZE)
+        group:SetPoint("LEFT", strip, "LEFT", 8, 0)
+        callButton = group.buttons[1]
+        callHint = widgets.CreateText(strip, "GameFontHighlight", "LEFT", group, "RIGHT", 14, 0, 828 - CALL_WIDTH - 36)
+
+        Shared.CreateHeading(widgets, page, 0, LIST_TOP + 32, 400, "RALLIES")
         viewField = widgets.CreateDropdown(page, {
             width = 160, label = VIEWS[1].label, options = VIEWS,
             current = function() return isHistory and "past" or "active" end,
@@ -40,19 +54,19 @@ function ns.CreateGuildAssistance(deps, words)
                 section.Refresh()
             end,
         })
-        viewField:SetPoint("TOPRIGHT", page, "TOPLEFT", 400, 6)
+        viewField:SetPoint("TOPRIGHT", page, "TOPLEFT", 400, LIST_TOP + 38)
         page:SetScript("OnHide", function() -- the next visit is about who needs help now
             isHistory = false
             viewField.SetLabel(VIEWS[1].label)
         end)
-        list = Shared.CreateList(widgets, page, words.scroll, 0, -32, 400, 332, 40, function(row)
+        list = Shared.CreateList(widgets, page, words.scroll, 0, LIST_TOP, 400, LIST_HEIGHT, 40, function(row)
             if isHistory then pastId = row.item.id else view[words.viewKey] = row.item.id end
             section.Refresh()
         end)
         empty = widgets.CreateWrappedText(list.inset, "GameFontDisable", 20, -20, 350)
 
-        Shared.CreateHeading(widgets, page, 416, 0, 412, "DETAILS")
-        local pane = Shared.CreatePanel(widgets, page, 416, -32, 412, 332)
+        Shared.CreateHeading(widgets, page, 416, LIST_TOP + 32, 412, "DETAILS")
+        local pane = Shared.CreatePanel(widgets, page, 416, LIST_TOP, 412, LIST_HEIGHT)
         detail = { pane = pane, lines = {} }
         detail.title = widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -16, 380)
         for i = 1, 5 do
@@ -67,13 +81,6 @@ function ns.CreateGuildAssistance(deps, words)
             button:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 16 + (i - 1) * 128, 16)
             detail.buttons[i] = button
         end
-
-        callButton = widgets.CreateButton(page, 150, words.callLabel, function()
-            assist.CallForHelp()
-            section.Refresh()
-        end)
-        callButton:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -376)
-        callHint = widgets.CreateText(page, "GameFontHighlightSmall", "LEFT", callButton, "RIGHT", 12, 0, 380)
         return page
     end
 
@@ -164,7 +171,7 @@ function ns.CreateGuildAssistance(deps, words)
             ShowDetail(selected, now)
         end
         local offer = assist.Offer()
-        callButton:SetEnabled(offer ~= nil)
+        callButton:SetUsable(offer ~= nil)
         callHint:SetText(offer and string.format("%s killed you. %s left to rally %s.", offer.killer.name, AssistText.Timer(offer.left), words.whom)
             or assist.WaitLeft() > 0 and string.format("|cff9c907aYou can rally again in %s.|r", AssistText.Duration(assist.WaitLeft()))
             or string.format("|cff9c907aFor 5 minutes after an enemy player killed you, once every %s.|r", AssistText.Duration(assist.PAUSE_SECONDS)))

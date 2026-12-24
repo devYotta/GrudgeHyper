@@ -291,7 +291,7 @@ local function CreateStretchedArt(button, path, sublevel, height)
     return parts
 end
 
---- Large buttons with icons, side by side. items: { label, icon, onClick, tip() }. why(): why none of them can be used
+--- Large buttons with icons, side by side. items: { label, icon, onClick, tip() }; without tip there is no tooltip. why(): why none of them can be used
 --- right now, or nil. size: { height, icon } of a smaller group. Returns a frame without a look of its own; its buttons are
 --- in frame.buttons, button:SetUsable(isUsable) turns one on or off and button:SetAction(label, icon) changes what it says.
 --- The tooltip of a button that is off still tells why.
@@ -342,11 +342,14 @@ function Shared.CreateButtonGroup(widgets, parent, width, items, why, size)
             ShowHover(false)
         end)
         button:SetScript("OnClick", item.onClick)
-        widgets.AddTooltip(button, "ANCHOR_TOP", function(_, tooltip)
-            tooltip:SetText(item.label, 1.00, 0.78, 0.39)
-            tooltip:AddLine(why and why() or item.tip(), 0.9, 0.9, 0.9, true)
-        end, function() ShowHover(false) end)
+        if item.tip then
+            widgets.AddTooltip(button, "ANCHOR_TOP", function(_, tooltip)
+                tooltip:SetText(item.label, 1.00, 0.78, 0.39)
+                tooltip:AddLine(why and why() or item.tip(), 0.9, 0.9, 0.9, true)
+            end)
+        end
         button:HookScript("OnEnter", function() ShowHover(true) end)
+        button:HookScript("OnLeave", function() ShowHover(false) end)
         function button:SetUsable(value)
             isUsable = value
             self:SetEnabled(value)

@@ -194,7 +194,7 @@ function ns.CreateDeathRecaps(deps)
     --- Two lines about all deaths in the list.
     function page.Summary()
         local killers = {}
-        for _, death in ipairs(page.shown) do 
+        for _, death in ipairs(page.shown) do
             local player = ns.RecapSummary.Killer(death, identity)
             if player then killers[#killers + 1] = identity.Display(identity.DisplayKey(player), player.name, player.realm) end
         end

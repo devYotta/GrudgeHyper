@@ -105,7 +105,6 @@ function ns.CreateHistoryEncounters(deps)
     local function AddGrudgeButton(row)
         local group = Shared.CreateButtonGroup(widgets, row, BUTTON_WIDTH, { {
             label = "Add to Grudge", icon = ns.Icons.RECAPS.grudge, onClick = function() deps.dialogs.GrudgeNote(row.item.entry) end,
-            tip = function() return "Puts this player on your Grudge List. You can write down the reason." end,
         } }, nil, BUTTON_SIZE)
         local button = group.buttons[1]
         group:SetPoint("RIGHT", row, "RIGHT", -8, 0)

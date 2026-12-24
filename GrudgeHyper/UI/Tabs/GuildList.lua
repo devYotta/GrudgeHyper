@@ -19,9 +19,23 @@ function ns.CreateGuildList(deps)
     local page, list, empty, detail, scan, order
     local orderBy, selected = "met", nil
 
+    -- Off while a search runs, with the time until it ends.
+    local function ShowScan()
+        local left = summaries.ScanSecondsLeft()
+        scan:SetEnabled(left == nil)
+        scan:SetText(left and string.format("Looking... %ds", math.ceil(left)) or "Look for Guilds Nearby")
+    end
+
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
+        local elapsed = 0
+        page:SetScript("OnUpdate", function(_, delta)
+            elapsed = elapsed + delta
+            if elapsed < 0.25 then return end
+            elapsed = 0
+            if summaries.ScanSecondsLeft() then ShowScan() end
+        end)
         Shared.CreateHeading(widgets, page, 0, 0, 400, "GUILDS YOU MET")
         order = widgets.CreateDropdown(page, {
             width = 400, caption = "Sort by:", label = ORDERS[1].label, options = ORDERS,
@@ -128,8 +142,7 @@ function ns.CreateGuildList(deps)
         selected = selected or guilds[1]
         list.Set(guilds, FillRow(now))
         empty:SetShown(#guilds == 0)
-        scan:SetEnabled(not summaries.IsScanning())
-        scan:SetText(summaries.IsScanning() and "Looking..." or "Look for Guilds Nearby")
+        ShowScan()
         ShowDetail(now)
     end
 

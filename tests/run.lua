@@ -1074,7 +1074,8 @@ Test("PvP history: pages, skulls, expired enemies, fights saved earlier", functi
     True(Shows(world, "FoeA-Razor") and not Shows(world, "FoeH-Razor"), "second page")
     -- The button shows on the hovered enemy only.
     True(not world:Button("Add to Grudge"), "no button without the mouse")
-    HoverEnemy(world, "FoeB-Razor"); Click(world, "Add to Grudge"); True(world.env.GrudgeHyperNoteDialog.shown, "note dialog"); world:HoverAll(Frame(world))
+    HoverEnemy(world, "FoeB-Razor"); local tooltip, add = world.env.GameTooltip, world:Button("Add to Grudge")
+    tooltip.shownText = nil; add:Run("OnEnter"); Equal(tooltip.shownText, nil, "the button has no tooltip"); add:Run("OnLeave"); Click(world, "Add to Grudge"); True(world.env.GrudgeHyperNoteDialog.shown, "note dialog"); world:HoverAll(Frame(world))
     world.over = nil
     -- Enemies are forgotten while the tab stays open; the kills stay.
     world:Advance(700); True(Shows(world, "0 enemies seen") and true, "expired")
@@ -2004,7 +2005,8 @@ Test("assistance: from death to kill, with points for helpers only", function()
     local net = AssistNet(); local hero, jaina, thrall, rexxar = net.worlds[1], net.worlds[2], net.worlds[3], net.worlds[4]
     local foe = Enemy("Gank"); net.KillPlayer(1, foe)
     True(net.Says(1, "Rally Your Guild?")); True(net.Says(1, "|cffffc864Gank Razor|r, Level 60 Rogue")); True(net.Says(1, "Killed you just now.")); True(net.Says(1, "4:5"))
-    Click(hero, "Rally Now"); net.Step(3)
+    hero:Slash("/ghyper", "assist"); hero:Advance(1); True(Shows(hero, "Gank Razor killed you.")); Click(hero, "Rally Your Guild"); net.Step(3)
+    True(not hero:Button("Rally Your Guild"):Click(), "off after a rally"); True(Shows(hero, "You can rally again in"))
     True(ChatHas(hero, "You rallied your guild. 4 guildmates with GrudgeHyper can see it.")); True(net.Says(1, "Waiting for answers..."))
     for i = 2, 5 do True(ChatHas(net.worlds[i], "Hero Dawn needs help against Gank Razor in Duskwood.")) end
     True(net.Says(2, "Hero Dawn Needs Help")); True(net.Says(2, "Duskwood (41.0, 50.0)")); True(not net.Window(4), "another map: chat only")
@@ -2530,7 +2532,8 @@ Test("met guilds: looking around asks everybody nearby once", function()
     local net = WithoutKindred(MeetNet()); local wanda = net.worlds[7]
     for i = 1, 6 do wanda.units["nameplate" .. i] = net.Unit(i) end
     wanda.units.nameplate7 = Enemy("Gank"); wanda.units.nameplate8 = { name = "Guard", player = false }; wanda.units.party1 = net.Unit(1)
-    wanda:Slash("/ghyper", "guild"); True(Shows(wanda, "No guilds yet.") and Shows(wanda, "because their members use GrudgeHyper")); local sent = #wanda.outbox; Click(wanda, "Look for Guilds Nearby"); True(Shows(wanda, "Looking...")); net.Step(35)
+    wanda:Slash("/ghyper", "guild"); True(Shows(wanda, "No guilds yet.") and Shows(wanda, "because their members use GrudgeHyper")); local sent = #wanda.outbox; Click(wanda, "Look for Guilds Nearby"); True(Shows(wanda, "Looking... 30s")); True(not wanda:Button("Looking..."):Click(), "off")
+    net.Step(10); True(Shows(wanda, "Looking... 20s"), "counts down"); net.Step(25); True(Shows(wanda, "Look for Guilds Nearby"), "ready again")
     Equal(#wanda.outbox - sent, 6); True(ChatHas(wanda, "Asked 6 players nearby.")); Equal(#net.Met(7), 2); True(Shows(wanda, "Blood Oath")); True(Shows(wanda, "3 members reported about the same this week."))
     Click(wanda, "Look for Guilds Nearby"); net.Step(35); Equal(#wanda.outbox - sent, 6, "not again"); True(ChatHas(wanda, "Nobody new is close enough."))
     wanda.units.player.combat = true; wanda.env.UnitAffectingCombat = function() return true end; Click(wanda, "Look for Guilds Nearby"); True(ChatHas(wanda, "during combat"))
@@ -2998,7 +3001,8 @@ end)
 
 Test("pact rally: only the pact hears it, without points", function()
     local net = PactNet(); net.Found(); local ann, bob, cid, dan = net.worlds[1], net.worlds[2], net.worlds[3], net.worlds[4]
-    net.Die(1, Enemy("Gank")); True(ann.env.GrudgeHyperAssistFrame:IsVisible()); Click(ann, "Rally Now"); net.Step(3)
+    net.Die(1, Enemy("Gank")); True(ann.env.GrudgeHyperAssistFrame:IsVisible())
+    ann:Slash("/ghyper", "pact rally"); ann:Advance(1); Click(ann, "Rally Your Pact"); net.Step(3); True(not ann:Button("Rally Your Pact"):Click(), "off after a rally")
     True(ChatHas(ann, "You rallied your pact. 2 members with GrudgeHyper can see it.")); True(ChatHas(bob, "Ann Dawn needs help against Gank Razor in Duskwood. Type /ghyper pact rally to see the rally.")); True(not ChatHas(dan, "Gank"))
     bob:Slash("/ghyper", "pact rally"); Click(bob, "I'm Coming"); net.Step(3); True(ChatHas(ann, "Bob Frost is coming to help you.")); Equal(#cid.pactRally.Helpers(cid.pactRally.Calls()[1]), 1); Equal(#bob.assist.Calls(), 0)
     HonorKill(bob, "Gank-Razor"); net.Step(3); True(ChatHas(ann, "Bob Frost killed Gank Razor. Your rally is over.")); Equal(#cid.pactRally.Calls(), 0); True(not ChatHas(bob, "guild point")); True(ann.pactRally.WaitLeft() > 0)

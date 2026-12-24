@@ -165,7 +165,8 @@ function ns.CreateGuildSummaryService(deps)
 
     -- Looking for guilds -------------------------------------------------------------------------------
 
-    function summaries.IsScanning() return scan ~= nil end
+    --- Seconds until the search ends, or nil when there is none.
+    function summaries.ScanSecondsLeft() return scan and math.max(0, scan.endsAt - clock.Now()) end
 
     -- Asks one player at a time, whoever is visible at that moment.
     local function ScanStep()
@@ -184,7 +185,7 @@ function ns.CreateGuildSummaryService(deps)
                 break
             end
         end
-        clock.After(SCAN_STEP, ScanStep)
+        clock.After(math.max(0.1, math.min(SCAN_STEP, scan.endsAt - clock.Now())), ScanStep) -- ends on time
     end
 
     --- Asks the players around the user for half a minute. Only from a click.
