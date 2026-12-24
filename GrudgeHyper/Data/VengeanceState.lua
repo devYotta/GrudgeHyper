@@ -19,7 +19,7 @@ local function NewProfile()
     local profile = {
         points = 0, earned = 0, lost = 0, highestRank = 1,
         revengeStreak = 0, bestRevengeStreak = 0,
-        stats = {}, revengeClasses = {}, penaltyDay = { day = "", amount = 0 },
+        stats = {}, revengeClasses = {}, penaltyDay = { day = "", amount = 0 }, killDay = { day = "", count = 0 },
     }
     for _, key in ipairs(STAT_KEYS) do
         profile.stats[key] = 0
@@ -69,6 +69,9 @@ local function RepairProfile(p)
     if not IsTable(p.penaltyDay) then p.penaltyDay = {} end
     if not IsString(p.penaltyDay.day) then p.penaltyDay.day = "" end
     p.penaltyDay.amount = Num(p.penaltyDay.amount, 0, 0)
+    if not IsTable(p.killDay) then p.killDay = {} end
+    if not IsString(p.killDay.day) then p.killDay.day = "" end
+    p.killDay.count = Counter(p.killDay.count)
 end
 
 local function RepairRival(key, r)

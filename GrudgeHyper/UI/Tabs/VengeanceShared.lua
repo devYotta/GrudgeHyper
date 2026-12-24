@@ -455,6 +455,7 @@ function Shared.FillHelpTooltip(tooltip)
     tooltip:AddLine(string.format("-%d VP when another player kills you. You never lose more than %d to the same rival in 24 hours, or %d in a day, and you can't drop below 0.",
         S.DEATH_PENALTY, S.PENALTY_RIVAL_CAP, S.PENALTY_DAILY_CAP), 1, 0.6, 0.5, true)
     tooltip:AddLine("Farming doesn't pay. Kill the same player again within an hour and you get half, then a quarter, then nothing.", 0.9, 0.9, 0.9, true)
+    tooltip:AddLine(string.format("After %d kills without revenge in a day, further ones pay half and no first-time extra. Revenge always pays in full.", S.FULL_KILLS_PER_DAY), 0.9, 0.9, 0.9, true)
     tooltip:AddLine("A player owes you a Blood Debt when the death recap makes it clear they killed you. Kill them later to settle it.", 0.9, 0.9, 0.9, true)
 end
 

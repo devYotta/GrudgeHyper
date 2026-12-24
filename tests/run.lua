@@ -183,12 +183,12 @@ local function PlayEvening(world, slash)
 end
 
 -- Optional fields that 1.8.0 did not record.
-local ADDED = { grudgePrompt = true, seenAt = true, seenZone = true, place = true, ownLevel = true, players = true, fight = true, noticeSize = true, minNoticeSize = true, maxNoticeSize = true, quietCombat = true, rallySound = true, popupSound = true, nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
+local ADDED = { killDay = true, grudgePrompt = true, seenAt = true, seenZone = true, place = true, ownLevel = true, players = true, fight = true, noticeSize = true, minNoticeSize = true, maxNoticeSize = true, quietCombat = true, rallySound = true, popupSound = true, nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
     targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true, killScreenshot = true,
     shareKindred = true, kindredNoticeShown = true, kindredWindow = true, kindredSound = true, pactInvites = true, pactSound = true, windowSize = true, minWindowSize = true, maxWindowSize = true, mapPinSize = true, minMapPinSize = true, maxMapPinSize = true }
-local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE" }
+local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE", "RED_HARVEST", "DEATHS_EQUAL", "LONG_MEMORY", "VENGEANCE_INCARNATE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
 -- The list of fights was dropped after 1.8.0.
@@ -215,6 +215,10 @@ Test("same evening, same saved data as 1.8.0", function()
     new = New()
     local config = DB(new).config -- the sounds 1.8.0 had
     config.soundPreset, config.killBannerSound, config.deathSound = "horn_queue", false, false
+    local rules = new.ns.VengeanceRules -- and its scoring
+    rules.SCORING.REVENGE_KILL, rules.SCORING.FIRST_VICTORY_BONUS = 20, 15
+    for i, min in ipairs({ 0, 50, 150, 350, 700, 1200, 2000 }) do rules.RANKS[i].min = min end
+    for _, goal in ipairs(rules.WEEKLY_POOL) do goal.reward = goal.reward / 2 end
     PlayEvening(new, "/ghyper")
     NoErrors(new)
     expected180.db.servers.PVP.vengeance.lastEpithet = "the Vengeful" -- reworded since
@@ -820,6 +824,26 @@ Test("kill banner: each kind of kill has its own look, rare ones first", functio
         world:Advance(1)
     end
     world:Advance(12); True(not world.env.GrudgeHyperKillBanner:IsVisible(), "hidden again"); NoErrors(world)
+end)
+
+Test("Vengeance Points: revenge pays most, many ordinary kills a day pay less", function()
+    local world = New(); local foe = Enemy("Foe")
+    local function LastKill()
+        local ledger = Server(world).vengeance.ledger
+        for i = #ledger, 1, -1 do if ledger[i].type == "HONORABLE_KILL" then return ledger[i].vp end end
+    end
+    local function Beat(name) HonorKill(world, name .. "-Razor"); world:Advance(5); return LastKill() end
+    Equal(Beat("Foe"), 15, "first victory"); world:Advance(3700); Equal(Beat("Foe"), 10); Equal(Beat("Foe"), 5, "again within an hour")
+    for i = 4, 15 do Equal(Beat("Stranger" .. string.char(64 + i)), 15, "kill " .. i) end
+    Equal(Beat("Late"), 5, "the 16th pays half and no first victory"); Equal(Server(world).vengeance.profile.killDay.count, 16)
+    Target(world, foe); Die(world, { { sourceName = "Foe Razor", amount = 900 } }); world:Advance(3700)
+    Equal(Beat("Foe"), 40, "revenge pays in full"); Equal(Server(world).vengeance.profile.killDay.count, 16, "revenge does not count")
+    world:Advance(86400); Equal(Beat("Morning"), 15, "a new day")
+    -- Long-term achievements, and broken data.
+    local state = Server(world).vengeance; state.profile.stats.kills, state.profile.stats.revengeKills = 499, 49; Beat("Many")
+    True(state.achievements.RED_HARVEST.unlocked); True(not state.achievements.DEATHS_EQUAL.unlocked); True(not state.achievements.LONG_MEMORY.unlocked)
+    state.profile.killDay = "x"; world.ns.VengeanceState.Repair(state); Equal(state.profile.killDay.count, 0); Equal(Beat("Mended"), 15)
+    NoErrors(world)
 end)
 
 Test("kill banner: grudges and revenge only, points count up, the next one waits", function()
@@ -1591,14 +1615,14 @@ end)
 Test("profiles: hovering a player with the addon shows rank and points, for both", function()
     local net = WithoutKindred(Network({ "Hero Dawn", "Jaina Frost" }))
     local hero, jaina = net.worlds[1], net.worlds[2]
-    Server(jaina).vengeance.profile.points = 1240
+    Server(jaina).vengeance.profile.points = 5240
     net.Hover(1, net.Unit(2)); net.Step(3)
-    True(TooltipText(hero):find("Executioner", 1, true) and TooltipText(hero):find("1,240 Vengeance Points", 1, true), TooltipText(hero))
+    True(TooltipText(hero):find("Executioner", 1, true) and TooltipText(hero):find("5,240 Vengeance Points", 1, true), TooltipText(hero))
     Equal(#hero.env.GameTooltip.lines, 2, "lines are added once")
     -- The next tooltip has them at once, for both sides, without another message.
     hero.env.GameTooltip:SetOwner(); hero.unitTooltip(hero.env.GameTooltip); Equal(#hero.env.GameTooltip.lines, 2)
     net.Hover(2, net.Unit(1)); net.Step(2); jaina.unitTooltip(jaina.env.GameTooltip)
-    True(TooltipText(jaina):find("Outcast", 1, true), TooltipText(jaina))
+    True(TooltipText(jaina):find("Unproven", 1, true), TooltipText(jaina))
     Equal(#hero.outbox, 1); Equal(#jaina.outbox, 1); Equal(hero.prefix, "GrudgeHyper")
     for _, world in ipairs(net.worlds) do NoErrors(world); CheckWording(TooltipText(world), "tooltip") end
 end)
@@ -1624,7 +1648,7 @@ Test("profiles: inspect button and window", function()
     local net = Network({ "Hero Dawn", "Jaina Frost" })
     local hero, jaina = net.worlds[1], net.worlds[2]
     local state = Server(jaina).vengeance
-    state.profile.points, state.profile.stats.kills = 160, 37
+    state.profile.points, state.profile.stats.kills = 360, 37
     state.achievements.FIRST_BLOOD = { unlocked = true, progress = 1 }
     local inspect = hero.env.CreateFrame("Frame", "InspectFrame", hero.env.UIParent)
     inspect:Hide(); hero:Fire("ADDON_LOADED", "Blizzard_InspectUI")
@@ -1633,13 +1657,13 @@ Test("profiles: inspect button and window", function()
     local frame = hero.env.GrudgeHyperProfileFrame
     local function Text() return table.concat(hero:VisibleText(frame), " / ") end
     True(Text():find("Waiting for their achievements...", 1, true), Text()); net.Step(6)
-    for _, text in ipairs({ "Jaina Frost", "Avenger", "160 Vengeance Points", "190 VP to Ravager", "1 of 18 unlocked", "37 / 100", "Unlocked" }) do
+    for _, text in ipairs({ "Jaina Frost", "Avenger", "360 Vengeance Points", "540 VP to Ravager", "1 of 22 unlocked", "37 / 100", "Unlocked" }) do
         True(Text():find(text, 1, true), text .. " missing in " .. Text())
     end
-    True(not Text():find("Waiting", 1, true)); True(hero:HoverAll(frame) >= 18, "tooltips")
+    True(not Text():find("Waiting", 1, true)); True(hero:HoverAll(frame) >= 22, "tooltips")
     for _, text in ipairs(hero:VisibleText(frame)) do CheckWording(text, "profile") end
     net.Step(10); inspect.unit = nil; inspect:Hide(); True(not frame.shown, "closes with the inspect window")
-    hero.units.target = nil; hero:Slash("/ghyper", "profile"); True(Text():find("Hero Dawn", 1, true) and Text():find("0 of 18", 1, true), "own profile")
+    hero.units.target = nil; hero:Slash("/ghyper", "profile"); True(Text():find("Hero Dawn", 1, true) and Text():find("0 of 22", 1, true), "own profile")
     frame:Hide(); hero.units.target = STRANGER; hero:Slash("/ghyper", "profile"); True(not frame.shown); True(ChatHas(hero, "No profile from your target yet"))
     NoErrors(hero); NoErrors(jaina)
 end)
@@ -1652,7 +1676,7 @@ Test("messages: nonsense, floods and secrets are ignored", function()
     end
     for _, text in ipairs({ "", "\t", "1", "1\tASK", "2\tASK\t0\t5\t1\tx", "1\tASK\t0\t-5\t1\tx", "1\tASK\t0\t5e9\t1\tx", "1\tASK\t0\t99999999\t1\tx",
         "1\tprofile\t1\t1\tx", "1\tUNKNOWN\t1", "1\tFEATS\t1*", "1\tPROFILE\t1", "1\tPROFILE" .. ("\t1"):rep(30), ("x"):rep(300) }) do Get(text) end
-    local good = "1\tPROFILE\t700\t2\tx"
+    local good = "1\tPROFILE\t2000\t2\tx"
     Get(good, nil, "GUILD"); Get(good, nil, nil, "Other"); Get(good, ""); Get(Mock.Secret()); Get(good, Mock.Secret()); Get(good, nil, nil, Mock.Secret())
     net.Step(2); Equal(#hero.outbox, 0, "no answer to nonsense")
     hero.units.mouseover = net.Unit(2); hero.env.GameTooltip:SetOwner(); hero.unitTooltip(hero.env.GameTooltip)
@@ -1662,7 +1686,7 @@ Test("messages: nonsense, floods and secrets are ignored", function()
     net.Step(20); Equal(#hero.outbox, 2, "one answer in 30 seconds, whatever is asked"); NoErrors(hero)
     -- Received text cannot carry color codes, links or line breaks.
     local _, fields = hero.ns.WireFormat.Decode("1\tPROFILE\t|cffff0000Red|r\na"); Equal(fields[1], "cffff0000Redra")
-    local feats = hero.ns.Profile.ReadAchievements("9*,x,-1,3"); Equal(#feats, 18); Equal(feats[1].current, 1); Equal(feats[1].unlocked, true); Equal(feats[2].current + feats[3].current, 0); Equal(feats[4].current, 3)
+    local feats = hero.ns.Profile.ReadAchievements("9*,x,-1,3"); Equal(#feats, 22); Equal(feats[1].current, 1); Equal(feats[1].unlocked, true); Equal(feats[2].current + feats[3].current, 0); Equal(feats[4].current, 3)
 end)
 
 Test("messages: five at once, then one per second; throttled ones are repeated; nothing waits for a pause to end", function()

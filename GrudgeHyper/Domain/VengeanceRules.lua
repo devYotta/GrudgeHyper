@@ -11,8 +11,8 @@ ns.VengeanceRules = Rules
 -- ----------------------------------------------------------------------------
 Rules.SCORING = {
     KILL = 10,                      -- confirmed honorable kill
-    REVENGE_KILL = 20,              -- replaces KILL (not additive) when a Blood Debt is settled
-    FIRST_VICTORY_BONUS = 15,       -- once per canonical rival, ever
+    REVENGE_KILL = 30,              -- replaces KILL (not additive) when a Blood Debt is settled
+    FIRST_VICTORY_BONUS = 5,        -- once per canonical rival, ever
     DEATH_PENALTY = 5,              -- recap-attributed death
     SETTLE_BONUS = 10,              -- per settled Blood Debt
     MAX_SETTLE_BONUS_DEBTS = 5,     -- at most this many debts pay the bonus per kill
@@ -20,6 +20,10 @@ Rules.SCORING = {
     -- Anti-farming: kills of the SAME rival inside the window pay 100% / 50% / 25% / 0%
     FARM_WINDOW_SECONDS = 3600,
     FARM_MULTIPLIERS = { 1.0, 0.5, 0.25, 0 },
+
+    -- Kills without revenge: this many a day pay in full. Later ones pay less, without the first victory bonus.
+    FULL_KILLS_PER_DAY = 15,
+    TIRED_MULTIPLIER = 0.5,
 
     -- Blood Debt bounty value (UI / revenge basis only, never paid out by itself)
     DEBT_VALUE_PER_DEATH = 10,
@@ -60,13 +64,13 @@ Rules.CLASSES = { "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAM
 -- Ranks (derived from CURRENT VP; highest rank ever reached is stored separately)
 -- ----------------------------------------------------------------------------
 Rules.RANKS = {
-    { id = "OUTCAST",       label = "Outcast",       min = 0,    color = "|cff9ca3af", rgb = { 0.61, 0.64, 0.69 }, seal = "Ashen Mark" },
-    { id = "BLOODIED",      label = "Bloodied",      min = 50,   color = "|cffe07a5f", rgb = { 0.88, 0.48, 0.37 }, seal = "Crimson Mark" },
-    { id = "AVENGER",       label = "Avenger",       min = 150,  color = "|cffd9534f", rgb = { 0.85, 0.33, 0.31 }, seal = "Iron Sigil" },
-    { id = "RAVAGER",       label = "Ravager",       min = 350,  color = "|cffcd7f32", rgb = { 0.80, 0.50, 0.20 }, seal = "Bronze Sigil" },
-    { id = "WARLORD",       label = "Warlord",       min = 700,  color = "|cffc0c7d1", rgb = { 0.75, 0.78, 0.82 }, seal = "Silver Sigil" },
-    { id = "EXECUTIONER",   label = "Executioner",   min = 1200, color = "|cfff0c24b", rgb = { 0.94, 0.76, 0.29 }, seal = "Gilded Sigil" },
-    { id = "LIVING_LEGEND", label = "Living Legend", min = 2000, color = "|cffffe08a", rgb = { 1.00, 0.88, 0.54 }, seal = "Crowned Sigil" },
+    { id = "OUTCAST",       label = "Unproven",      min = 0,    color = "|cff9ca3af", rgb = { 0.61, 0.64, 0.69 }, seal = "Ashen Mark" },
+    { id = "BLOODIED",      label = "Bloodied",      min = 100,  color = "|cffe07a5f", rgb = { 0.88, 0.48, 0.37 }, seal = "Crimson Mark" },
+    { id = "AVENGER",       label = "Avenger",       min = 350,  color = "|cffd9534f", rgb = { 0.85, 0.33, 0.31 }, seal = "Iron Sigil" },
+    { id = "RAVAGER",       label = "Ravager",       min = 900,  color = "|cffcd7f32", rgb = { 0.80, 0.50, 0.20 }, seal = "Bronze Sigil" },
+    { id = "WARLORD",       label = "Warlord",       min = 2000, color = "|cffc0c7d1", rgb = { 0.75, 0.78, 0.82 }, seal = "Silver Sigil" },
+    { id = "EXECUTIONER",   label = "Executioner",   min = 4500, color = "|cfff0c24b", rgb = { 0.94, 0.76, 0.29 }, seal = "Gilded Sigil" },
+    { id = "LIVING_LEGEND", label = "Living Legend", min = 9000, color = "|cffffe08a", rgb = { 1.00, 0.88, 0.54 }, seal = "Crowned Sigil" },
 }
 
 -- ----------------------------------------------------------------------------
@@ -93,6 +97,10 @@ Rules.ACHIEVEMENTS = {
     { id = "AGAINST_ALL_ODDS",    title = "Against All Odds",    desc = "Take revenge while 3 or more players are attacking you.", metric = "maxRevengeAttackers", target = 3, epithet = "the Unbowed" },
     { id = "CLASS_DISMISSED",     title = "Class Dismissed",     desc = "Take revenge on every class.",                  metric = "revengeClasses",  target = #Rules.CLASSES, epithet = "Bane of All" },
     { id = "EVEN_SCORE",          title = "Even the Score",      desc = "Catch up with a rival who was " .. Rules.COMEBACK_DEFICIT .. " or more kills ahead.", metric = "comebacks", target = 1, epithet = "the Undaunted" },
+    { id = "RED_HARVEST",         title = "Red Harvest",         desc = "Get 500 honorable kills.",                      metric = "kills",         target = 500, epithet = "the Dreaded" },
+    { id = "DEATHS_EQUAL",        title = "Death's Equal",       desc = "Get 1,000 honorable kills.",                    metric = "kills",         target = 1000, epithet = "Death's Equal" },
+    { id = "LONG_MEMORY",         title = "Long Memory",         desc = "Get 50 revenge kills.",                         metric = "revengeKills",  target = 50,  epithet = "the Unforgetting" },
+    { id = "VENGEANCE_INCARNATE", title = "Vengeance Incarnate", desc = "Get 100 revenge kills.",                        metric = "revengeKills",  target = 100, epithet = "Vengeance Incarnate" },
 }
 
 -- ----------------------------------------------------------------------------
@@ -108,11 +116,11 @@ Rules.DAILY_POOL = {
 }
 
 Rules.WEEKLY_POOL = {
-    { id = "W_SETTLE3",   title = "Settle 3 Blood Debts",      metric = "settled",        target = 3,   reward = 15 },
-    { id = "W_VP100",     title = "Earn 100 Vengeance Points", metric = "vp",             target = 100, reward = 15 },
-    { id = "W_DISTINCT5", title = "Kill 5 different players", metric = "distinctRivals", target = 5,   reward = 15 },
-    { id = "W_REVENGE3",  title = "Get 3 revenge kills",       metric = "revengeKills",   target = 3,   reward = 15 },
-    { id = "W_DAYS3",     title = "Fight on 3 different days", metric = "days",           target = 3,   reward = 10 },
+    { id = "W_SETTLE3",   title = "Settle 3 Blood Debts",      metric = "settled",        target = 3,   reward = 30 },
+    { id = "W_VP100",     title = "Earn 100 Vengeance Points", metric = "vp",             target = 100, reward = 30 },
+    { id = "W_DISTINCT5", title = "Kill 5 different players", metric = "distinctRivals", target = 5,   reward = 30 },
+    { id = "W_REVENGE3",  title = "Get 3 revenge kills",       metric = "revengeKills",   target = 3,   reward = 30 },
+    { id = "W_DAYS3",     title = "Fight on 3 different days", metric = "days",           target = 3,   reward = 20 },
 }
 
 -- ----------------------------------------------------------------------------
@@ -136,10 +144,13 @@ function Rules.FarmMultiplier(priorKills)
     return multipliers[priorKills + 1] or multipliers[#multipliers]
 end
 
---- VP breakdown of one confirmed kill: killVP, firstVictoryVP, settleVP.
-function Rules.KillReward(priorKills, debtsSettled, isFirstVictory)
+--- VP breakdown of one confirmed kill: killVP, firstVictoryVP, settleVP. killsToday: earlier kills without revenge that day.
+function Rules.KillReward(priorKills, debtsSettled, isFirstVictory, killsToday)
     local multiplier = Rules.FarmMultiplier(priorKills)
     local isRevenge = debtsSettled > 0
+    if not isRevenge and killsToday >= S.FULL_KILLS_PER_DAY then
+        multiplier, isFirstVictory = multiplier * S.TIRED_MULTIPLIER, false
+    end
     return Util.Round((isRevenge and S.REVENGE_KILL or S.KILL) * multiplier),
         isFirstVictory and S.FIRST_VICTORY_BONUS or 0,
         isRevenge and Util.Round(math.min(debtsSettled, S.MAX_SETTLE_BONUS_DEBTS) * S.SETTLE_BONUS * multiplier) or 0

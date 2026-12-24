@@ -100,6 +100,15 @@ function ns.CreateVengeanceService(deps)
         return #recent
     end
 
+    -- Kills without revenge on the day of now: { day, count }
+    local function KillDay(state, now)
+        local killDay, day = state.profile.killDay, clock.DayKey(now)
+        if killDay.day ~= day then
+            killDay.day, killDay.count = day, 0
+        end
+        return killDay
+    end
+
     local function SettleDebts(state, rival, debts, eventId, now)
         for _, debt in ipairs(debts) do
             debt.status, debt.settledAt, debt.settledBy = "AVENGED", now, eventId
@@ -175,7 +184,9 @@ function ns.CreateVengeanceService(deps)
         for _, debt in ipairs(repo.ActiveDebts(state, rival)) do
             if (tonumber(debt.createdAt) or 0) <= now then debts[#debts + 1] = debt end
         end
-        local killVP, firstVP, settleVP = Rules.KillReward(PriorKillsInWindow(rival, now), #debts, not rival.firstVictoryAwarded)
+        local killDay = KillDay(state, now)
+        local killVP, firstVP, settleVP = Rules.KillReward(PriorKillsInWindow(rival, now), #debts, not rival.firstVictoryAwarded, killDay.count)
+        if #debts == 0 and killVP > 0 then killDay.count = killDay.count + 1 end
         rival.firstVictoryAwarded = true
 
         local isFirstClash = rival.kills + rival.deaths == 0
