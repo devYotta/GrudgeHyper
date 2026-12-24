@@ -8,15 +8,21 @@ local KEEP_SECONDS = 15
 function ns.CreateGuildRoster(deps)
     local api, identity, units, clock = deps.safeApi, deps.identity, deps.units, deps.clock
     local ranks, readAt, readGuild
+    local online, rankNames = {}, {}
     local roster = {}
 
     local function Read()
         local found = {}
+        online, rankNames = {}, {}
         local ok, count = api.Call(GetNumGuildMembers)
         for i = 1, ok and api.ToNumber(count) or 0 do
-            local okInfo, rawName, _, rawRank = api.Call(GetGuildRosterInfo, i)
+            local okInfo, rawName, rawRankName, rawRank, _, _, _, _, _, isOnline = api.Call(GetGuildRosterInfo, i)
             local name, rank = okInfo and api.ToString(rawName), okInfo and api.ToNumber(rawRank)
-            if name and rank then found[identity.Canonical(name)] = rank end
+            if name and rank then
+                local key = identity.Canonical(name)
+                found[key], rankNames[rank] = rank, api.ToString(rawRankName)
+                if api.IsReadable(isOnline) and type(isOnline) == "boolean" then online[key] = isOnline end
+            end
         end
         -- Without the user's own name the list is not loaded, or writes names in another form. Then it is no use.
         return found[identity.Canonical(units.OwnFullName())] and found or nil
@@ -53,6 +59,16 @@ function ns.CreateGuildRoster(deps)
     function roster.RankOf(key)
         local list = Ranks()
         return list and list[key] or nil
+    end
+
+    --- Whether a member is online. Nil when the game does not say.
+    function roster.IsOnline(key)
+        return Ranks() and online[key]
+    end
+
+    --- The guild's name for a rank, or nil.
+    function roster.RankName(rank)
+        return Ranks() and rankNames[rank] or nil
     end
 
     --- Nil when the list is not known.

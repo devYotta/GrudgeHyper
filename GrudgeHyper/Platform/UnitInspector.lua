@@ -193,6 +193,27 @@ function ns.CreateUnitInspector(deps)
         return list
     end
 
+    --- Whether the friends list shows this player as online, or nil when they are not on it.
+    function units.IsFriendOnline(name)
+        if not api.Has(C_FriendList, "GetFriendInfo") then return nil end
+        local ok, info = api.Call(C_FriendList.GetFriendInfo, name)
+        if not ok or not api.IsReadable(info) or type(info) ~= "table" or not api.IsReadable(info.connected) then return nil end
+        return info.connected == true
+    end
+
+    --- Names of the group members who are close enough to be drawn.
+    function units.NearbyGroup()
+        local list, seen = {}, {}
+        for _, group in ipairs({ { "party", 4 }, { "raid", 40 } }) do
+            for i = 1, group[2] do
+                local unit = group[1] .. i
+                local name = units.Exists(unit) and units.IsPlayer(unit) and not units.IsSelf(unit) and units.IsNearby(unit) and units.FullName(unit)
+                if name and not seen[name] then list[#list + 1], seen[name] = name, true end
+            end
+        end
+        return list
+    end
+
     function units.IsGroupedWith(fullName)
         return GroupUnit(fullName) ~= nil
     end

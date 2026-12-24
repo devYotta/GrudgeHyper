@@ -1,10 +1,10 @@
 -- GrudgeHyper Services/UpdateNoticeService.lua
 -- Tells the user once per session that a newer version exists. Addons cannot look this up, so it comes from the
--- versions other players send along with their profile. One player alone is not believed.
+-- versions other players send along with their profile. One or two players alone are not believed.
 local _, ns = ...
 
 local Version = ns.Version
-local REPORTERS = 2       -- different players who must have a newer version
+local REPORTERS = 3       -- different players who must have a newer version
 local WAIT_SECONDS = 10   -- leaves time for more answers, and for the chat to settle after login
 local MAX_REPORTS = 50
 
@@ -25,7 +25,7 @@ function ns.CreateUpdateNoticeService(deps)
 
     bus.Subscribe(ns.Events.VERSION_HEARD, function(playerName, text)
         local version = not isDone and own and Version.Read(text)
-        if not version or not Version.IsNewer(version, own) then return end
+        if not version or not Version.IsNewer(version, own) or not Version.IsPlausible(version, own) then return end
         local key = identity.Canonical(playerName)
         if not reports[key] then
             if count >= MAX_REPORTS then return end

@@ -28,7 +28,8 @@ Register("guildRoster", ns.CreateGuildRoster, { "safeApi", "identity", "units", 
 Register("worldMap", ns.CreateWorldMap, { "safeApi" })
 Register("groupActions", ns.CreateGroupActions, { "safeApi" })
 Register("gameEvents", ns.CreateGameEvents, { "log" })
-Register("messages", ns.CreateAddonMessages, { "safeApi", "identity", "environment", "clock", "log" })
+Register("questions", ns.CreateQuestionLimit, { "identity", "clock" })
+Register("messages", ns.CreateAddonMessages, { "questions", "safeApi", "identity", "environment", "clock", "log" })
 
 -- Data ---------------------------------------------------------------------------------------------
 Register("database", function() return ns.CreateDatabase({ globals = _G }) end)
@@ -68,33 +69,34 @@ Register("killRecaps", ns.CreateKillRecapService,
 Register("alerts", ns.CreateAlertService,
     { "players", "queries", "identity", "units", "settings", "sounds", "clock", "bus", "log" })
 Register("profiles", ns.CreateProfileService,
-    { "messages", "vengeanceRepo", "progress", "identity", "units", "settings", "clock", "bus", "log" })
+    { "messages", "questions", "vengeanceRepo", "progress", "identity", "units", "settings", "clock", "bus", "log" })
 Register("updateNotice", ns.CreateUpdateNoticeService, { "identity", "clock", "bus", "log" })
 Register("networkTest", ns.CreateNetworkTestService,
     { "messages", "units", "identity", "safeApi", "settings", "clock", "log" })
 Register("guildSync", ns.CreateGuildSyncService,
     { "messages", "guildRepo", "calendar", "identity", "units", "settings", "clock", "bus", "log" })
+Register("guildHistory", ns.CreateGuildHistoryService,
+    { "messages", "guildSync", "guildRepo", "guildRoster", "calendar", "identity", "units", "clock", "bus", "log" })
 Register("wanted", ns.CreateWantedService,
-    { "guildRepo", "guildSync", "calendar", "identity", "units", "clock", "bus", "log" })
+    { "guildRepo", "guildSync", "guildRoster", "players", "calendar", "identity", "units", "clock", "bus", "log" })
 Register("assist", ns.CreateAssistService,
     { "guildSync", "guildRepo", "wanted", "calendar", "identity", "units", "worldMap", "groupActions", "environment",
       "clock", "bus", "log" })
 Register("rallyHistory", ns.CreateGuildRallies, { "guildRepo", "units", "identity", "calendar", "bus" })
-Register("assistDuty", ns.CreateAssistDutyService, { "assist", "guildSync", "guildRepo", "calendar", "bus", "log" })
 Register("moderation", ns.CreateModerationService,
-    { "guildSync", "guildRepo", "guildRoster", "calendar", "identity", "units", "clock", "bus", "log" })
+    { "guildSync", "guildHistory", "guildRepo", "guildRoster", "calendar", "identity", "units", "clock", "bus", "log" })
 Register("rewards", ns.CreateRewardService,
-    { "guildSync", "guildRepo", "guildRoster", "moderation", "calendar", "identity", "units", "bus", "log" })
+    { "guildSync", "guildHistory", "guildRepo", "guildRoster", "moderation", "calendar", "identity", "units", "bus", "log" })
 Register("summaries", ns.CreateGuildSummaryService,
-    { "messages", "guildRepo", "guildSync", "encounteredGuilds", "profiles", "rewards", "moderation", "groupActions", "identity", "units",
+    { "messages", "guildRepo", "guildSync", "guildHistory", "encounteredGuilds", "profiles", "rewards", "moderation", "groupActions", "identity", "units",
       "settings", "calendar", "clock", "bus", "log" })
 Register("overview", ns.CreateGuildOverviewService,
-    { "guildSync", "guildRepo", "guildRoster", "profiles", "wanted", "assist", "assistDuty", "rewards", "identity", "units", "settings",
+    { "guildSync", "guildRepo", "guildRoster", "profiles", "wanted", "assist", "rallyHistory", "rewards", "identity", "units", "settings",
       "calendar", "bus" })
 Register("kindred", ns.CreateKindredService,
-    { "messages", "profiles", "players", "identity", "units", "layers", "worldMap", "environment", "settings", "sounds", "calendar", "clock",
+    { "messages", "questions", "profiles", "players", "guildRoster", "pactRepo", "identity", "units", "worldMap", "environment", "settings", "sounds", "calendar", "clock",
       "bus", "log" })
-Register("pactSync", ns.CreatePactSyncService, { "messages", "pactRepo", "units", "calendar", "clock", "bus", "log" })
+Register("pactSync", ns.CreatePactSyncService, { "messages", "pactRepo", "guildRoster", "units", "calendar", "clock", "bus", "log" })
 Register("pact", ns.CreatePactService,
     { "pactRepo", "pactSync", "identity", "units", "messages", "settings", "calendar", "clock", "bus", "log" })
 Register("pactTargets", ns.CreatePactTargetService,
@@ -152,8 +154,8 @@ Register("historyTab", ns.CreateHistoryTab,
 Register("grudgeTab", ns.CreateGrudgeTab,
     { "widgets", "dialogs", "view", "players", "queries", "grudges", "wanted", "nominations", "pactTargets", "pactNaming", "servers", "identity" })
 Register("guildTab", ns.CreateGuildTab,
-    { "widgets", "dialogs", "view", "wanted", "nominations", "assist", "rallyHistory", "moderation", "rewards", "summaries", "overview", "guildRepo",
-      "guildSync", "calendar", "settings" })
+    { "widgets", "dialogs", "view", "wanted", "nominations", "assist", "rallyHistory", "moderation", "rewards", "summaries", "overview", "guildRepo", "guildRoster",
+      "guildSync", "guildHistory", "calendar", "settings" })
 Register("bloodboundTab", ns.CreateBloodboundTab,
     { "widgets", "dialogs", "view", "kindred", "pact", "pactTargets", "pactNaming", "pactRally", "bloodboundSummary",
       "pactRallies", "pactRecord", "pactInvite", "groupActions", "profilePanel", "assistMapPins", "clock", "calendar", "settings", "log" })
@@ -176,8 +178,8 @@ Register("slash", ns.CreateSlashCommands,
       "nearbyWindow", "nameplateIcons", "corpse", "noticeEditor", "maintenance", "diagnostics", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
-      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "assistDuty", "moderation", "rewards",
+      "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "guildHistory", "moderation", "rewards",
       "kindred", "pactSync", "pactTargets", "suggestions", "nearby", "corpse",
-      "profilePanel", "database", "clock", "bus", "log" })
+      "profilePanel", "networkTest", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

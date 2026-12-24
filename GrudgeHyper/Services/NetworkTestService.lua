@@ -5,6 +5,7 @@ local _, ns = ...
 local WireFormat = ns.WireFormat
 local BURST_SIZE = 20
 local BURST_PAUSE_SECONDS = 60
+local SELF_SECONDS = 6
 local GUILD_ANSWER_DELAY = 3 -- members answer at a random moment, so a large guild does not answer all at once
 
 --- deps: messages, units, identity, safeApi, settings, clock, log
@@ -14,6 +15,7 @@ function ns.CreateNetworkTestService(deps)
     local token, lastBurstAt, answeredAt = 0, nil, {}
     local burst = {} -- sender -> messages counted during a speed test
     local partners = {} -- players who answered this session
+    local selfTest      -- { token, whisper, guild }: which of the user's messages to themselves came back
     local test = {}
 
     local function IsSharing()
@@ -68,8 +70,8 @@ function ns.CreateNetworkTestService(deps)
         PrintOwnName()
         PrintGroup()
         local stats = messages.Stats()
-        log.Printf("Messages this session: %d sent, %d received, %d unreadable, %d ignored. Last result: %s.",
-            stats.sent, stats.received, stats.unreadable, stats.rejected, stats.lastResult)
+        log.Printf("Messages this session: %d sent, %d received, %d unreadable, %d ignored, %d not sent because too many were waiting. Last result: %s.",
+            stats.sent, stats.received, stats.unreadable, stats.rejected, stats.refused, stats.lastResult)
         local reason = messages.BlockReason()
         if reason or not IsSharing() then
             log.Printf("Nothing can be sent: %s.", reason or "sharing is turned off in Settings")
@@ -87,7 +89,58 @@ function ns.CreateNetworkTestService(deps)
             log.Print("Asking " .. (target or "your guild") .. (target and guild and " and your guild" or "")
                 .. ". Answers appear here within a few seconds.")
         else
-            log.Print("Target a player of your faction who has GrudgeHyper, or join a guild, then try again.")
+            log.Print("Target a player of your faction who has GrudgeHyper, or join a guild, then try again. /ghyper net self works alone.")
+        end
+    end
+
+    --- /ghyper net self: the only test that works alone. Hidden messages to the user themselves show whether the game sends
+    --- and delivers them at all.
+    function test.Self()
+        local reason, guild = messages.BlockReason(), units.Guild("player")
+        if reason then
+            log.Printf("Nothing can be sent: %s.", reason)
+            return
+        elseif selfTest then
+            log.Print("The test is still running.")
+            return
+        end
+        token = token + 1
+        local name, current = units.OwnFullName(), { token = token, status = {} }
+        selfTest = current
+        log.Printf("Sending a hidden whisper to yourself (%s)%s. The result appears in %d seconds.", name,
+            guild and " and a hidden message to your guild" or "", SELF_SECONDS)
+        local function Send(way, isAccepted)
+            if not isAccepted then current.status[way] = "too many messages are waiting" end
+        end
+        Send("whisper", messages.Whisper(name, WireFormat.Encode("SELF", token), function(status) current.status.whisper = status end))
+        if guild then Send("guild", messages.Guild(WireFormat.Encode("SELF", token), function(status) current.status.guild = status end)) end
+        clock.After(SELF_SECONDS, function()
+            selfTest = nil
+            local function Report(label, way)
+                local status = current.status[way] or "no answer from the game"
+                log.Printf("%s: %s", label, current[way] and string.format("|cffa3e635arrived.|r The game writes your name as \"%s\".", current[way])
+                    or status == "sent" and "|cffff9955accepted by the game, but it didn't come back.|r" or "|cffff6655not sent:|r " .. status .. ".")
+            end
+            Report("Whisper", "whisper")
+            if guild then Report("Guild message", "guild") else log.Print("Guild message: not tested, because you're not in a guild.") end
+            if guild and not current.guild and current.status.guild == "sent" then
+                log.Print("If this happens every time, your guildmates probably don't receive your messages either. Some players have this problem with the game.")
+            end
+        end)
+    end
+
+    messages.Handle("SELF", function(fields, sender, channel)
+        local isOwn = identity.Canonical(sender) == identity.Canonical(units.OwnFullName())
+        if isOwn and selfTest and WireFormat.ReadNumber(fields[1], 99999) == selfTest.token then
+            selfTest[channel == "GUILD" and "guild" or "whisper"] = sender
+        end
+    end)
+
+    --- Tells trial accounts once that the features with other players don't work for them.
+    function test.ShowNotice()
+        if messages.IsTrial() and not settings.Get("trialNoticeShown") then
+            settings.Set("trialNoticeShown", true)
+            log.Print("Trial accounts can't exchange messages between addons. Everything that works alone is available to you, but guild, pact, Kindred and profile features stay off.")
         end
     end
 

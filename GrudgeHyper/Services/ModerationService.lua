@@ -7,10 +7,12 @@ local _, ns = ...
 local GuildBoard, WireFormat = ns.GuildBoard, ns.WireFormat
 local MAX_REPORTS = 300
 local RESEND_SECONDS = 120
+local REPEATED_KILLS = 3 -- a month, by the same helper for the same member
 
---- deps: guildSync, guildRepo, guildRoster, calendar, identity, units, clock, bus, log
+--- deps: guildSync, guildHistory, guildRepo, guildRoster, calendar, identity, units, clock, bus, log
 function ns.CreateModerationService(deps)
     local sync, repo, roster, calendar = deps.guildSync, deps.guildRepo, deps.guildRoster, deps.calendar
+    local history = deps.guildHistory
     local identity, units, clock, bus, log = deps.identity, deps.units, deps.clock, deps.bus, deps.log
     local sentAt = {} -- report and reviewer -> when it was sent
     local moderation = {}
@@ -41,10 +43,18 @@ function ns.CreateModerationService(deps)
         return HasRank(key or OwnKey(), 0)
     end
 
-    --- Whether a member may see reports, cancel kills and ban: officers, the rank directly below, and the guild master.
+    --- The lowest guild rank that counts as officer, and its name if the game tells it.
+    function moderation.OfficerRank()
+        local board = repo.Board()
+        local rank = board and board.OfficerRank() or 1
+        return rank, roster.RankName(rank)
+    end
+
+    --- Whether a member may see reports, cancel kills and ban: the guild master and the officers. Officers are the rank
+    --- directly below the guild master, unless the guild master chose another one.
     function moderation.MayReview(key)
         if repo.IsDemo() then return moderation.IsMaster(key) end
-        return HasRank(key or OwnKey(), 1)
+        return HasRank(key or OwnKey(), (moderation.OfficerRank()))
     end
 
     --- Whether the user may ban this player. Nobody bans the guild master, or themselves.
@@ -60,6 +70,15 @@ function ns.CreateModerationService(deps)
     sync.SetLiveCheck("BAN", CheckBan)
     sync.SetLiveCheck("UNBAN", CheckBan)
     sync.SetLiveCheck("VOID", function(event) return not moderation.MayReview(event.authorKey) and "rank" or nil end)
+    sync.SetLiveCheck("OFFICERS", function(event) return not moderation.IsMaster(event.authorKey) and "rank" or nil end)
+
+    -- An old decision is only believed when it comes from somebody who could make it today.
+    local function ReviewerSays(key) return moderation.MayReview(key) end
+    local function CheckOldBan(event) return moderation.IsMaster(event.playerKey) and "rank" or nil end
+    history.SetAuthority("BAN", ReviewerSays, CheckOldBan)
+    history.SetAuthority("UNBAN", ReviewerSays)
+    history.SetAuthority("VOID", ReviewerSays)
+    history.SetAuthority("OFFICERS", function(key) return moderation.IsMaster(key) end)
 
     -- Reports --------------------------------------------------------------------------------------
 
@@ -142,12 +161,62 @@ function ns.CreateModerationService(deps)
         return found
     end
 
-    --- Hides the reports about a player on this computer.
-    function moderation.CloseReports(playerKey, month)
+    local function Close(playerKey, month)
+        local name
         for _, report in pairs(repo.Store().reports) do
-            if report.playerKey == playerKey and report.month == month then report.isClosed = true end
+            if report.playerKey == playerKey and report.month == month and not report.isClosed then report.isClosed, name = true, report.player end
         end
-        bus.Publish(ns.Events.GUILD_DATA_CHANGED)
+        if name then bus.Publish(ns.Events.GUILD_DATA_CHANGED) end
+        return name
+    end
+
+    --- Hides the reports about a player, also for the other officers who are online.
+    function moderation.CloseReports(playerKey, month)
+        Close(playerKey, month)
+        for _, member in ipairs(sync.Members()) do
+            if member.key ~= playerKey and moderation.MayReview(member.key) then sync.Whisper(member, "HANDLED", month, playerKey) end
+        end
+    end
+
+    sync.HandleWhisper("HANDLED", function(fields, member)
+        local month, playerKey = GuildBoard.ReadMonth(fields[1]), GuildBoard.ReadName(fields[2])
+        if not month or not playerKey or playerKey == member.key or not moderation.MayReview() or not moderation.MayReview(member.key) then return end
+        local name = Close(playerKey, month)
+        if name then Say(string.format("%s took care of the reports about %s.", member.name, name)) end
+    end)
+
+    -- Review ----------------------------------------------------------------------------------------
+
+    local function IsLate(id)
+        local store = repo.Store()
+        return store.late[id] == true
+    end
+
+    --- What an officer should look at before points are worth gold. Returns the kills of a month with something unusual,
+    --- the newest first: { kill, reasons = { "nobody", "pair", "late" }, count }. count: kills by the same helper for the
+    --- same member. nobody: no witness. late: received later, so nobody here saw it being sent.
+    function moderation.Review(month)
+        local board = repo.Board()
+        if not board then return {} end
+        local list, helped, kills = {}, {}, board.Kills(month)
+        for _, kill in ipairs(kills) do
+            if kill.callerKey then
+                local pair = kill.byKey .. ">" .. kill.callerKey
+                helped[pair] = (helped[pair] or 0) + 1
+            end
+        end
+        for _, kill in ipairs(kills) do
+            local reasons, count = {}, kill.callerKey and helped[kill.byKey .. ">" .. kill.callerKey] or 0
+            if not next(kill.witnesses) then reasons[#reasons + 1] = "nobody" end
+            if count >= REPEATED_KILLS then reasons[#reasons + 1] = "pair" end
+            if IsLate(kill.id) then reasons[#reasons + 1] = "late" end
+            if #reasons > 0 then list[#list + 1] = { kill = kill, reasons = reasons, count = count } end
+        end
+        table.sort(list, function(a, b)
+            if a.kill.time ~= b.kill.time then return a.kill.time > b.kill.time end
+            return a.kill.id < b.kill.id
+        end)
+        return list
     end
 
     -- Decisions --------------------------------------------------------------------------------------
@@ -157,6 +226,11 @@ function ns.CreateModerationService(deps)
     --- isOpen: until it is lifted, otherwise only for the month.
     function moderation.Ban(score, month, isOpen, reason)
         sync.Try("BAN", { score.key, score.name, month, isOpen and 1 or 0, reason }, Say, REFUSED)
+    end
+
+    --- For the guild master: every rank from the top down to this one counts as officer.
+    function moderation.SetOfficerRank(rank)
+        return sync.Try("OFFICERS", { rank }, Say, { rank = "Only the guild master can do that.", unlisted = "That is already set." })
     end
 
     function moderation.LiftBan(score) sync.Try("UNBAN", { score.key, score.name }, Say, REFUSED) end
@@ -175,12 +249,15 @@ function ns.CreateModerationService(deps)
             Say(string.format("%s canceled %s kill of %s. It no longer counts for guild points.", isOwn and "You" or event.author,
                 kill.byKey == OwnKey() and "your" or kill.by .. "'s", kill.entry.enemy))
         elseif event.kind == "BAN" and event.playerKey == OwnKey() then
-            Say(string.format("Your guild master took you off the leaderboard %s. Reason: %s.",
+            Say(string.format("%s took you off the leaderboard %s. Reason: %s.", event.author,
                 event.isOpen == 1 and "until further notice" or "for " .. ns.Theme.MonthName(event.month), GuildBoard.REASONS[event.reason]))
         elseif event.kind == "BAN" and isOwn then
             Say(string.format("%s is no longer ranked. Their points are hidden, not deleted.", event.player))
         elseif event.kind == "UNBAN" and (isOwn or event.playerKey == OwnKey()) then
-            Say(isOwn and string.format("%s is ranked again.", event.player) or "Your guild master put you back on the leaderboard.")
+            Say(isOwn and string.format("%s is ranked again.", event.player) or event.author .. " put you back on the leaderboard.")
+        elseif event.kind == "OFFICERS" and (isOwn or moderation.MayReview()) then
+            local rank, name = moderation.OfficerRank()
+            Say(string.format("Officers in the Guild Vendetta tab are now all ranks from the top down to %s.", name or "rank " .. rank + 1))
         end
     end)
 

@@ -5,8 +5,9 @@ local _, ns = ...
 
 local GuildBoard = ns.GuildBoard
 local JOIN_DELAY = 3 -- until every member has stored the kill
+local WITNESS_DELAY, WITNESS_SPREAD, WITNESSES = 5, 15, 2 -- two witnesses are enough, so the others stay silent
 
---- deps: guildRepo, guildSync, calendar, identity, units, clock, bus, log
+--- deps: guildRepo, guildSync, guildRoster, players, calendar, identity, units, clock, bus, log
 function ns.CreateWantedService(deps)
     local repo, sync, calendar = deps.guildRepo, deps.guildSync, deps.calendar
     local identity, units, clock = deps.identity, deps.units, deps.clock
@@ -35,7 +36,7 @@ function ns.CreateWantedService(deps)
         if reason == "closed" then
             local _, count, blocked = sync.Status()
             if blocked then return "Guild features are paused: " .. blocked .. "." end
-            return string.format("Not enough guildmates online (%d of %d).", count, GuildBoard.REQUIRED_COPIES)
+            return sync.MissingText(count)
         end
         return "That didn't work. Please try again."
     end
@@ -46,7 +47,7 @@ function ns.CreateWantedService(deps)
         local reason, detail
         if board then reason, detail = board.Check(event) end
         if reason then return Explain(reason, detail, subject) end
-        return string.format("Not enough guildmates online to record this (%d of %d).", copies, GuildBoard.REQUIRED_COPIES)
+        return sync.MissingText(copies)
     end
 
     --- Entry of the Most Wanted list for a player, or nil.
@@ -155,6 +156,34 @@ function ns.CreateWantedService(deps)
 
     -- Kills ----------------------------------------------------------------------------------------
 
+    --- Adds the guildmates in the user's group to the fields of a kill. Only they can get points for helping.
+    function wanted.AddGroup(fields)
+        local keys = {}
+        for _, name in ipairs(units.NearbyGroup()) do
+            local key = identity.Canonical(name)
+            if deps.guildRoster.IsMember(key) ~= false then keys[#keys + 1] = key end
+        end
+        fields[#fields + 1] = GuildBoard.WriteGroup(keys, fields)
+        return fields
+    end
+
+    -- A guildmate's kill was stored. Whoever was in the group reports it, and so do a few others who saw the enemy
+    -- shortly before. Officers see who can confirm a kill.
+    local function ReportPart(event)
+        local kill, ownKey = repo.Board().Kill(event.id), OwnKey()
+        if not kill then return end
+        if kill.group[ownKey] and kill.callerKey ~= ownKey then
+            clock.After(JOIN_DELAY, function() sync.Send("JOINED", { event.id, units.OwnLevel() or 0 }) end)
+            return
+        end
+        local seen = deps.players.FindEncounter(event.enemy)
+        if not kill.group[ownKey] and (not seen or not seen.lastSeen or clock.Now() - seen.lastSeen > GuildBoard.WITNESS_SECONDS) then return end
+        clock.After(WITNESS_DELAY + math.random() * WITNESS_SPREAD, function()
+            local current = repo.Board() and repo.Board().Kill(event.id)
+            if current and ns.Util.Count(current.witnesses) < WITNESSES then sync.Send("WITNESS", { event.id }) end
+        end)
+    end
+
     bus.Subscribe(ns.Events.KILL_RECORDED, function(record)
         local entry, callId = wanted.Find(record.victim), answeredCall or ""
         answeredCall = nil
@@ -162,10 +191,10 @@ function ns.CreateWantedService(deps)
         local function Fail(text)
             Say(string.format("You killed %s from The Hunt. %s No guild points awarded.", entry.enemy, text))
         end
-        local isSent, reason, detail = sync.Send("KILL", { entry.enemy, units.OwnLevel() or 0, tonumber(record.level) or 0, record.zone, callId },
-            function(isStored, copies, event)
-                if not isStored then Fail(ExplainFailure(event, copies, entry.enemy)) end
-            end)
+        local isSent, reason, detail = sync.Send("KILL", wanted.AddGroup({ entry.enemy, units.OwnLevel() or 0, tonumber(record.level) or 0,
+            record.zone or "", callId }), function(isStored, copies, event)
+            if not isStored then Fail(ExplainFailure(event, copies, entry.enemy)) end
+        end)
         if not isSent then Fail(Explain(reason, detail, entry.enemy)) end
     end)
 
@@ -180,9 +209,6 @@ function ns.CreateWantedService(deps)
             if isOwn then Say(string.format("Somebody else killed %s first. No guild points awarded.", event.enemy)) end
         elseif not isOwn then
             Say(string.format("%s killed %s from The Hunt.", event.author, event.enemy))
-            if units.IsGroupedWith(event.author) then
-                clock.After(JOIN_DELAY, function() sync.Send("JOINED", { event.id, units.OwnLevel() or 0 }) end)
-            end
         elseif kill.isOwnTarget then
             Say(string.format("%s is off the list. You nominated them yourself this month, so you get no guild points.", event.enemy))
         elseif kill.points == 0 then
@@ -197,6 +223,7 @@ function ns.CreateWantedService(deps)
     end
 
     bus.Subscribe(ns.Events.GUILD_EVENT_STORED, function(event, isOwn)
+        if (event.kind == "KILL" or event.kind == "AID") and not isOwn then ReportPart(event) end
         if event.kind == "KILL" then
             AnnounceKill(event, isOwn)
         elseif event.kind == "NOMINATE" then

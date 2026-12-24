@@ -7,10 +7,12 @@ local PURPLE = { 0.70, 0.48, 1.00 }
 local SHARED = "Members see your name, class, when you're online, your targets, rallies and sightings. You can leave at any time."
 local QUESTIONS = {
     C = { title = "Found a Pact?", detail = "asks you to be a co-founder", note = "It takes three players. " .. SHARED },
-    M = { title = "Join a Pact?", detail = "invites you to a pact of %d players", note = SHARED },
+    M = { title = "Join a Pact?", detail = "invites you to a pact of %s players", note = SHARED },
     R = { title = "Return to Your Pact?", detail = "says you belong to their pact",
         note = "Your saved data doesn't know this pact. Decline if you don't know them. They are then told that you left." },
-    D = { title = "Disband the Pact?", detail = "wants to end your pact", confirm = "Click again to end it for everybody",
+    K = { title = "Remove a Member?", detail = "wants to remove %s", confirm = "Click again to remove them", label = "Remove",
+        note = "The founder already removed several players within an hour, so a co-founder must agree to more." },
+    D = { title = "Disband the Pact?", label = "Disband", detail = "wants to end your pact", confirm = "Click again to end it for everybody",
         note = "It ends for everybody if you agree, and all targets of the pact are deleted." },
 }
 
@@ -27,7 +29,7 @@ function ns.CreatePactWindow(deps)
             line = "|cffffc864" .. question.from .. "|r", detail = string.format(wording.detail, question.count or 0),
             tip = { wording.title, wording.note },
             actions = {
-                { label = question.kind == "D" and "Disband" or "Accept", icon = Icons.ACTIONS.accept, tip = wording.note, confirm = wording.confirm,
+                { label = wording.label or "Accept", icon = Icons.ACTIONS.accept, tip = wording.note, confirm = wording.confirm,
                     run = function() pact.Answer(true) end },
                 { label = "Decline", icon = Icons.ACTIONS.decline, run = function() pact.Answer(false) end },
             },

@@ -17,16 +17,17 @@ local PROFILE_SECONDS = 600       -- until somebody who did not answer is asked 
 
 ns.Kindred = { MAX = MAX_KINDRED }
 
---- deps: messages, profiles, players, identity, units, layers, worldMap, environment, settings, sounds, calendar, clock, bus, log
+--- deps: messages, questions, profiles, players, guildRoster, pactRepo, identity, units, worldMap, environment, settings, sounds, calendar,
+---       clock, bus, log
 function ns.CreateKindredService(deps)
     local messages, players, identity, units = deps.messages, deps.players, deps.identity, deps.units
-    local layers, worldMap, environment = deps.layers, deps.worldMap, deps.environment
+    local worldMap, environment, questions = deps.worldMap, deps.environment, deps.questions
     local settings, sounds, calendar, clock = deps.settings, deps.sounds, deps.calendar, deps.clock
     local bus, log = deps.bus, deps.log
     local kin, warnings = {}, {}      -- canonical name -> player; newest warning first
     local asked, replied = {}, {}     -- canonical name -> time
     local warnedAt, heardAt = {}, {}  -- canonical name -> time of the last warning sent and accepted
-    local lastDeath                   -- { id, at, zone, mapId, position, layerId, isSent }
+    local lastDeath                   -- { id, at, zone, mapId, position, isSent }
     local demo                        -- { kin, warnings } while the example is shown
     local kindred = {}
 
@@ -111,7 +112,8 @@ function ns.CreateKindredService(deps)
         end
     end)
 
-    -- isSeen: the user sees this player, so they may take the place of somebody not seen for long.
+    -- isSeen: the user's own game shows this player. They may take the place of somebody not seen for long, and they
+    -- learn the exact place when the user dies.
     local function Add(name, class, level, isSeen)
         local key = identity.Canonical(name)
         local entry = kin[key]
@@ -123,6 +125,7 @@ function ns.CreateKindredService(deps)
             kin[key] = entry
             log.Trace("kindred: %s added", name)
         end
+        entry.isSeen = entry.isSeen or isSeen
         entry.class, entry.level, entry.seenAt = class or entry.class, level or entry.level, clock.Now()
         Changed()
         return true
@@ -154,7 +157,10 @@ function ns.CreateKindredService(deps)
         if isListed then Add(name, class, level, true) end
         local oldest, isFull = Oldest()
         if units.InCombat() or messages.Waiting() >= MAX_WAITING or not isListed and isFull and not oldest then return end
-        if IsDue(asked, key, ASK_AGAIN_SECONDS) then messages.Whisper(name, WireFormat.Encode("KIN", 1, OwnFields())) end
+        if (isListed or questions.MayAsk(name)) and IsDue(asked, key, ASK_AGAIN_SECONDS)
+            and messages.Whisper(name, WireFormat.Encode("KIN", 1, OwnFields())) then
+            questions.Asked(name)
+        end
     end
 
     messages.Handle("KIN", function(fields, sender, channel)
@@ -194,18 +200,32 @@ function ns.CreateKindredService(deps)
     bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, function() Meet("mouseover") end)
     bus.Subscribe(ns.Events.TARGET_CHANGED, function() Meet("target") end)
 
+    messages.AddAcquaintance(function(name)
+        return kin[identity.Canonical(name)] ~= nil or units.IsGroupedWith(name)
+    end)
+
+    -- Whether a player may learn where exactly the user is. Anybody can ask to be Kindred from far away, so it takes more
+    -- than being on the list.
+    local function MayKnowPlace(entry)
+        local pact = deps.pactRepo.Pact()
+        return entry.isSeen or units.IsGroupedWith(entry.name) or deps.guildRoster.IsMember(entry.key) == true
+            or pact ~= nil and pact.records[entry.key] ~= nil
+    end
+
     -- Warning others -----------------------------------------------------------------------------------
 
     local function Warn(killer, others)
         local now, count = clock.Now(), 0
-        local text = WireFormat.Encode("WARN", DeathWarning.Fields({
-            at = lastDeath.at, enemy = identity.Spaced(identity.DisplayKey(killer), killer.name, killer.realm), class = killer.class,
-            level = tonumber(killer.level) or 0, others = others, zone = ns.Util.Truncate(lastDeath.zone or "", 40),
-            mapId = lastDeath.mapId, position = lastDeath.position, layerId = lastDeath.layerId,
-        }))
+        local function Text(isExact)
+            return WireFormat.Encode("WARN", DeathWarning.Fields({
+                at = lastDeath.at, enemy = identity.Spaced(identity.DisplayKey(killer), killer.name, killer.realm), class = killer.class,
+                level = tonumber(killer.level) or 0, others = others, zone = ns.Util.Truncate(lastDeath.zone or "", 40),
+                mapId = isExact and lastDeath.mapId or nil, position = isExact and lastDeath.position or nil,
+            }))
+        end
         for _, entry in ipairs(kindred.List()) do
             if now - (warnedAt[entry.key] or -DeathWarning.PAUSE_SECONDS) >= DeathWarning.PAUSE_SECONDS
-                and messages.Whisper(entry.name, text) then
+                and messages.Whisper(entry.name, Text(MayKnowPlace(entry))) then
                 warnedAt[entry.key] = now
                 count = count + 1
             end
@@ -221,7 +241,7 @@ function ns.CreateKindredService(deps)
         if not lastDeath or lastDeath.id ~= death.id then
             lastDeath = {
                 id = death.id, at = calendar.Now(), zone = death.zone, mapId = worldMap.CurrentId(),
-                position = worldMap.OwnPosition(), layerId = death.layerId,
+                position = worldMap.OwnPosition(),
             }
         end
         local killer, others = AssistCall.KillerOf(death, identity.Canonical)
@@ -239,8 +259,8 @@ function ns.CreateKindredService(deps)
         local list = kindred.Warnings()
         table.insert(list, 1, warning)
         list[MAX_WARNINGS + 1] = nil
-        Say(string.format("|cffff6655Kindred warning:|r %s was killed by %s in %s.%s", warning.caller, ns.AssistText.EnemyOf(warning),
-            ns.Theme.ZoneName(warning.zone), warning.isUnsure and " This might be on another layer." or ""))
+        Say(string.format("|cffff6655Kindred warning:|r %s was killed by %s in %s.", warning.caller, ns.AssistText.EnemyOf(warning),
+            ns.Theme.ZoneName(warning.zone)))
         if settings.Get("kindredSound") == true then sounds.Alert("kindred") end
         Changed()
         bus.Publish(ns.Events.KINDRED_WARNING, warning)
@@ -255,15 +275,13 @@ function ns.CreateKindredService(deps)
             return
         end
         heardAt[key] = now
-        local relevance = DeathWarning.Relevance(warning, worldMap.CurrentId(), layers.Current())
-        if relevance == "elsewhere" then
+        -- Dropped without an answer: an answer would tell the sender on which map the user is.
+        if not DeathWarning.IsHere(warning, worldMap.CurrentId(), environment.Zone()) then
             log.Trace("kindred: warning of %s dropped, another map", sender)
-            Remove(key, true)
-        elseif relevance then
-            warning.isUnsure = relevance == "unsure"
-            warning.isGrudge = players.FindGrudge(warning.enemy) ~= nil
-            ShowWarning(warning)
+            return
         end
+        warning.isGrudge = players.FindGrudge(warning.enemy) ~= nil
+        ShowWarning(warning)
     end)
 
     -- Watching a corpse ----------------------------------------------------------------------------------
@@ -274,7 +292,8 @@ function ns.CreateKindredService(deps)
         local name = units.FullName(unit)
         local key, position = name and identity.Canonical(name), nil
         for _, warning in ipairs(key and kindred.Active() or {}) do
-            if identity.Canonical(warning.enemy) == key and clock.Now() - (warning.reportedAt or -DeathWarning.SAW_SECONDS) >= DeathWarning.SAW_SECONDS then
+            local caller = kin[warning.callerKey]
+            if identity.Canonical(warning.enemy) == key and caller and MayKnowPlace(caller) and clock.Now() - (warning.reportedAt or -DeathWarning.SAW_SECONDS) >= DeathWarning.SAW_SECONDS then
                 position = position or worldMap.OwnPosition()
                 if worldMap.IsNear(warning.position, position, DeathWarning.SAW_YARDS)
                     and messages.Whisper(warning.caller, WireFormat.Encode("KINSAW", warning.enemy, AssistCall.PositionFields(position))) then
@@ -317,7 +336,7 @@ function ns.CreateKindredService(deps)
         return {
             id = "demo:" .. at .. ":" .. index, caller = caller[1], callerKey = identity.Canonical(caller[1]), at = at,
             enemy = enemy[1], class = enemy[2], level = enemy[3], others = enemy[4], zone = environment.Zone(),
-            mapId = worldMap.CurrentId(), position = worldMap.OwnPosition(), isUnsure = index % 2 == 0,
+            mapId = worldMap.CurrentId(), position = worldMap.OwnPosition(),
         }
     end
 
@@ -361,7 +380,7 @@ function ns.CreateKindredService(deps)
     function kindred.ShowNotice()
         if IsOn() and not settings.Get("kindredNoticeShown") and not messages.BlockReason() then
             settings.Set("kindredNoticeShown", true)
-            log.Print("Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and where, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab.")
+            log.Print("Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and in which zone. Those you met, your guild and your pact see the exact place, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab.")
         end
     end
 

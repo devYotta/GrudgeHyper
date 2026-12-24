@@ -111,7 +111,7 @@ function ns.CreateBloodboundKindred(deps)
             row:SetSelected(warning.id == selected)
             row.text:SetText(string.format("|cfff0d394%s|r was killed", warning.caller))
             row.lines[1]:SetText("By " .. AssistText.EnemyOf(warning))
-            row.lines[2]:SetText(AssistText.Death(warning, now) .. (warning.isUnsure and ", maybe another layer" or ""))
+            row.lines[2]:SetText(AssistText.Death(warning, now))
         end
     end
 
@@ -138,7 +138,7 @@ function ns.CreateBloodboundKindred(deps)
         if status == "demo" then return "This is an example. Nothing here is saved or sent." end
         if status == "off" then return "Kindred is off." end
         if status == "paused" then return "Kindred is paused: " .. reason .. "." end
-        return "Players leave the list an hour after you last saw them, or when they turn up on another map."
+        return "Players leave the list an hour after you last saw them."
     end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

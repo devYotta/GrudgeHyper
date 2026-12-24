@@ -11,6 +11,13 @@ function ns.CreatePactNaming(deps)
     local dialogs, targets, wanted, view = deps.dialogs, deps.pactTargets, deps.wanted, deps.view
     local naming = {}
 
+    local function Reasons()
+        local choices = {}
+        for i, reason in ipairs(PactBoard.REASONS) do choices[i] = { value = reason, label = reason } end
+        choices[#choices + 1] = { value = "", label = "No reason" }
+        return choices
+    end
+
     --- Asks for a reason and names the enemy { name, class, level }. index: the slot to use, or nil for a free one.
     function naming.Ask(enemy, index)
         index = index or view.pactSlot
@@ -20,11 +27,13 @@ function ns.CreatePactNaming(deps)
             deps.log.Print(why)
             return
         end
-        dialogs.Reason({
-            title = "New Pact Target", player = enemy.name, value = "", confirmLabel = "Name Target",
-            onConfirm = function(reason)
+        dialogs.Choose({
+            title = "New Pact Target", confirmLabel = "Name Target",
+            message = string.format("Your whole pact looks out for %s and sees the reason.", enemy.name),
+            groups = { { title = "Why?", choices = Reasons(), value = "" } },
+            onConfirm = function(values)
                 view.pactSlot = nil
-                if targets.Name(enemy, reason, index) then
+                if targets.Name(enemy, values[1], index) then
                     view.bloodboundPage, view.pactPage = "pact", "targets"
                     view.ShowTab("bloodbound")
                 end
@@ -51,9 +60,10 @@ function ns.CreatePactNaming(deps)
             groups = { { title = "What do you want to change?", choices = choices, value = "reason" } },
             onConfirm = function(values)
                 if values[1] == "reason" then
-                    dialogs.Reason({
-                        title = "Change the Reason", player = target.enemy, value = target.reason, confirmLabel = "Save",
-                        onConfirm = function(reason) targets.SetReason(slot.index, reason) end,
+                    dialogs.Choose({
+                        title = "Change the Reason", confirmLabel = "Save", message = "Your whole pact sees why you named " .. target.enemy .. ".",
+                        groups = { { title = "Why?", choices = Reasons(), value = target.reason } },
+                        onConfirm = function(chosen) targets.SetReason(slot.index, chosen[1]) end,
                     })
                 else
                     naming.Fill(slot.index)
@@ -68,6 +78,17 @@ function ns.CreatePactNaming(deps)
             title = "Remove This Target?", confirmLabel = "Remove",
             message = string.format("%s is taken off the target list of your whole pact, and the slot is free again.", slot.target.enemy),
             onConfirm = function() targets.Remove(slot.index) end,
+        })
+    end
+
+    --- A click on an enemy who was killed: the user may say that it never happened.
+    function naming.TakeBack(kill)
+        if not targets.MayTakeBack(kill) then return end
+        dialogs.Confirm({
+            title = "Take Back This Kill?", confirmLabel = "Take Back",
+            message = string.format("%s says they killed %s, whom you named. If that didn't happen, take it back: the kill doesn't count, and %s is your target again.",
+                kill.by, kill.enemy, kill.enemy),
+            onConfirm = function() targets.TakeBack(kill) end,
         })
     end
 
@@ -129,6 +150,15 @@ function ns.CreatePactTargets(deps)
         tooltip:AddLine("Whoever kills them frees the slot. They can be named again a day later.", 0.6, 0.6, 0.6, true)
     end
 
+    local function CooldownTooltip(row, tooltip)
+        local entry = row.item
+        tooltip:SetText(entry.enemy, 1.00, 0.78, 0.39)
+        tooltip:AddLine(string.format("Killed by %s on %s.", entry.by, Theme.Clock(entry.kill.at)), 0.9, 0.9, 0.9, true)
+        if targets.MayTakeBack(entry.kill) then
+            tooltip:AddLine("You named this enemy. Click if the kill never happened.", 0.55, 0.85, 1.0, true)
+        end
+    end
+
     function section.Build(parent)
         page = CreateFrame("Frame", nil, parent)
         page:SetAllPoints()
@@ -141,7 +171,8 @@ function ns.CreatePactTargets(deps)
         widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -250, 496)
             :SetText("Sightings are marked on your world map for 5 minutes. Right-click a marker to remove it.")
         Shared.CreateHeading(widgets, page, 0, -282, 500, "ON COOLDOWN")
-        cooldowns = Shared.CreateList(widgets, page, "PactCooldownScroll", 0, -314, 500, 84, 22)
+        cooldowns = Shared.CreateList(widgets, page, "PactCooldownScroll", 0, -314, 500, 84, 22,
+            function(row) naming.TakeBack(row.item.kill) end, CooldownTooltip)
         noCooldowns = widgets.CreateWrappedText(cooldowns.inset, "GameFontDisableSmall", 14, -12, 460)
         noCooldowns:SetText("Enemies your pact killed can be named again after 24 hours, or as soon as they kill one of you.")
 

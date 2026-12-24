@@ -10,9 +10,12 @@ local GREET_SECONDS, ONLINE_SECONDS = 300, 660
 local ASK_SECONDS, MAX_ASKED = 20, 2     -- so many members are asked for their copy at once
 local OUTSIDER_SECONDS = 60
 local MAX_VOTES = 200
+local PROBE_SECONDS = 10                 -- between two members who are only asked whether they are online
+local RECENT_SECONDS = 900               -- members heard so lately are probably still online
+local LIST_SECONDS = 30                  -- a list of online members belongs to a question that is not older
 local END_SECONDS = 600                  -- two members must agree within this time that the pact is over
 
---- deps: messages, pactRepo, units, calendar, clock, bus, log
+--- deps: messages, pactRepo, guildRoster, units, calendar, clock, bus, log
 function ns.CreatePactSyncService(deps)
     local messages, repo, units = deps.messages, deps.pactRepo, deps.units
     local calendar, clock, bus, log = deps.calendar, deps.clock, deps.bus, deps.log
@@ -21,6 +24,10 @@ function ns.CreatePactSyncService(deps)
     local greetedAt = 0
     local parts, votes, asked, told, ended = {}, {}, {}, {}, {}
     local joining               -- { id, from, name, namedAt }: the user accepted and waits for the list of members
+    local probe                 -- { members } still to be asked whether they are online
+    local listFrom              -- { key, at }: the member who was asked who else is online. false: nobody yet
+    local removals = {}         -- times when the founder removed a player
+    local onArrival = function() end
     local targetDigest = function() return 0 end
     local heldVersions = function() return 0, 0, 0, 0, 0 end
     local ownStats = function() return { kills = 0, told = 0, helped = 0 } end
@@ -124,20 +131,24 @@ function ns.CreatePactSyncService(deps)
         end)
     end
 
-    --- Whether something counts that a member passed on: at once from the founder, or once two members said it.
-    function sync.IsConfirmed(text, member)
-        if member.role == "F" then return true end
+    -- Whether at least two members said the same.
+    local function IsAgreed(text, member)
         if ns.Util.Count(votes) >= MAX_VOTES then votes = {} end
         votes[text] = votes[text] or {}
         votes[text][member.key] = true
         return ns.Util.Count(votes[text]) >= 2
     end
 
+    --- Whether something counts that a member passed on: at once from the founder, or once two members said it.
+    function sync.IsConfirmed(text, member) return member.role == "F" or IsAgreed(text, member) end
+
+    messages.AddAcquaintance(function(name) return not repo.IsDemo() and sync.Member(repo.Canonical(name)) ~= nil end)
+
     -- The pact ends ----------------------------------------------------------------------------------
 
     local function Forget()
-        parts, votes, asked, told, ended = {}, {}, {}, {}, {}
-        joining = nil
+        parts, votes, asked, told, ended, removals = {}, {}, {}, {}, {}, {}
+        joining, probe, listFrom = nil, nil, nil
     end
 
     -- how: "left" or "over"
@@ -339,6 +350,22 @@ function ns.CreatePactSyncService(deps)
         return member.role == "C" and isPlain
     end
 
+    -- Whether a record takes another player out of the pact.
+    local function IsRemoval(member, record)
+        return record.key ~= member.key and not PactBoard.IsActive(record) and sync.Member(record.key) ~= nil
+    end
+
+    -- Whether the founder removes more players within an hour than they may alone.
+    local function IsMassRemoval(member, list)
+        if member.role ~= "F" then return false end
+        local now, count = clock.Now(), 0
+        for i = #removals, 1, -1 do
+            if now - removals[i] >= PactBoard.REMOVAL_SECONDS then table.remove(removals, i) end
+        end
+        for _, record in ipairs(list) do if IsRemoval(member, record) then count = count + 1 end end
+        return count > 0 and #removals + count > PactBoard.FREE_REMOVALS
+    end
+
     local function Receive(sender, id, list)
         local pact, key = repo.Pact(), repo.Canonical(sender)
         if not pact and sync.IsJoining() == id and joining.from == key then
@@ -355,12 +382,14 @@ function ns.CreatePactSyncService(deps)
         end
         local member = pact and pact.id == id and sync.Member(key)
         if not member then return end
-        local accepted = {}
+        local accepted, needsConsent = {}, IsMassRemoval(member, list)
         for _, record in ipairs(list) do
             local known = pact.records[record.key]
-            if PactBoard.Wins(record, known)
-                and (MayWrite(member, record, known) or sync.IsConfirmed(PactBoard.WriteRecord(record), member)) then
+            local text, isRemoval = PactBoard.WriteRecord(record), IsRemoval(member, record)
+            if PactBoard.Wins(record, known) and (isRemoval and needsConsent and IsAgreed(text, member)
+                or not (isRemoval and needsConsent) and (MayWrite(member, record, known) or IsAgreed(text, member))) then
                 accepted[#accepted + 1] = record
+                if isRemoval and member.role == "F" then removals[#removals + 1] = clock.Now() end
             end
         end
         Merge(accepted)
@@ -395,15 +424,76 @@ function ns.CreatePactSyncService(deps)
             versions[1], versions[2], versions[3], versions[4], versions[5], stats.points or "-", stats.kills, stats.told .. ":" .. stats.helped)
     end
 
-    --- Greets members: everybody after logging in, later only those who are online.
-    function sync.Greet(isEverybody)
+    -- Who is probably online: members heard lately, and those whom the guild or the friends list shows.
+    local function IsLikelyOnline(member)
+        local seen = repo.Pact().lastSeen[member.key]
+        return sync.IsOnline(member.key) or seen ~= nil and calendar.Now() - seen < RECENT_SECONDS
+            or deps.guildRoster.IsOnline(member.key) == true or units.IsFriendOnline(member.name) == true
+    end
+
+    -- Members about whom nothing is known are asked one after the other. The first one who answers knows the others.
+    local function Probe(current)
+        if probe ~= current then return end
+        if not messages.BlockReason() then
+            local member
+            repeat member = table.remove(current, 1) until not member or sync.Member(member.key) and not sync.IsOnline(member.key)
+            if not member then
+                probe = nil
+                return
+            end
+            SendGreeting(member, true)
+        end
+        clock.After(PROBE_SECONDS, function() Probe(current) end)
+    end
+
+    --- Greets members. isStart: after logging in, nobody knows yet who is online. Later only those who are.
+    function sync.Greet(isStart)
         if not repo.Pact() or repo.IsDemo() or messages.BlockReason() then return false end
         greetedAt = clock.Now()
+        local unknown, seen = {}, repo.Pact().lastSeen
         for _, member in ipairs(sync.Members()) do
-            if member.key ~= repo.OwnKey() and (isEverybody or sync.IsOnline(member.key)) then SendGreeting(member, isEverybody) end
+            if member.key ~= repo.OwnKey() then
+                if sync.IsOnline(member.key) or isStart and IsLikelyOnline(member) then
+                    SendGreeting(member, isStart)
+                elseif isStart and deps.guildRoster.IsOnline(member.key) ~= false then
+                    unknown[#unknown + 1] = member
+                end
+            end
+        end
+        if isStart then
+            table.sort(unknown, function(a, b)
+                local first, second = seen[a.key] or 0, seen[b.key] or 0
+                if first ~= second then return first > second end
+                return a.key < b.key
+            end)
+            probe, listFrom = unknown, false
+            Probe(unknown)
         end
         return true
     end
+
+    -- Tells a member who just logged in who else is online, and whether the user knows for sure.
+    local function SendOnline(member)
+        local names = {}
+        local function Flush()
+            sync.Send(member.name, "ON", probe == nil and greeted and 1 or 0, unpack(names))
+            names = {}
+        end
+        for _, other in ipairs(sync.Members()) do
+            if other.key ~= member.key and other.key ~= repo.OwnKey() and sync.IsOnline(other.key) then names[#names + 1] = other.name end
+            if #names == 4 then Flush() end
+        end
+        Flush()
+    end
+
+    sync.Handle("ON", function(fields, member)
+        if not listFrom or listFrom.key ~= member.key or clock.Now() - listFrom.at > LIST_SECONDS then return end
+        for i = 2, #fields do
+            local other = sync.Member(repo.Canonical(fields[i]))
+            if other and other.key ~= repo.OwnKey() and not sync.IsOnline(other.key) then SendGreeting(other, true) end
+        end
+        if fields[1] == "1" then probe = nil end
+    end)
 
     -- Asks for a copy, at most two members at once. what: R (records) or T (targets)
     local function Ask(member, what)
@@ -447,7 +537,14 @@ function ns.CreatePactSyncService(deps)
             return
         end
         sync.Hear(sender)
-        if fields[4] == "1" then SendGreeting(member, false) end
+        if fields[4] == "1" then
+            SendGreeting(member, false)
+            onArrival(member)
+        end
+        if listFrom == false then
+            listFrom = { key = key, at = now }
+            sync.Send(sender, "GET", "O")
+        end
         if WireFormat.ReadNumber(fields[2], 999999999) ~= PactBoard.RecordDigest(pact.records, calendar.Now(), pact.name) then Ask(member, "R") end
         pact.stats[key] = PactBoard.ReadStats(fields[10], fields[11], fields[12]) or pact.stats[key]
         onVersions(member, { unpack(fields, 5, 9) })
@@ -456,7 +553,7 @@ function ns.CreatePactSyncService(deps)
 
     local onAsked = function() end
     sync.Handle("GET", function(fields, member)
-        if fields[1] == "R" then sync.SendRecords(member.name) elseif fields[1] == "T" then onAsked(member) end
+        if fields[1] == "R" then sync.SendRecords(member.name) elseif fields[1] == "T" then onAsked(member) elseif fields[1] == "O" then SendOnline(member) end
     end)
 
     sync.HandleAnybody("END", function(fields, sender)
@@ -480,6 +577,9 @@ function ns.CreatePactSyncService(deps)
     function sync.Attach(links)
         targetDigest, heldVersions, onVersions, onAsked = links.digest, links.versions, links.onVersions, links.onAsked
     end
+
+    --- fn(member) runs when a member just logged in.
+    function sync.OnArrival(fn) onArrival = fn end
 
     --- fn() returns what the user tells about themselves: { points, kills, told, helped }.
     function sync.AttachStats(fn) ownStats = fn end

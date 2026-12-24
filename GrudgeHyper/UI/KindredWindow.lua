@@ -21,7 +21,7 @@ function ns.CreateKindredWindow(deps)
         if not current then return end
         local now, warning = deps.calendar.Now(), current
         local title = warning.caller .. " Was Killed"
-        local remark = warning.isGrudge and "This enemy is on your Grudge List." or warning.isUnsure and "This might be on another layer." or nil
+        local remark = warning.isGrudge and "This enemy is on your Grudge List." or nil
         notice.Show({
             key = count, rgb = RED, icon = Icons.EVENTS.death, title = title, line = AssistText.EnemyOf(warning),
             detail = AssistText.Spot(warning, now) .. (warning.isGrudge and "  |cffffc864Grudge|r" or ""),

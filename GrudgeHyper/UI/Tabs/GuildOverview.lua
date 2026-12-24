@@ -12,7 +12,7 @@ local HUNT_COLORS = { open = { 0.35, 0.95, 0.40 }, closed = { 1.0, 0.30, 0.22 } 
 local TOP = 5
 local TABARD_SIZE = 112
 local GUILD_FACTS = { "Kills", "The Hunt", "Busiest zone", "Members", "Rewards" }
-local OWN_FACTS = { "Kills", "Next place", "Nominations", "Rally", "Missed rallies" }
+local OWN_FACTS = { "Kills", "Next place", "Nominations", "Rally", "Rallies answered" }
 
 local ROW_HEIGHT, ROW_STEP = 36, 38
 local BAR_COLUMNS = { { "accepted", "ACCEPTED", 150, ACCENTS.gold }, { "avenged", "AVENGED", 268, ACCENTS.green } }
@@ -36,6 +36,8 @@ function ns.CreateGuildOverview(deps, nav)
         tooltip:SetText(isOpen and "Hunt Open" or "Hunt Closed", isOpen and 0.64 or 1, isOpen and 0.90 or 0.40, isOpen and 0.21 or 0.33)
         if blocked then
             tooltip:AddLine("Paused: " .. blocked .. ".", 0.9, 0.9, 0.9, true)
+        elseif sync.IsUnheard() then
+            tooltip:AddLine(sync.MissingText(count), 1, 0.6, 0.5, true)
         elseif isOpen then
             tooltip:AddLine(ns.Util.CountOf(count, "guildmate") .. " can record your kills.", 0.9, 0.9, 0.9, true)
         else
@@ -49,7 +51,7 @@ function ns.CreateGuildOverview(deps, nav)
         tooltip:AddLine("Guild points only exist in GrudgeHyper and start again on the 1st of each month. They are separate from your Vengeance Points.", 0.9, 0.85, 0.75, true)
         tooltip:AddLine(string.format("+%d for killing a player from The Hunt, +%d for helping.", POINTS.KILL, POINTS.JOINED), 0.8, 0.95, 0.6, true)
         tooltip:AddLine(string.format("+%d for avenging a guildmate's rally, +%d for helping.", POINTS.AID, POINTS.AID_JOINED), 0.8, 0.95, 0.6, true)
-        tooltip:AddLine(string.format("-%d for missing %d rallies within 24 hours without helping once.", POINTS.MISSED, GuildBoard.MISSED_CALLS), 1, 0.6, 0.5, true)
+        tooltip:AddLine("Avenging the same guildmate pays once a day. Only guildmates in the killer's group get points for helping.", 0.9, 0.9, 0.9, true)
         tooltip:AddLine(string.format("Kills only count while at least %d guildmates with GrudgeHyper are online to record them.", COPIES), 0.9, 0.9, 0.9, true)
     end
 
@@ -260,7 +262,7 @@ function ns.CreateGuildOverview(deps, nav)
                 }
             end
         end
-        topHint:SetText(known > 1 and string.format("From %s who share their profile.", ns.Util.CountOf(known, "member"))
+        topHint:SetText(known > 1 and string.format("Told by %s themselves, for fun only.", ns.Util.CountOf(known, "member"))
             or "Guildmates appear once they were online with you.")
     end
 
@@ -291,8 +293,7 @@ function ns.CreateGuildOverview(deps, nav)
             or own.ahead and "Same points as " .. own.ahead.name or "Earn guild points to get ranked")
         ownFacts[3]:SetText(string.format("%d of %d left this week", own.left, GuildBoard.NOMINATIONS_PER_WEEK))
         ownFacts[4]:SetText(own.wait > 0 and "Again in " .. ns.AssistText.Duration(own.wait) or "Ready when an enemy kills you")
-        ownFacts[5]:SetText(string.format("%s%d|r in 24 hours, %d cost you points", own.missed >= GuildBoard.MISSED_CALLS - 1 and "|cffff6655" or "|cffffffff",
-            own.missed, GuildBoard.MISSED_CALLS))
+        ownFacts[5]:SetText(own.told > 0 and string.format("%d of %d in the last 30 days", own.helped, own.told) or "None to answer in the last 30 days")
     end
 
     function section.Refresh()

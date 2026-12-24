@@ -8,15 +8,18 @@ local ASK_AGAIN_SECONDS = 600
 local ANSWER_AGAIN_SECONDS = 30
 local KEEP_SECONDS = 1800
 local MAX_KNOWN = 200
+local MAX_STRANGERS = 10 -- answers per minute to players the user doesn't see and has nothing to do with
 local MAX_WAITING = 5 -- while this many messages wait, hovering more players asks nothing
 
---- deps: messages, vengeanceRepo, progress, identity, units, settings, clock, bus, log
+--- deps: messages, questions, vengeanceRepo, progress, identity, units, settings, clock, bus, log
 function ns.CreateProfileService(deps)
     local messages, repo, progress = deps.messages, deps.vengeanceRepo, deps.progress
     local identity, units, settings = deps.identity, deps.units, deps.settings
     local clock, bus, log = deps.clock, deps.bus, deps.log
     local known, order = {}, {} -- session only: canonical name -> profile, oldest first
     local asked, answered = {}, {}
+    local strangers, strangersSince = 0, 0
+    local questions = deps.questions
     local profiles = {}
 
     local function IsSharing()
@@ -89,11 +92,14 @@ function ns.CreateProfileService(deps)
         if not fullName or not own or messages.BlockReason() or messages.Waiting() >= MAX_WAITING then
             return false
         end
+        if not withAchievements and not questions.MayAsk(fullName) then return false end
         local seconds = withAchievements and ANSWER_AGAIN_SECONDS or ASK_AGAIN_SECONDS
         if not IsDue(asked, fullName:lower() .. (withAchievements and "+" or ""), seconds) then
             return false
         end
-        return messages.Whisper(fullName, WireFormat.Encode("ASK", withAchievements and 1 or 0, Profile.SummaryFields(own)))
+        local isSent = messages.Whisper(fullName, WireFormat.Encode("ASK", withAchievements and 1 or 0, Profile.SummaryFields(own)))
+        if isSent then questions.Asked(fullName) end
+        return isSent
     end
 
     --- Asks a player by name, also for their achievements.
@@ -106,10 +112,23 @@ function ns.CreateProfileService(deps)
         return messages.Whisper(fullName, WireFormat.Encode("ASK", 1, Profile.SummaryFields(own)))
     end
 
+    -- Players the user sees, and those of the guild, pact, group or Kindred, always get an answer. Others may hover over the
+    -- user without being seen, so a few of them get one too.
+    local function MayAnswer(sender)
+        if messages.IsAcquainted(sender) then return true end
+        for _, unit in ipairs(units.VisibleFriends()) do
+            if units.FullName(unit) == sender then return true end
+        end
+        local now = clock.Now()
+        if now - strangersSince >= 60 then strangers, strangersSince = 0, now end
+        strangers = strangers + 1
+        return strangers <= MAX_STRANGERS
+    end
+
     messages.Handle("ASK", function(fields, sender, channel)
         local summary = Profile.ReadSummary(fields[2], fields[3], fields[4])
         local own = profiles.Own()
-        if channel ~= "WHISPER" or not IsSharing() or not summary or not own then
+        if channel ~= "WHISPER" or not IsSharing() or not summary or not own or not MayAnswer(sender) then
             return
         end
         local entry, isNew = Store(sender, summary)

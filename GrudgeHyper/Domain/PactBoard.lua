@@ -3,7 +3,7 @@
 -- cooldowns and the list of targets follow from these alone, so all members reach the same result. No WoW API here.
 local _, ns = ...
 
-local WireFormat, GuildBoard, Util = ns.WireFormat, ns.GuildBoard, ns.Util
+local WireFormat, GuildBoard = ns.WireFormat, ns.GuildBoard
 
 local PactBoard = {
     MIN = 3, MAX = 15, CO_FOUNDERS = 2, SLOTS = 5,
@@ -12,7 +12,7 @@ local PactBoard = {
     COOLDOWN_SECONDS = 86400,      -- after a pact kill
     KEEP_SECONDS = 30 * 86400,     -- players who left are remembered, so members who were away learn it
     CLOCK_TOLERANCE = 120,
-    MAX_REASON = 60,
+    FREE_REMOVALS = 2, REMOVAL_SECONDS = 3600, -- the founder removes so many players per hour alone, then a co-founder must agree
     MIN_NAME = 3, MAX_NAME = 24,   -- letters in the pact's name
 }
 ns.PactBoard = PactBoard
@@ -156,13 +156,35 @@ end
 
 -- Targets --------------------------------------------------------------------------------------------
 
+-- Why an enemy is a target. Only the number is sent, so nobody can write something else.
+PactBoard.REASONS = { "Camps the same place", "Kills low levels", "Killed me many times", "Attacks with a group" }
+
+--- One of these reasons, or "" for any other text.
+function PactBoard.ReadReason(text)
+    for _, reason in ipairs(PactBoard.REASONS) do
+        if reason == text then return reason end
+    end
+    return ""
+end
+
+local function ReasonNumber(text)
+    for i, reason in ipairs(PactBoard.REASONS) do
+        if reason == text then return i end
+    end
+    return 0
+end
+
+--- A member who took back a kill of their target ends it in the same second in which it began.
+function PactBoard.IsTakenBack(kill) return kill.endedAt == kill.at end
+
 -- targets: member key -> { [slot] = { version, since, enemy, class, level, reason } }. version grows with every change
 -- and is a time; since is the version that brought this enemy. An empty slot has the enemy "".
--- kills: enemy key -> { enemy, class, level, at, by, endedAt }. endedAt: the enemy killed a member after that.
+-- kills: enemy key -> { enemy, class, level, at, by, endedAt, ownerKey, reason }. endedAt: the enemy killed a member after
+-- that. ownerKey and reason: who had named the enemy and why, where that is known.
 
 --- Fields of a slot in sending order.
 function PactBoard.SlotFields(owner, index, slot)
-    return owner, index, slot.version, slot.since, slot.enemy, slot.class or "", slot.level or 0, slot.reason or ""
+    return owner, index, slot.version, slot.since, slot.enemy, slot.class or "", slot.level or 0, ReasonNumber(slot.reason)
 end
 
 --- owner name, index, slot - or nil.
@@ -176,7 +198,7 @@ function PactBoard.ReadSlot(fields, now)
     end
     return owner, index, {
         version = version, since = since, enemy = enemy, class = GuildBoard.ReadClass(fields[6]),
-        level = WireFormat.ReadNumber(fields[7], 99) or 0, reason = Util.Truncate(fields[8] or "", PactBoard.MAX_REASON),
+        level = WireFormat.ReadNumber(fields[7], 99) or 0, reason = PactBoard.REASONS[WireFormat.ReadNumber(fields[8], 99)] or "",
     }
 end
 

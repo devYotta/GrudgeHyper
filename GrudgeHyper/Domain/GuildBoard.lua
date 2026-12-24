@@ -6,17 +6,20 @@ local _, ns = ...
 local WireFormat = ns.WireFormat
 
 local GuildBoard = {
+    RULES_VERSION = 2,         -- grows whenever these rules change. Members tell it, because other rules mean other scores
     NOMINATIONS_PER_WEEK = 3,
     REQUIRED_COPIES = 3,       -- other members who must store an event before it counts
     JOIN_SECONDS = 90,         -- how long after a kill group members can report that they took part
-    POINTS = { KILL = 10, JOINED = 5, AID = 8, AID_JOINED = 4, MISSED = 5 }, -- MISSED is taken away
-    MISSED_CALLS = 5,          -- calls for help within MISSED_SECONDS without helping once: a penalty
-    MISSED_SECONDS = 86400,
+    POINTS = { KILL = 10, JOINED = 5, AID = 8, AID_JOINED = 4 },
+    PAIR_SECONDS = 86400,      -- avenging the same member again within this time pays nothing
+    WITNESS_SECONDS = 600,     -- a member who saw the enemy this long before a kill is a witness
+    MAX_GROUP = 5,             -- group members a kill can name
+    MAX_OFFICER_RANK = 9,
     MAX_GOLD = 99999,
     -- Reasons for reports and bans. Messages send the number, so new ones are added at the end.
     REASONS = { "Fake kills", "Kills arranged with the enemy", "Points from a second character", "Something else" },
     -- How many past months an event is kept, if not 1.
-    KEEP_MONTHS = { PLAN = 12, RESULT = 12, PAID = 12, BAN = 1200, UNBAN = 1200, RECRUIT = 1200 },
+    KEEP_MONTHS = { PLAN = 12, RESULT = 12, PAID = 12, BAN = 1200, UNBAN = 1200, RECRUIT = 1200, OFFICERS = 1200 },
 }
 ns.GuildBoard = GuildBoard
 
@@ -28,6 +31,8 @@ local function Class(text) return text and text:find("^%u+$") and #text <= 20 an
 local function OptionalName(text) return (text == nil or text == "") and "" or Name(text) end
 local function Gold(text) return WireFormat.ReadNumber(text, GuildBoard.MAX_GOLD) end
 local function Flag(text) return WireFormat.ReadNumber(text, 1) end
+-- Canonical names separated by ";". Older kills don't have this field.
+local function Group(text) return text and #text <= 150 and text or "" end
 local function Number(max)
     return function(text)
         local number = WireFormat.ReadNumber(text, max)
@@ -42,9 +47,11 @@ end
 local SCHEMA = {
     NOMINATE = { { "enemy", Name }, { "class", Class }, { "level", Level } },
     WITHDRAW = { { "enemy", Name } },
-    KILL = { { "enemy", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text }, { "callId", OptionalName } },
-    PENALTY = { { "missed", Number(999) } },
-    AID = { { "enemy", Name }, { "caller", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text }, { "callId", Name } },
+    KILL = { { "enemy", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text }, { "callId", OptionalName },
+        { "group", Group } },
+    AID = { { "enemy", Name }, { "caller", Name }, { "ownLevel", Level }, { "level", Level }, { "zone", Text }, { "callId", Name },
+        { "group", Group } },
+    WITNESS = { { "killId", Name } },
     JOINED = { { "killId", Name }, { "ownLevel", Level } },
     VOID = { { "killId", Name } },
     BAN = { { "playerKey", Name }, { "player", Name }, { "month", Month }, { "isOpen", Flag }, { "reason", Number(#GuildBoard.REASONS) } },
@@ -54,6 +61,7 @@ local SCHEMA = {
         { "name3", OptionalName }, { "gold3", Gold } },
     PAID = { { "month", Month }, { "place", Number(3) }, { "isPaid", Flag } },
     RECRUIT = { { "isOn", Flag } },
+    OFFICERS = { { "rank", Number(GuildBoard.MAX_OFFICER_RANK) } },
 }
 
 GuildBoard.ReadName, GuildBoard.ReadClass, GuildBoard.ReadMonth = Name, Class, Month
@@ -89,14 +97,39 @@ function GuildBoard.Copy(saved)
     return GuildBoard.NewEvent(saved.kind, saved.author, saved.authorKey, saved.time, saved.number, GuildBoard.Fields(saved))
 end
 
---- Number that is the same for the same content, used to compare the records of two members.
-function GuildBoard.Hash(event)
-    local hash = 7
-    for char in (event.id .. event.kind .. table.concat(GuildBoard.Fields(event), "\t")):gmatch(".") do
-        hash = (hash * 31 + char:byte()) % 2147483647
+--- As many of the group members as fit into a message next to the other fields of a kill. keys: canonical names.
+function GuildBoard.WriteGroup(keys, fields)
+    local room = 160
+    for _, value in ipairs(fields) do room = room - #tostring(value) - 1 end
+    local text, count = "", 0
+    for _, key in ipairs(keys) do
+        if count < GuildBoard.MAX_GROUP and #text + #key + 1 <= room then
+            text, count = text .. (count > 0 and ";" or "") .. key, count + 1
+        end
     end
-    return hash
+    return text
 end
+
+local SIZE_A, SIZE_B = 67108859, 67108837
+
+--- Two numbers that are the same for the same content, used to compare the records of two members.
+function GuildBoard.Hash(event)
+    local text, a, b = event.id .. event.kind .. table.concat(GuildBoard.Fields(event), "\t"), 7, 11
+    for i = 1, #text do
+        local byte = text:byte(i)
+        a, b = (a * b + byte * 7919 + 1) % SIZE_A, (b * 8191 + a + byte) % SIZE_B
+    end
+    return a, b
+end
+
+--- The sum of many events: { count, a, b }. Digest writes it as text.
+function GuildBoard.NewSum() return { count = 0, a = 0, b = 0 } end
+function GuildBoard.AddToSum(sum, a, b, isRemoved)
+    local sign = isRemoved and -1 or 1
+    sum.count, sum.a, sum.b = sum.count + sign, (sum.a + sign * a) % SIZE_A, (sum.b + sign * b) % SIZE_B
+end
+function GuildBoard.Digest(sum) return string.format("%08d%08d", sum.a, sum.b) end
+function GuildBoard.ReadDigest(text) return type(text) == "string" and #text == 16 and text:match("^%d+$") or nil end
 
 --- Points after the level rule: half when the target is more than 5 levels lower, nothing beyond 10. An unknown
 --- level counts in full, because the game hides the level of much stronger players.
@@ -120,7 +153,8 @@ end
 function GuildBoard.Replay(events, calendar)
     local listed = {}    -- enemy key -> nomination
     local used = {}      -- author key -> week -> list of nominations
-    local penalized = {} -- author key -> time of the last penalty
+    local paidPairs = {} -- caller and helper -> time of the last paid help
+    local officerRank = 1
     local killed = {}    -- month -> enemy key -> kill
     local nominated = {} -- month -> enemy key -> author key -> true
     local scores = {}    -- month -> author key -> score
@@ -151,7 +185,7 @@ function GuildBoard.Replay(events, calendar)
         score.key, score.name = event.authorKey, event.author
         score.points = (score.points or 0) + earned
         points[event.id] = earned
-        for _, field in ipairs({ "kills", "assists", "bounties", "answered", "penalties" }) do score[field] = score[field] or 0 end
+        for _, field in ipairs({ "kills", "assists", "bounties", "answered" }) do score[field] = score[field] or 0 end
         for _, field in ipairs(fields) do score[field] = score[field] + 1 end
         if earned > 0 then score.reachedAt = event.time end
         score.awards = score.awards or {}
@@ -211,6 +245,20 @@ function GuildBoard.Replay(events, calendar)
         return entry.byKey == authorKey or Sub(nominated, month, entry.key)[authorKey] == true
     end
 
+    -- Whether helping this member pays. Two friends could otherwise kill the same victim again and again.
+    local function TakePair(callerKey, helperKey, time)
+        local pair = callerKey .. ">" .. helperKey
+        if time - (paidPairs[pair] or 0) < GuildBoard.PAIR_SECONDS then return false end
+        paidPairs[pair] = time
+        return true
+    end
+
+    local function GroupSet(text)
+        local group = {}
+        for key in text:gmatch("[^;]+") do group[key] = true end
+        return group
+    end
+
     function RULES.KILL(event)
         local key, month = event.enemy:lower(), calendar.Month(event.time)
         local entry = Active(key, event.time)
@@ -221,7 +269,7 @@ function GuildBoard.Replay(events, calendar)
             local kill = {
                 id = event.id, entry = entry, month = month, by = event.author, byKey = event.authorKey, time = event.time,
                 level = event.level, points = earned, joinPoints = GuildBoard.POINTS.JOINED, isOwnTarget = isOwn, isBounty = true,
-                zone = event.zone, joined = {}, awarded = {},
+                zone = event.zone, joined = {}, awarded = {}, group = GroupSet(event.group), witnesses = {},
             }
             kills[event.id], Sub(killed, month)[key], listed[key] = kill, kill, nil
             entry.killedBy = event.author
@@ -240,13 +288,15 @@ function GuildBoard.Replay(events, calendar)
         if not callerKey or callerKey == event.authorKey or answered[event.callId] then return "unlisted" end
         return function()
             local entry = { key = event.enemy:lower(), enemy = event.enemy }
-            local earned = IsNominator(event.authorKey, entry, month) and 0
+            local isPaid = TakePair(callerKey, event.authorKey, event.time)
+            local earned = (not isPaid or IsNominator(event.authorKey, entry, month)) and 0
                 or GuildBoard.PointsFor(GuildBoard.POINTS.AID, event.ownLevel, event.level)
             answered[event.callId] = true
             kills[event.id] = {
                 id = event.id, entry = entry, month = month, by = event.author, byKey = event.authorKey, time = event.time,
                 level = event.level, points = earned, joinPoints = GuildBoard.POINTS.AID_JOINED, callerKey = callerKey, answeredKey = callerKey,
-                caller = event.caller, zone = event.zone, joined = {}, awarded = {},
+                caller = event.caller, zone = event.zone, joined = {}, awarded = {}, group = GroupSet(event.group), witnesses = {},
+                isRepeated = not isPaid,
             }
             AddScore(event, earned, { "kills", "answered" }, kills[event.id])
         end
@@ -255,26 +305,26 @@ function GuildBoard.Replay(events, calendar)
     function RULES.JOINED(event)
         local kill = kills[event.killId]
         if not kill or kill.isVoid or event.authorKey == kill.byKey or event.authorKey == kill.callerKey or kill.joined[event.authorKey]
-            or event.time > kill.time + GuildBoard.JOIN_SECONDS then
+            or event.time > kill.time + GuildBoard.JOIN_SECONDS or not kill.group[event.authorKey] then
             return "unlisted"
         end
         return function()
-            kill.joined[event.authorKey] = true
-            local isOwn = IsNominator(event.authorKey, kill.entry, kill.month)
-            AddScore(event, isOwn and 0 or GuildBoard.PointsFor(kill.joinPoints, event.ownLevel, kill.level),
+            kill.joined[event.authorKey], kill.witnesses[event.authorKey] = true, event.author
+            local isUnpaid = IsNominator(event.authorKey, kill.entry, kill.month)
+                or kill.callerKey and not TakePair(kill.callerKey, event.authorKey, event.time)
+            AddScore(event, isUnpaid and 0 or GuildBoard.PointsFor(kill.joinPoints, event.ownLevel, kill.level),
                 kill.answeredKey and kill.answeredKey ~= event.authorKey and { "assists", "answered" } or { "assists" }, kill)
         end
     end
 
-    -- The player was told about many calls for help and answered none. The score can fall below zero.
-    function RULES.PENALTY(event)
-        if event.missed < GuildBoard.MISSED_CALLS or event.time - (penalized[event.authorKey] or 0) < GuildBoard.MISSED_SECONDS then
+    -- A member who was in the group, or who saw the enemy shortly before. Pays nothing, but officers see it.
+    function RULES.WITNESS(event)
+        local kill = kills[event.killId]
+        if not kill or kill.byKey == event.authorKey or kill.witnesses[event.authorKey] or event.time < kill.time
+            or event.time > kill.time + GuildBoard.WITNESS_SECONDS then
             return "unlisted"
         end
-        return function()
-            penalized[event.authorKey] = event.time
-            AddScore(event, -GuildBoard.POINTS.MISSED, { "penalties" })
-        end
+        return function() kill.witnesses[event.authorKey] = event.author end
     end
 
     -- An officer or the guild master cancels a kill. A bounty is open again if its week is not over and its
@@ -348,6 +398,11 @@ function GuildBoard.Replay(events, calendar)
         return function() isRecruiting = event.isOn == 1 end
     end
 
+    function RULES.OFFICERS(event)
+        if officerRank == event.rank then return "unlisted" end
+        return function() officerRank = event.rank end
+    end
+
     local sorted = {}
     for _, event in pairs(events) do sorted[#sorted + 1] = event end
     table.sort(sorted, function(a, b)
@@ -414,6 +469,8 @@ function GuildBoard.Replay(events, calendar)
         return list
     end
     function board.IsRecruiting() return isRecruiting end
+    --- The lowest rank that counts as officer. The guild master has rank 0.
+    function board.OfficerRank() return officerRank end
     function board.Plan(month) return plans[month] end
     function board.Result(month) return results[month] end
 

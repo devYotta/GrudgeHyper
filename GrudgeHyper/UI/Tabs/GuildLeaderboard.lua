@@ -6,7 +6,7 @@ local Theme, GuildBoard, Shared = ns.Theme, ns.GuildBoard, ns.VengeanceUI
 -- Columns after the name: field of a score, title, left edge, width
 local COLUMNS = {
     { "points", "Points", 270, 90 }, { "answered", "Rallies Avenged", 375, 120 },
-    { "bounties", "Hunt Kills", 510, 140 }, { "penalties", "Penalties", 665, 110 },
+    { "bounties", "Hunt Kills", 510, 140 }, { "assists", "Kills Helped", 665, 110 },
 }
 
 --- deps: widgets, dialogs, wanted, moderation, calendar
@@ -23,14 +23,11 @@ function ns.CreateGuildLeaderboard(deps)
     local function ScoreTooltip(row, tooltip)
         local score = row.item
         tooltip:SetText(score.name, 1.00, 0.78, 0.39)
-        tooltip:AddLine(ns.Util.CountOf(math.max(0, score.points), "guild point"), 0.9, 0.9, 0.9)
+        tooltip:AddLine(ns.Util.CountOf(score.points, "guild point"), 0.9, 0.9, 0.9)
         tooltip:AddLine("Rallies avenged: " .. score.answered, 0.9, 0.9, 0.9)
         tooltip:AddLine("Hunt kills: " .. score.bounties, 0.9, 0.9, 0.9)
         tooltip:AddLine("Helped with kills of others: " .. score.assists, 0.9, 0.9, 0.9)
-        if score.penalties > 0 then
-            tooltip:AddLine(string.format("%s. Each one costs %d points, for missing %d rallies within 24 hours without helping once.",
-                ns.Util.CountOf(score.penalties, "penalty", "penalties"), GuildBoard.POINTS.MISSED, GuildBoard.MISSED_CALLS), 1, 0.45, 0.35, true)
-        end
+        tooltip:AddLine("Every addon counts from the same recorded kills.", 0.6, 0.6, 0.6, true)
     end
 
     local function ConfirmReport(reason)
@@ -106,8 +103,7 @@ function ns.CreateGuildLeaderboard(deps)
             row:SetSelected(score.key == (scoreKey or summary.ownKey))
             row.text:SetText(string.format("|cffc4b28e%d.|r  %s", place, score.name))
             for i, column in ipairs(COLUMNS) do
-                local value = math.max(0, score[column[1]]) -- penalties can push the real score below zero
-                row.cells[i]:SetText(column[1] == "penalties" and value > 0 and "|cffff6655" .. value .. "|r" or tostring(value))
+                row.cells[i]:SetText(tostring(score[column[1]]))
             end
         end
     end

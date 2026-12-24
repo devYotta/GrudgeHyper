@@ -9,6 +9,7 @@ function ns.CreatePactRally(deps)
     return ns.CreateAssistService({
         guildSync = {
             HandleLive = sync.Handle,
+            OnArrival = sync.OnArrival,
             Broadcast = sync.Broadcast,
             IsSharing = function() return repo.Pact() ~= nil end,
             Available = sync.OnlineCount,

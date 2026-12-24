@@ -1,35 +1,34 @@
 -- GrudgeHyper Services/GuildSyncService.lua
--- Keeps the guild's events equal on every member's computer.
---   Live: an event goes to the guild and counts once 3 other members answered that they stored it.
---   Later: members compare a checksum. Where it differs, they ask each other for the days that differ. Events
---   received this way count once two different members sent the same.
+-- Sends the guild's events to every member who is online: an event goes to the guild and counts once 3 other members
+-- answered that they stored it. Whoever was away gets it later, see Services/GuildHistoryService.lua. Every member also
+-- sends a sign of life every few minutes, with a checksum of what they have.
 -- The game only delivers guild messages from guild members and attaches the sender's name, so that is trusted.
 local _, ns = ...
 
 local GuildBoard, WireFormat = ns.GuildBoard, ns.WireFormat
-local HELLO_SECONDS, AWAY_SECONDS = 120, 280 -- a member is available until two signs of life are missing
+local HELLO_SECONDS, MAX_HELLO_SECONDS = 120, 300 -- between two signs of life, in a small and in a big guild
+local SMALL_GUILD, BIG_GUILD = 20, 60        -- members with the addon who are online
+local NEWCOMER_ANSWERS = 10                  -- about as many members greet a newcomer at once
 local STORE_SECONDS = 30
 local ANSWER_DELAY = 3                       -- answers are spread, so most members can stay silent
 local MAX_CLOCK_DIFFERENCE = 120
-local PULL_PAUSE, MAX_PULL_PAUSE = 300, 3600
-local DAYS_PER_MESSAGE = 9
-local PULL_GAP = 20                          -- between two requests, so a newcomer does not ask everybody at once
-local BULK_SECONDS, BULK_WAITING = 1, 2      -- old events only fill the gaps between other messages
-local MAX_BULK = 400
+local ECHO_SECONDS, RETRY_SECONDS = 10, 20   -- the game delivers the user's own guild messages to them as well
+local FULL_GREETING_EVERY = 5                -- points are only sent when they changed, and with every fifth sign of life
 
 --- deps: messages, guildRepo, calendar, identity, units, settings, clock, bus, log
 function ns.CreateGuildSyncService(deps)
     local messages, repo, calendar = deps.messages, deps.guildRepo, deps.calendar
     local identity, units, settings = deps.identity, deps.units, deps.settings
     local clock, bus, log = deps.clock, deps.bus, deps.log
-    local members = {}  -- canonical name -> { name, heardAt, pullAfter, pullPause }
+    local members = {}  -- canonical name -> { key, name, heardAt, rules }
     local pending = {}  -- event ID -> { event, stored, count, isOwn, onDone }
-    local answeredPull = {}
-    local bulk, bulkTimer = {}, nil
     local number, guildName, lastHelloAt, wasShown = 0, nil, nil, nil
-    local lastPullAt
+    local echoAt, unheard, isRetrying = nil, 0, false -- unheard: signs of life in a row that never came back
+    local lastGreeting, greetingsLeft = nil, 0
+    local wasToldRules = false
+    local awaySeconds = 2 * HELLO_SECONDS + 40
     local liveChecks = {} -- kind -> fn(event)
-    local greeting, onGreeting = function() end, function() end
+    local greeting, onGreeting, onHello, onStartOver, onArrival = function() end, function() end, function() end, function() end, function() end
     local sync = {}
 
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
@@ -41,7 +40,8 @@ function ns.CreateGuildSyncService(deps)
     -- Own nominations and kills on their way are reported as not stored.
     local function StartOver()
         local dropped = pending
-        members, pending, answeredPull, bulk, lastHelloAt = {}, {}, {}, {}, nil
+        members, pending, lastHelloAt, echoAt, unheard, lastGreeting = {}, {}, nil, nil, 0, nil
+        onStartOver()
         for _, entry in pairs(dropped) do
             if entry.onDone then entry.onDone(false, 0, entry.event) end
         end
@@ -59,16 +59,44 @@ function ns.CreateGuildSyncService(deps)
         return true
     end
 
+    sync.IsReady = IsReady
+
     -- Availability ---------------------------------------------------------------------------------
+
+    -- Longer in a big guild, so its members don't receive more messages than those of a small one.
+    local function HelloSeconds(count)
+        local share = math.max(0, math.min(1, (count - SMALL_GUILD) / (BIG_GUILD - SMALL_GUILD)))
+        return HELLO_SECONDS + math.floor(share * (MAX_HELLO_SECONDS - HELLO_SECONDS) / 60 + 0.5) * 60
+    end
+
+    -- A member is available until two signs of life are missing.
+    local function IsAvailable(member, now)
+        return now - member.heardAt <= awaySeconds
+    end
 
     --- Other members who can store events right now.
     function sync.Available()
         if repo.IsDemo() then return 5 end
         local count, now = 0, clock.Now()
         for _, member in pairs(members) do
-            if now - member.heardAt <= AWAY_SECONDS then count = count + 1 end
+            if IsAvailable(member, now) then count = count + 1 end
         end
         return count
+    end
+
+    --- Whether a member, by canonical name, is available now.
+    function sync.IsAvailable(key) return members[key] ~= nil and IsAvailable(members[key], clock.Now()) end
+
+    --- Whether the user's own guild messages don't come back, as far as the addon can tell.
+    function sync.IsUnheard() return not repo.IsDemo() and unheard >= 2 end
+
+    --- Whether some guildmates use a version with newer rules.
+    function sync.IsOutdated()
+        if repo.IsDemo() then return false end
+        for key, member in pairs(members) do
+            if sync.IsAvailable(key) and (member.rules or 0) > GuildBoard.RULES_VERSION then return true end
+        end
+        return false
     end
 
     --- isOpen, available members, reason when nothing can be sent at all
@@ -78,9 +106,17 @@ function ns.CreateGuildSyncService(deps)
         return count >= GuildBoard.REQUIRED_COPIES and not reason, count, reason
     end
 
+    --- Why an event was not stored, as a sentence. copies: members who did store it.
+    function sync.MissingText(copies)
+        if sync.IsUnheard() then
+            return "The game doesn't seem to deliver your guild messages right now, so nobody can record this. Some players have this problem."
+        end
+        return string.format("Not enough guildmates online to record this (%d of %d).", copies, GuildBoard.REQUIRED_COPIES)
+    end
+
     local function PublishStatus()
         local isOpen, count, reason = sync.Status()
-        local shown = tostring(isOpen) .. count .. tostring(reason)
+        local shown = tostring(isOpen) .. count .. tostring(reason) .. tostring(sync.IsUnheard()) .. tostring(sync.IsOutdated())
         if shown ~= wasShown then
             wasShown = shown
             bus.Publish(ns.Events.HUNT_STATUS_CHANGED, isOpen)
@@ -90,28 +126,63 @@ function ns.CreateGuildSyncService(deps)
     -- A message on the guild channel proves that its sender is a member.
     local function Hear(sender)
         local key = identity.Canonical(sender)
-        if identity.LooselySame(key, OwnKey()) then return nil end -- the game also delivers the user's own messages
+        if identity.LooselySame(key, OwnKey()) then
+            echoAt, unheard = clock.Now(), 0 -- the user's own message arrived
+            return nil
+        end
         local member = members[key]
         if not member then
-            member = { key = key, name = sender, pullAfter = 0, pullPause = PULL_PAUSE }
+            member = { key = key, name = sender }
             members[key] = member
         end
         member.heardAt = clock.Now()
-        repo.Store().seen[key] = calendar.Now()
+        local store = repo.Store()
+        store.seen[key], store.known[key] = calendar.Now(), store.known[key] or calendar.Now()
         PublishStatus()
         return member
     end
 
-    local function SayHello(isFirst)
-        local total = repo.Summary()
-        lastHelloAt = clock.Now()
-        messages.Guild(WireFormat.Encode("HI", isFirst and 1 or 0, total.count, total.sum, greeting()))
+    -- Points and version, or nothing while everybody knows them already.
+    local function GreetingFields(isFull)
+        local fields = { greeting() }
+        local text = table.concat(fields, ";")
+        if not isFull and text == lastGreeting and greetingsLeft > 0 then
+            greetingsLeft = greetingsLeft - 1
+            return "="
+        end
+        lastGreeting, greetingsLeft = text, FULL_GREETING_EVERY - 1
+        return unpack(fields)
+    end
+
+    -- isFirst: the user just arrived. isFull: somebody else did.
+    local function SayHello(isFirst, isFull)
+        local total, sentAt = repo.Summary(), clock.Now()
+        lastHelloAt = sentAt
+        messages.Guild(WireFormat.Encode("HI", isFirst and 1 or 0, total.count, GuildBoard.Digest(total), GuildBoard.RULES_VERSION,
+            GreetingFields(isFirst or isFull)), function(status)
+            if status ~= "sent" then return end
+            sentAt = clock.Now()
+            clock.After(ECHO_SECONDS, function()
+                if echoAt and echoAt >= sentAt or not lastHelloAt or messages.BlockReason() then return end
+                unheard = unheard + 1
+                PublishStatus()
+                if unheard == 1 and not isRetrying then
+                    isRetrying = true
+                    clock.After(RETRY_SECONDS, function()
+                        isRetrying = false
+                        if unheard == 1 and IsReady() and not messages.BlockReason() then SayHello(false, true) end
+                    end)
+                end
+            end)
+        end)
     end
 
     --- Once after login, and every minute.
     function sync.Tick()
         if not IsReady() then return end
-        if not lastHelloAt or clock.Now() - lastHelloAt >= HELLO_SECONDS then
+        local pause = HelloSeconds(sync.Available())
+        awaySeconds = 2 * pause + 40
+        if not lastHelloAt or clock.Now() - lastHelloAt >= pause then
             if not messages.BlockReason() then SayHello(not lastHelloAt) end
         end
         PublishStatus()
@@ -139,6 +210,15 @@ function ns.CreateGuildSyncService(deps)
     --- fn(fields, member) gets the added fields of every sign of life, which may be missing.
     function sync.OnGreeting(fn) onGreeting = fn end
 
+    --- fn(member, count, digest) runs with every sign of life of a member with the same rules.
+    function sync.OnHello(fn) onHello = fn end
+
+    --- fn(member) runs when a member just logged in.
+    function sync.OnArrival(fn) onArrival = fn end
+
+    --- fn() runs when the user changed the guild or the setting.
+    function sync.OnStartOver(fn) onStartOver = fn end
+
     --- An extra condition that new events of a kind must meet. fn(event) returns a reason against it, or nil.
     function sync.SetLiveCheck(kind, fn)
         liveChecks[kind] = fn
@@ -152,10 +232,10 @@ function ns.CreateGuildSyncService(deps)
 
     -- Live events ------------------------------------------------------------------------------------
 
-    local function Store(event, source)
-        local result = repo.Add(event, source)
+    local function Store(event)
+        local result = repo.Add(event)
         if result == "conflict" then log.Trace("guild event %s: two members have different content", event.id) end
-        if result == "new" or result == "waiting" then bus.Publish(ns.Events.GUILD_DATA_CHANGED) end
+        if result == "new" then bus.Publish(ns.Events.GUILD_DATA_CHANGED) end
         return result
     end
 
@@ -166,6 +246,8 @@ function ns.CreateGuildSyncService(deps)
         if isStored and Store(entry.event) == "new" then
             bus.Publish(ns.Events.GUILD_EVENT_STORED, entry.event, entry.isOwn == true)
         end
+        -- Others stored something that didn't reach the user. It will come later.
+        if not isStored and (entry.count > 0 or entry.isOwn) and not repo.IsDemo() and IsReady() then repo.Store().heard[id] = calendar.Now() end
         if entry.onDone then entry.onDone(isStored, entry.count, entry.event) end
     end
 
@@ -227,7 +309,7 @@ function ns.CreateGuildSyncService(deps)
         if reason == "closed" then
             local _, count, blocked = sync.Status()
             if blocked then return "Guild features are paused: " .. blocked .. "." end
-            return string.format("Not enough guildmates online (%d of %d). Try again later.", count, GuildBoard.REQUIRED_COPIES)
+            return sync.MissingText(count) .. " Try again later."
         end
         return reasons[reason] or "That didn't work. Please try again."
     end
@@ -235,9 +317,7 @@ function ns.CreateGuildSyncService(deps)
     --- Like Send, and says why when it fails. Returns whether it was sent.
     function sync.Try(kind, fields, say, reasons)
         local isSent, reason = sync.Send(kind, fields, function(isStored, copies)
-            if not isStored then
-                say(string.format("Not enough guildmates online to record this (%d of %d). Try again later.", copies, GuildBoard.REQUIRED_COPIES))
-            end
+            if not isStored then say(sync.MissingText(copies) .. " Try again later.") end
         end)
         if not isSent then say(Explain(reason, reasons)) end
         return isSent
@@ -251,14 +331,14 @@ function ns.CreateGuildSyncService(deps)
         end
     end
 
-    local function ReadEvent(author, time, count, kind, fields)
+    function sync.ReadEvent(author, time, count, kind, fields)
         local at = time and time:match("^%d%d%d%d%d%d%d%d%d%d$") -- a server time has 10 digits
         return GuildBoard.NewEvent(kind, author, identity.Canonical(author), tonumber(at), WireFormat.ReadNumber(count, 9999), fields)
     end
 
     messages.Handle("EV", function(fields, sender, channel)
         if channel ~= "GUILD" or not IsReady() or not Hear(sender) then return end
-        local event = ReadEvent(sender, fields[1], fields[2], fields[3], { unpack(fields, 4) })
+        local event = sync.ReadEvent(sender, fields[1], fields[2], fields[3], { unpack(fields, 4) })
         if not event or math.abs(event.time - calendar.Now()) > MAX_CLOCK_DIFFERENCE or repo.Event(event.id) then return end
         local reason = Check(event)
         if reason then
@@ -283,47 +363,31 @@ function ns.CreateGuildSyncService(deps)
         if not member or not author or not fields[2] or not fields[3] then return end
         local authorKey = identity.Canonical(author)
         local id = string.format("%s:%s:%s", authorKey, fields[2], fields[3])
+        if identity.LooselySame(authorKey, OwnKey()) then echoAt, unheard = clock.Now(), 0 end -- an answer to the user's own message
         if not repo.Event(id) then CountCopy(id, authorKey, member.key) end
     end)
 
-    -- Catching up ----------------------------------------------------------------------------------
-
-    local function SendBulk()
-        bulkTimer = nil
-        if #bulk > 0 and messages.Waiting() < BULK_WAITING then
-            local item = table.remove(bulk, 1)
-            if not messages.Whisper(item.target, item.text) then bulk = {} end
-        end
-        if #bulk > 0 then bulkTimer = clock.After(BULK_SECONDS, SendBulk) end
-    end
-
-    local function QueueBulk(target, text)
-        if text and #bulk < MAX_BULK then bulk[#bulk + 1] = { target = target, text = text } end
-        if not bulkTimer then bulkTimer = clock.After(0, SendBulk) end
-    end
+    -- Signs of life --------------------------------------------------------------------------------
 
     messages.Handle("HI", function(fields, sender, channel)
         if channel ~= "GUILD" or not IsReady() then return end
         local member = Hear(sender)
-        local count, sum = WireFormat.ReadNumber(fields[2], 99999), tonumber(fields[3] and fields[3]:match("^%d+$"))
-        if not member or not count or not sum then return end
-        onGreeting({ fields[4], fields[5], fields[6] }, member)
-        -- A newcomer learns who is here from everybody's next sign of life.
-        if fields[1] == "1" and lastHelloAt and clock.Now() - lastHelloAt > 20 then
+        local count, digest = WireFormat.ReadNumber(fields[2], 99999), GuildBoard.ReadDigest(fields[3])
+        if not member or not count or not digest then return end
+        member.rules = WireFormat.ReadNumber(fields[4], 9999) or 0
+        if fields[5] ~= "=" then onGreeting({ fields[5], fields[6], fields[7] }, member) end
+        if member.rules > GuildBoard.RULES_VERSION and not wasToldRules then
+            wasToldRules = true
+            log.Print("Some of your guildmates use a newer version of GrudgeHyper with other rules. Please update, or your leaderboard will differ from theirs.")
+        end
+        if fields[1] == "1" then onArrival(member) end
+        -- A newcomer learns who is here at once from some members, and from everybody else's next sign of life.
+        if fields[1] == "1" and lastHelloAt and clock.Now() - lastHelloAt > 20 and math.random() <= NEWCOMER_ANSWERS / math.max(1, sync.Available()) then
             clock.After(math.random() * 10, function()
-                if IsReady() and (not lastHelloAt or clock.Now() - lastHelloAt > 20) then SayHello(false) end
+                if IsReady() and (not lastHelloAt or clock.Now() - lastHelloAt > 20) then SayHello(false, true) end
             end)
         end
-        local total = repo.Summary()
-        if total.count == count and total.sum == sum then
-            member.pullPause = PULL_PAUSE
-        elseif count > 0 and clock.Now() >= member.pullAfter and clock.Now() - (lastPullAt or 0) >= PULL_GAP then
-            -- Waits longer after every attempt. New events reset the wait.
-            lastPullAt = clock.Now()
-            member.pullAfter = clock.Now() + member.pullPause
-            member.pullPause = math.min(MAX_PULL_PAUSE, member.pullPause * 2)
-            clock.After(2 + math.random() * 6, function() messages.Whisper(member.name, WireFormat.Encode("PULL")) end)
-        end
+        if member.rules == GuildBoard.RULES_VERSION then onHello(member, count, digest) end
     end)
 
     -- Whispers are only accepted from players heard on the guild channel this session.
@@ -343,67 +407,19 @@ function ns.CreateGuildSyncService(deps)
         return not repo.IsDemo() and messages.Whisper(member.name, WireFormat.Encode(kind, ...))
     end
 
+    --- A member heard this session by canonical name: { key, name }, or nil.
+    function sync.Member(key) return members[key] end
+
     --- Other members who are available now: { key, name }
     function sync.Members()
         local list, now = {}, clock.Now()
         for _, member in pairs(members) do
-            if now - member.heardAt <= AWAY_SECONDS then list[#list + 1] = member end
+            if IsAvailable(member, now) then list[#list + 1] = member end
         end
         return list
     end
 
-    local function IsAllowed(key)
-        local now = clock.Now()
-        if answeredPull[key] and now - answeredPull[key] < 60 then return false end
-        answeredPull[key] = now
-        return true
-    end
-
-    messages.Handle("PULL", function(_, sender, channel)
-        if not MemberOf(sender, channel) or not IsAllowed(sender) then return end
-        local parts = {}
-        local function Flush()
-            if #parts > 0 then QueueBulk(sender, WireFormat.Encode("DAYS", table.concat(parts, ","))) end
-            parts = {}
-        end
-        for day, part in pairs(select(2, repo.Summary())) do
-            parts[#parts + 1] = string.format("%d:%d:%d", day, part.count, part.sum)
-            if #parts == DAYS_PER_MESSAGE then Flush() end
-        end
-        Flush()
-    end)
-
-    messages.Handle("DAYS", function(fields, sender, channel)
-        local member = MemberOf(sender, channel)
-        if not member then return end
-        local _, days = repo.Summary()
-        for day, count, sum in (fields[1] or ""):gmatch("(%d+):(%d+):(%d+)") do
-            day = tonumber(day)
-            local own = days[day]
-            local isSame = own and own.count == tonumber(count) and own.sum == tonumber(sum)
-            if not isSame and #tostring(day) <= 6 and day * 86400 <= calendar.Now() then
-                QueueBulk(sender, WireFormat.Encode("GET", day))
-            end
-        end
-    end)
-
-    messages.Handle("GET", function(fields, sender, channel)
-        local day = WireFormat.ReadNumber(fields[1], 99999)
-        if not day or not MemberOf(sender, channel) or not IsAllowed(sender .. day) then return end
-        for _, event in ipairs(repo.EventsOfDay(day)) do
-            QueueBulk(sender, WireFormat.Encode("RE", event.author, event.time, event.number, event.kind, unpack(GuildBoard.Fields(event))))
-        end
-    end)
-
-    messages.Handle("RE", function(fields, sender, channel)
-        local member = MemberOf(sender, channel)
-        if not member then return end
-        local event = ReadEvent(fields[1] or "", fields[2], fields[3], fields[4], { unpack(fields, 5) })
-        if event and repo.IsKept(event) and event.time <= calendar.Now() + MAX_CLOCK_DIFFERENCE then
-            local result = Store(event, member.key)
-            if result == "new" or result == "waiting" then member.pullPause = PULL_PAUSE end
-        end
-    end)
+    messages.AddAcquaintance(function(name) return members[identity.Canonical(name)] ~= nil end)
 
     bus.Subscribe(ns.Events.SETTING_CHANGED, function(setting)
         if setting == "shareGuild" then

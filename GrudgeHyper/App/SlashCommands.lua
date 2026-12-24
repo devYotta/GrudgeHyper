@@ -49,7 +49,7 @@ local HELP = {
     "/ghyper profile shows the GrudgeHyper profile of your target, or your own",
     "/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)",
     "/ghyper debug, probe, log and trace help with troubleshooting",
-    "/ghyper net tests the connection to your target and your guild, /ghyper net burst tests its speed",
+    "/ghyper net self tests alone whether hidden messages arrive, /ghyper net tests it with your target and your guild",
     "/ghyper net offline tests what the game does with a message to a player who is not online",
 }
 
@@ -165,6 +165,7 @@ function ns.CreateSlashCommands(deps)
         ["pact target"] = deps.pactNaming.AskTarget,
         nominate = deps.nominations.AskTarget,
         net = deps.networkTest.Run,
+        ["net self"] = deps.networkTest.Self,
         ["net burst"] = deps.networkTest.Burst,
         ["net offline"] = deps.networkTest.Offline,
         vp = vengeance.PrintSummary,

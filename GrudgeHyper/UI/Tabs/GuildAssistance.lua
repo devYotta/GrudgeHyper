@@ -13,7 +13,7 @@ local GUILD = {
     lines = {
         "When an enemy player kills you, you can rally your guild.",
         "Killing the enemy earns helpers guild points, like a kill from The Hunt does.",
-        string.format("Missing %d rallies within 24 hours without helping once costs %d points.", ns.GuildBoard.MISSED_CALLS, ns.GuildBoard.POINTS.MISSED),
+        "Avenging the same guildmate pays once a day, and helpers must be in the killer's group.",
     },
 }
 

@@ -10,24 +10,24 @@ local GuildDemo = {
 ns.GuildDemo = GuildDemo
 
 local MEMBERS = { "Mira Dawnfield", "Torvald Ironhand", "Selene Ashwood", "Corin Blackwell" }
--- seconds ago, member ("me" is the user), kind, fields
+-- seconds ago, member ("me" is the user), kind, fields. A list among the fields is the group of the killer.
 local RECENT = {
     { 3000, 1, "NOMINATE", { "Grish Bonecleaver", "WARRIOR", 60 } },
     { 2900, 2, "NOMINATE", { "Zul Nightfang", "ROGUE", 58 } },
-    { 2400, 2, "KILL", { "Grish Bonecleaver", 60, 60, "Stranglethorn Vale" } },
+    { 2400, 2, "KILL", { "Grish Bonecleaver", 60, 60, "Stranglethorn Vale", "", { 3 } } },
     { 2390, 3, "JOINED", { "*", 59 } },
+    { 2380, 1, "WITNESS", { "*" } },
     { 2100, 1, "NOMINATE", { "Morga Ashtusk", "SHAMAN", 60 } },
-    { 1800, "me", "KILL", { "Zul Nightfang", 60, 58, "Hillsbrad Foothills" } },
+    { 1800, "me", "KILL", { "Zul Nightfang", 60, 58, "Hillsbrad Foothills", "", { 1 } } },
     { 1790, 1, "JOINED", { "*", 60 } },
     { 1500, 3, "NOMINATE", { "Vexa Gravewhisper", "WARLOCK", 57 } },
     { 900, 4, "NOMINATE", { "Rakthar Stonehoof", "DRUID", 0 } },
     { 800, 2, "AID", { "Uzgar Splitskull", GuildDemo.CALLER, 60, 60, "Ashenvale", "demo-call:1" } },
-    { 600, 3, "PENALTY", { 5 } },
-    { 500, 4, "PENALTY", { 6 } },
+    { 790, 1, "WITNESS", { "*" } },
 }
 local LAST_MONTH = {
     { 9000, 2, "NOMINATE", { "Skarn Bloodeye", "HUNTER", 60 } },
-    { 8000, 1, "KILL", { "Skarn Bloodeye", 60, 60, "Ashenvale" } },
+    { 8000, 1, "KILL", { "Skarn Bloodeye", 60, 60, "Ashenvale", "", { 4 } } },
     { 7990, 4, "JOINED", { "*", 60 } },
     { 6000, 3, "NOMINATE", { "Drek Hollowbone", "PRIEST", 60 } },
     { 5000, 1, "KILL", { "Drek Hollowbone", 60, 60, "Tarren Mill" } },
@@ -110,10 +110,15 @@ function GuildDemo.Create(ownName, canonical, now, monthStart, months, isMaster)
             local ago, member, kind, fields = unpack(line)
             local author = Name(member)
             if fields[1] == "*" then fields = { killId, fields[2] } end
+            if type(fields[6]) == "table" then
+                local group = {}
+                for i, who in ipairs(fields[6]) do group[i] = canonical(Name(who)) end
+                fields = { fields[1], fields[2], fields[3], fields[4], fields[5], table.concat(group, ";") }
+            end
             number = number + 1
             local event = ns.GuildBoard.NewEvent(kind, author, canonical(author), base - ago, number, fields)
             events[event.id] = event
-            if kind == "KILL" then killId = event.id end
+            if kind == "KILL" or kind == "AID" then killId = event.id end
         end
     end
     local helped = {}
@@ -125,6 +130,18 @@ function GuildDemo.Create(ownName, canonical, now, monthStart, months, isMaster)
         end
     end
     AddAll(helped, monthStart)
+    -- Most of these kills were seen by somebody. The others are for the guild master to look at.
+    local seen, count = {}, 0
+    for id, event in pairs(events) do
+        if event.kind == "AID" and event.number % 4 ~= 0 then seen[#seen + 1] = { event.time, 4, id, event.authorKey } end
+    end
+    table.sort(seen, function(a, b) return a[3] < b[3] end)
+    for _, line in ipairs(seen) do
+        local witness = canonical(MEMBERS[4]) == line[4] and 2 or 4
+        count = count + 1
+        local event = ns.GuildBoard.NewEvent("WITNESS", MEMBERS[witness], canonical(MEMBERS[witness]), line[1] + 20, 5000 + count, { line[3] })
+        events[event.id] = event
+    end
     AddAll(LAST_MONTH, monthStart)
     AddAll(RECENT, now)
 

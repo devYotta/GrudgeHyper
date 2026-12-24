@@ -17,6 +17,12 @@ function Version.Read(text)
     return { tonumber(major), tonumber(minor), tonumber(patch), name and STAGES[name] or RELEASE, text = text }
 end
 
+--- Whether an update from version b to version a could be real. Edited addons can tell any number.
+function Version.IsPlausible(a, b)
+    if a[1] ~= b[1] then return a[1] == b[1] + 1 and a[2] <= 5 end
+    return a[2] - b[2] <= 20
+end
+
 --- Whether version a is newer than version b. Both come from Read.
 function Version.IsNewer(a, b)
     for i = 1, 4 do

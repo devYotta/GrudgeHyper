@@ -8,13 +8,17 @@ local Theme, GuildBoard, Shared = ns.Theme, ns.GuildBoard, ns.VengeanceUI
 local TOP = -48 -- below the leaderboard's own buttons
 local LEFT_WIDTH, RIGHT_X = 280, 296
 local HALF_WIDTH, SECOND_X = 258, 570
+-- What can be unusual about a kill, see ModerationService.Review
+local DEMO_RANKS = { "Officer", "Veteran", "Member" }
+local REASONS = { nobody = "Nobody saw it", pair = "%d times the same two", late = "Came in later" }
 
---- deps: widgets, dialogs, moderation, rewards, summaries, guildRepo, calendar, view
-function ns.CreateGuildManage(deps)
+--- deps: widgets, dialogs, moderation, rewards, summaries, guildRepo, guildRoster, calendar, view. nav: { ShowPage(pageId) }
+function ns.CreateGuildManage(deps, nav)
     local widgets, dialogs, moderation, rewards = deps.widgets, deps.dialogs, deps.moderation, deps.rewards
-    local repo, calendar, view = deps.guildRepo, deps.calendar, deps.view
+    local repo, roster, calendar, view = deps.guildRepo, deps.guildRoster, deps.calendar, deps.view
     local manage, reportsPage, settingsPage = {}, {}, {}
-    local players, card, reportList, killList, plan, approval, recruiting
+    local players, card, reportList, killList, plan, approval, recruiting, officers
+    local review = {} -- kill ID -> entry of moderation.Review
     local month, shownPlan -- month being reviewed; amounts in the boxes
 
     -- Draws again whichever of the two pages is open.
@@ -125,11 +129,11 @@ function ns.CreateGuildManage(deps)
         reportList.dismiss:SetPoint("TOPLEFT", frame, "TOPLEFT", RIGHT_X, TOP - 328)
         widgets.AddTooltip(reportList.dismiss, "ANCHOR_TOP", function(_, tooltip)
             tooltip:SetText("Dismiss Reports", 1.00, 0.78, 0.39)
-            tooltip:AddLine("Hides these reports on your computer. Nothing changes for the player.", 0.9, 0.9, 0.9, true)
+            tooltip:AddLine("Hides these reports for you and for the officers who are online. Nothing changes for the player.", 0.9, 0.9, 0.9, true)
         end)
 
         Shared.CreateHeading(widgets, frame, SECOND_X, TOP - 92, HALF_WIDTH, "KILLS")
-        killList = Shared.CreateList(widgets, frame, "GuildKillScroll", SECOND_X, TOP - 124, HALF_WIDTH, 196, 50, function(row)
+        killList = Shared.CreateList(widgets, frame, "GuildKillScroll", SECOND_X, TOP - 124, HALF_WIDTH, 196, 65, function(row)
             kill = not row.item.isVoid and row.item or nil
             Refresh()
         end)
@@ -138,6 +142,7 @@ function ns.CreateGuildManage(deps)
         killList.cancel:SetPoint("TOPLEFT", frame, "TOPLEFT", SECOND_X, TOP - 328)
         widgets.AddTooltip(killList.cancel, "ANCHOR_TOP", function(_, tooltip)
             tooltip:SetText("Cancel Kill", 1.00, 0.78, 0.39)
+            tooltip:AddLine("A kill nobody saw can still be real, so ask first. Two friends who often avenge each other, or a kill that came in later, are worth a look too.", 0.9, 0.9, 0.9, true)
             tooltip:AddLine("Pick a kill first. Its points are taken back from everybody, while the month is still open.", 0.9, 0.9, 0.9, true)
         end)
     end
@@ -149,12 +154,17 @@ function ns.CreateGuildManage(deps)
         return math.min(GuildBoard.MAX_GOLD, tonumber((box:GetText() or ""):match("^%s*(%d+)%s*$")) or 0)
     end
 
+    local function ReviewText(pending)
+        return string.format("%s of the winners should be looked at first.", ns.Util.CountOf(#pending.review, "kill"))
+    end
+
     local function ApproveText(pending)
         local lines = {}
         for place, winner in ipairs(pending.winners) do
             lines[place] = string.format("%s  %s, %s: %dg", Theme.Ordinal(place), winner.name, ns.Util.CountOf(winner.points, "point"), pending.plan[place])
         end
         if #lines == 0 then lines[1] = string.format("Nobody reached %d points, so nobody wins a reward.", rewards.MIN_POINTS) end
+        if #pending.review > 0 then lines[#lines + 1] = "\n|cffff9955" .. ReviewText(pending) .. "|r" end
         return table.concat(lines, "\n") .. "\n\nThis can't be changed afterwards. You pay the rewards yourself."
     end
 
@@ -200,7 +210,7 @@ function ns.CreateGuildManage(deps)
 
     local function BuildApproval(frame)
         Shared.CreateHeading(widgets, frame, 416, TOP, 412, "RESULTS TO APPROVE")
-        approval = Shared.CreatePanel(widgets, frame, 416, TOP - 32, 412, 312)
+        approval = Shared.CreatePanel(widgets, frame, 416, TOP - 32, 412, 230)
         approval.title = widgets.CreateText(approval, "GameFontNormal", "TOPLEFT", approval, "TOPLEFT", 16, -14, 380)
         approval.places = {}
         for place = 1, 3 do
@@ -218,7 +228,15 @@ function ns.CreateGuildManage(deps)
             line.gold:SetJustifyH("RIGHT")
             approval.places[place] = line
         end
-        approval.text = widgets.CreateWrappedText(approval, "GameFontDisableSmall", 16, -136, 380, 120)
+        approval.text = widgets.CreateWrappedText(approval, "GameFontDisableSmall", 16, -130, 380, 56)
+        approval.review = widgets.CreateButton(approval, 140, "Look at Kills", function()
+            local pending = rewards.ToApprove()
+            if not pending then return end
+            month, kill = pending.month, nil
+            view.guildPlayer = pending.review[1] and pending.review[1].kill.byKey or nil
+            nav.ShowPage("reports")
+        end)
+        approval.review:SetPoint("BOTTOMRIGHT", approval, "BOTTOMRIGHT", -16, 16)
         approval.approve = widgets.CreateButton(approval, 220, "Approve Results", function()
             local pending = rewards.ToApprove()
             if not pending then return end
@@ -231,6 +249,30 @@ function ns.CreateGuildManage(deps)
             })
         end)
         approval.approve:SetPoint("BOTTOMLEFT", approval, "BOTTOMLEFT", 16, 16)
+
+        Shared.CreateHeading(widgets, frame, 416, TOP - 270, 412, "OFFICERS")
+        officers = Shared.CreatePanel(widgets, frame, 416, TOP - 302, 412, 44)
+        officers.rank = widgets.CreateDropdown(officers, {
+            width = 380, caption = "Lowest officer rank:",
+            options = function()
+                local options = {}
+                for rank = 1, GuildBoard.MAX_OFFICER_RANK do
+                    local name = repo.IsDemo() and DEMO_RANKS[rank] or not repo.IsDemo() and roster.RankName(rank)
+                    if name then options[#options + 1] = { value = rank, label = name } end
+                end
+                return options
+            end,
+            current = function() return (moderation.OfficerRank()) end,
+            onSelect = function(rank)
+                moderation.SetOfficerRank(rank)
+                Refresh()
+            end,
+        })
+        officers.rank:SetPoint("LEFT", officers, "LEFT", 16, 0)
+        widgets.AddTooltip(officers.rank, "ANCHOR_TOP", function(_, tooltip)
+            tooltip:SetText("Lowest Officer Rank", 1.00, 0.78, 0.39)
+            tooltip:AddLine("Members with this rank or a higher one see reports, cancel kills and ban players from the leaderboard.", 0.9, 0.9, 0.9, true)
+        end)
     end
 
     local function NewPage(parent)
@@ -254,7 +296,7 @@ function ns.CreateGuildManage(deps)
 
     -- Refresh: reports -------------------------------------------------------------------------------
 
-    local function FillPlayer(reports, board)
+    local function FillPlayer(reports, board, toCheck)
         return function(row, score, place)
             if not row.points then
                 row.points = widgets.CreateText(row, "GameFontNormalSmall", "RIGHT", row, "RIGHT", -8, 0, 36)
@@ -268,7 +310,8 @@ function ns.CreateGuildManage(deps)
             row.points:SetText(tostring(math.max(0, score.points)))
             local count = #(reports[score.key] or {})
             row.state:SetText(board.BanOf(score.key, month) and "|cffff6655Banned|r"
-                or count > 0 and Count("report", count, "ff9955") or "")
+                or count > 0 and Count("report", count, "ff9955")
+                or toCheck[score.key] and string.format("|cffff9955%d to check|r", toCheck[score.key]) or "")
         end
     end
 
@@ -284,6 +327,20 @@ function ns.CreateGuildManage(deps)
         row.detail:SetText(string.format("By %s, %s", report.by, Theme.ClockShort(report.at)))
     end
 
+    -- Who can confirm a kill, or what an officer should look at.
+    local function ProofText(item)
+        local entry = not item.isVoid and review[item.id]
+        if entry then
+            local parts = {}
+            for i, reason in ipairs(entry.reasons) do parts[i] = string.format(REASONS[reason], entry.count) end
+            return "|cffff9955" .. table.concat(parts, ", ") .. "|r"
+        end
+        local names = {}
+        for _, name in pairs(item.witnesses) do names[#names + 1] = name end
+        table.sort(names)
+        return #names > 0 and "|cffa3e635Seen by " .. table.concat(names, ", ") .. "|r" or ""
+    end
+
     local function FillKill(row, item)
         if not row.how then
             row.text:ClearAllPoints()
@@ -293,12 +350,14 @@ function ns.CreateGuildManage(deps)
             row.points:SetJustifyH("RIGHT")
             row.how = widgets.CreateText(row, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 12, -20, 210)
             row.detail = widgets.CreateText(row, "GameFontDisableSmall", "TOPLEFT", row, "TOPLEFT", 12, -34, 210)
+            row.proof = widgets.CreateText(row, "GameFontHighlightSmall", "TOPLEFT", row, "TOPLEFT", 12, -48, 226)
         end
         row:SetSelected(kill == item)
         row.text:SetText(string.format("%s |cffc4b28e%s|r", item.entry.enemy, item.level > 0 and item.level or "?"))
         row.points:SetText(item.isVoid and "|cffff6655Canceled|r" or ns.Util.CountOf(item.points, "point"))
         row.how:SetText(item.caller and "Rally of " .. item.caller or "The Hunt, nominated by " .. item.entry.by)
         row.detail:SetText(string.format("%s, %s", Theme.ZoneName(item.zone), Theme.ClockShort(item.time)))
+        row.proof:SetText(ProofText(item))
     end
 
     -- Everybody on the leaderboard of the month, then players banned without points that month, so their ban can
@@ -327,7 +386,12 @@ function ns.CreateGuildManage(deps)
 
     local function ShowPlayers(board)
         local reports = moderation.Reports(month)
-        local list = PlayersOf(board)
+        local list, toCheck = PlayersOf(board), {}
+        review = {}
+        for _, entry in ipairs(moderation.Review(month)) do
+            review[entry.kill.id] = entry
+            toCheck[entry.kill.byKey] = (toCheck[entry.kill.byKey] or 0) + 1
+        end
         selected = nil
         for _, score in ipairs(list) do
             if score.key == view.guildPlayer then selected = score end
@@ -337,10 +401,13 @@ function ns.CreateGuildManage(deps)
             for _, score in ipairs(list) do
                 if not selected and reports[score.key] then selected = score end
             end
+            for _, score in ipairs(list) do
+                if not selected and toCheck[score.key] then selected = score end
+            end
         end
         if kill and (board.Kill(kill.id) ~= kill or kill.isVoid) then kill = nil end
         players.month.SetLabel(Theme.MonthName(month))
-        players.list.Set(list, FillPlayer(reports, board))
+        players.list.Set(list, FillPlayer(reports, board, toCheck))
         players.empty:SetShown(#list == 0)
 
         local ban = selected and board.BanOf(selected.key, month)
@@ -387,6 +454,8 @@ function ns.CreateGuildManage(deps)
                 .. " You can change it until the month begins. You pay the rewards yourself.")
         end
         recruiting.check:SetChecked(board.IsRecruiting())
+        local rank, name = moderation.OfficerRank()
+        officers.rank.SetLabel(repo.IsDemo() and DEMO_RANKS[rank] or name or "Rank " .. rank + 1)
     end
 
     local function ShowApproval()
@@ -402,8 +471,9 @@ function ns.CreateGuildManage(deps)
         if pending and #pending.winners == 0 then
             approval.places[1].name:SetText(string.format("|cff9c907aNobody reached %d points.|r", rewards.MIN_POINTS))
         end
-        approval.text:SetText(pending
-            and "Approving tells the whole guild who won. It can't be changed afterwards. Winners are then asked whether you paid them."
+        approval.review:SetShown(pending ~= nil and #pending.review > 0)
+        approval.text:SetText(pending and (#pending.review > 0 and "|cffff9955" .. ReviewText(pending) .. "|r " or "")
+            .. "Approving tells the whole guild who won. It can't be changed afterwards. Winners are then asked whether you paid them."
             or "When a month with rewards ends, its winners show up here for you to approve.")
         approval.approve:SetShown(pending ~= nil)
         approval.approve:SetText(pending and "Approve " .. Theme.MonthName(pending.month) or "")

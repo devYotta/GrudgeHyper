@@ -23,6 +23,7 @@ Platform\PvPEnvironment.lua
 Platform\DeathRecap.lua
 Platform\DamageMeter.lua
 Platform\SoundPlayer.lua
+Platform\QuestionLimit.lua
 Platform\AddonMessages.lua
 Platform\GuildCalendar.lua
 Platform\GuildRoster.lua
@@ -88,10 +89,10 @@ Services\ProfileService.lua
 Services\UpdateNoticeService.lua
 Services\NetworkTestService.lua
 Services\GuildSyncService.lua
+Services\GuildHistoryService.lua
 Services\WantedService.lua
 Services\AssistService.lua
 Services\RallyHistory.lua
-Services\AssistDutyService.lua
 Services\ModerationService.lua
 Services\RewardService.lua
 Services\GuildSummaryService.lua

@@ -21,6 +21,8 @@ function ns.CreatePactService(deps)
     local outgoing = {} -- key -> { name, id, at }: invitations to an existing pact
     local question      -- { kind, id, from, count, at }: what another player asked the user
     local muted = {}
+    local claims = {}   -- pact ID -> { [player] = true }: who says that the user belongs to a pact the user doesn't know
+    local removedAt = {} -- when the founder removed players
     local endAskedAt    -- the founder asked to disband
     local session, ticking = 0, false
     local pact = {}
@@ -88,12 +90,17 @@ function ns.CreatePactService(deps)
     function pact.WaitingFor() return not repo.Pact() and sync.IsJoining() and question and question.from or nil end
 
     --- What another player asked and the user has not answered: { kind, from, count, left }. kind: C (found a pact
-    --- together), M (join one), R (return to one), D (disband).
+    --- together), M (join one), R (return to one), D (disband), K (remove a member, whose name is count then).
     function pact.Question()
         if not question or question.isAnswered then return nil end
         return { kind = question.kind, from = question.from, count = question.count,
             left = math.max(0, question.at + PactBoard.INVITE_SECONDS - clock.Now()) }
     end
+
+    messages.AddAcquaintance(function(name)
+        local key = repo.Canonical(name)
+        return not repo.IsDemo() and (pact.IsTaken(key) or question ~= nil and repo.Canonical(question.from) == key)
+    end)
 
     -- Inviting -------------------------------------------------------------------------------------
 
@@ -256,6 +263,7 @@ function ns.CreatePactService(deps)
     local ASKED = {
         C = "%s asks you to found a pact together.", M = "%s invites you to their pact.",
         R = "%s says that you belong to their pact.", D = "%s wants to disband your pact.",
+        K = "%s wants to remove another player from your pact and needs a co-founder to agree.",
     }
 
     local function Ask(kind, id, from, count)
@@ -280,6 +288,16 @@ function ns.CreatePactService(deps)
         end
     end)
 
+    -- Somebody says that the user belongs to a pact the user's data doesn't know. A stranger alone is not believed: it takes
+    -- a second member, or a player the user has something to do with.
+    local function IsBelieved(id, from)
+        if settings.Get("pactInvites") ~= true then return false end
+        if ns.Util.Count(claims) >= 20 and not claims[id] then claims = {} end
+        claims[id] = claims[id] or {}
+        claims[id][repo.Canonical(from)] = true
+        return ns.Util.Count(claims[id]) >= 2 or messages.IsAcquainted(from)
+    end
+
     bus.Subscribe(ns.Events.PACT_ASKED, function(request)
         if request.kind == "E" then
             -- A co-founder agrees to disband, as the founder asked.
@@ -287,14 +305,19 @@ function ns.CreatePactService(deps)
                 endAskedAt = nil
                 sync.ClaimEnd()
             end
-        elseif not repo.Pact() and not founding and not pact.Question() and not IsMuted(repo.Canonical(request.from)) then
+        elseif not repo.Pact() and not founding and not pact.Question() and not IsMuted(repo.Canonical(request.from))
+            and IsBelieved(request.id, request.from) then
             Ask("R", request.id, request.from, 0)
         end
     end)
 
-    sync.Handle("ASK", function(_, member)
-        if member.role == "F" and sync.IsLeader(sync.Own()) and not pact.Question() and not IsMuted(member.key) then
+    sync.Handle("ASK", function(fields, member)
+        if member.role ~= "F" or not sync.IsLeader(sync.Own()) or pact.Question() or IsMuted(member.key) then return end
+        local other = fields[1] == "K" and fields[2] and sync.Member(repo.Canonical(fields[2]))
+        if fields[1] == "D" then
             Ask("D", repo.Pact().id, member.name, 0)
+        elseif other and pact.CanRemove(other) then
+            Ask("K", repo.Pact().id, member.name, other.name)
         end
     end)
 
@@ -321,6 +344,10 @@ function ns.CreatePactService(deps)
         elseif asked.kind == "D" then
             question = nil
             sync.ClaimEnd()
+        elseif asked.kind == "K" then
+            question = nil
+            local member = sync.Member(repo.Canonical(asked.count))
+            if member then pact.Remove(member) end
         else
             asked.at = clock.Now()
             sync.Expect(asked.id, asked.from)
@@ -351,8 +378,30 @@ function ns.CreatePactService(deps)
         return own.role == "F" or own.role == "C" and member.role == "M"
     end
 
+    -- Asks the co-founders to remove a member, after the founder removed several others.
+    local function AskRemoval(member)
+        local count = 0
+        for _, other in ipairs(member.role == "M" and pact.CoFounders() or {}) do
+            if sync.IsOnline(other.key) and sync.Send(other.name, "ASK", "K", member.name) then count = count + 1 end
+        end
+        Say(string.format("You removed %d players within an hour. ", PactBoard.FREE_REMOVALS) .. (count > 0
+            and string.format("Your co-founders were asked: %s goes as soon as one of them agrees.", member.name)
+            or member.role == "M" and "A co-founder must agree to the next one, but none is online."
+            or "Wait a while before you remove a co-founder."))
+    end
+
+    --- The founder removes a few players per hour alone. After that a co-founder must agree.
     function pact.Remove(member)
         if not pact.CanRemove(member) then return end
+        local now = clock.Now()
+        for i = #removedAt, 1, -1 do if now - removedAt[i] >= PactBoard.REMOVAL_SECONDS then table.remove(removedAt, i) end end
+        if sync.Own().role == "F" and not repo.IsDemo() then
+            if #removedAt >= PactBoard.FREE_REMOVALS then
+                AskRemoval(member)
+                return
+            end
+            removedAt[#removedAt + 1] = now
+        end
         sync.Write({ { key = member.key, name = member.name, class = member.class, role = member.role:lower(), joinedAt = member.joinedAt } })
     end
 
@@ -420,11 +469,11 @@ function ns.CreatePactService(deps)
 
     bus.Subscribe(ns.Events.PACT_CHANGED, function(what)
         if what == "members" and question and question.isAnswered then question = nil end
-        if what == "ended" then outgoing, question, endAskedAt = {}, nil, nil end
+        if what == "ended" then outgoing, question, endAskedAt, removedAt = {}, nil, nil, {} end
     end, 20)
 
     bus.Subscribe(ns.Events.DATA_RESET, function()
-        founding, outgoing, question, muted, endAskedAt = nil, {}, nil, {}, nil
+        founding, outgoing, question, muted, endAskedAt, claims = nil, {}, nil, {}, nil, {}
     end)
 
     -- Example --------------------------------------------------------------------------------------

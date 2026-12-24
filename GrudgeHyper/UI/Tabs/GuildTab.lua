@@ -32,14 +32,13 @@ local INTRO = "Hunt the same enemies as your guildmates.\n\n"
     .. "|cffffc864Rally|r   When an enemy kills you, rally your guild. Helpers earn points for avenging you.\n\n"
     .. "|cffffc864Leaderboard|r   A new race every month. Guild points are separate from your Vengeance Points.\n\n"
     .. "|cffffc864Rewards|r   Your guild master can promise gold to the first three places, and pays it themselves."
-local RULE = string.format("Missing %d rallies within 24 hours without helping once costs %d guild points.", ns.GuildBoard.MISSED_CALLS,
-    ns.GuildBoard.POINTS.MISSED)
+local RULE = "Nobody can fully prove a kill in an addon. Your officers see who witnessed each one, and can cancel it."
 local PRIVACY = "While this is on, guildmates with GrudgeHyper see your nominations, your kills from the list with their zone and time, "
-    .. "your guild points and penalties, and your Vengeance Points and number of achievements if you show your profile. When you rally your guild or help somebody, they also see where you died and where you saw the enemy. "
+    .. "who was in your group or saw the enemy, your guild points, and your Vengeance Points and number of achievements if you show your profile. When you rally your guild or help somebody, they also see where you died and where you saw the enemy. "
     .. "Players of other guilds you meet see your guild's name, its active members, and its record of rallies and rewards. "
     .. "If you report a player, your officers and guild master see your name. Your grudges, notes and other deaths stay private."
 
---- deps: widgets, dialogs, view, wanted, nominations, assist, rallyHistory, moderation, rewards, summaries, overview, guildRepo, guildSync, calendar, settings
+--- deps: widgets, dialogs, view, wanted, nominations, assist, rallyHistory, moderation, rewards, summaries, overview, guildRepo, guildSync, guildHistory, calendar, settings
 function ns.CreateGuildTab(deps)
     local widgets, wanted, repo = deps.widgets, deps.wanted, deps.guildRepo
     local assist, view = deps.assist, deps.view
@@ -47,7 +46,7 @@ function ns.CreateGuildTab(deps)
     local sync, calendar, settings = deps.guildSync, deps.calendar, deps.settings
     local tab = { id = "guild" }
     local nav = {} -- what the pages may ask of the tab; completed below
-    local guildList, manage, leaderboard = ns.CreateGuildList(deps), ns.CreateGuildManage(deps), ns.CreateGuildLeaderboard(deps)
+    local guildList, manage, leaderboard = ns.CreateGuildList(deps), ns.CreateGuildManage(deps, nav), ns.CreateGuildLeaderboard(deps)
     local sections = {
         overview = ns.CreateGuildOverview(deps, nav), board = ns.CreateGuildBounties(deps), scores = leaderboard, assist = ns.CreateGuildAssistance(deps),
         rewards = ns.CreateGuildRewards(deps), guilds = guildList, reports = manage.reports, settings = manage.settings,
@@ -170,12 +169,14 @@ function ns.CreateGuildTab(deps)
         end
         local ban = moderation.OwnBan(summary.month)
         if ban then
-            return string.format("Your guild master took you off the leaderboard. Reason: %s.", ns.GuildBoard.REASONS[ban.reason])
+            return string.format("You were taken off the leaderboard. Reason: %s.", ns.GuildBoard.REASONS[ban.reason])
         end
-        local waiting = repo.Waiting()
+        if sync.IsOutdated() then return "Some guildmates use newer rules. Please update GrudgeHyper, or your scores will differ." end
+        if sync.IsUnheard() then return "The game doesn't seem to deliver your guild messages right now. Some players have this problem." end
+        local waiting = deps.guildHistory.Waiting()
         if waiting > 0 then
-            return string.format("%s from while you were away. A second guildmate must confirm %s.",
-                ns.Util.CountOf(waiting, "entry", "entries"), waiting == 1 and "it" or "them")
+            return string.format("%s from while you were away. %d guildmates must confirm %s.",
+                ns.Util.CountOf(waiting, "entry", "entries"), ns.GuildBoard.REQUIRED_COPIES, waiting == 1 and "it" or "them")
         end
         return "Points reset on the 1st of each month, nominations at the weekly reset."
     end

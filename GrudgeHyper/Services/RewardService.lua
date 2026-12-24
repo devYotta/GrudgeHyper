@@ -10,7 +10,7 @@ local MIN_POINTS = 30
 local ASK_AGAIN_SECONDS = 3 * 86400
 local REMIND_SECONDS = 7 * 86400 -- before a month ends
 
---- deps: guildSync, guildRepo, guildRoster, moderation, calendar, identity, units, bus, log
+--- deps: guildSync, guildHistory, guildRepo, guildRoster, moderation, calendar, identity, units, bus, log
 function ns.CreateRewardService(deps)
     local sync, repo, roster, moderation = deps.guildSync, deps.guildRepo, deps.guildRoster, deps.moderation
     local calendar, identity, units, bus, log = deps.calendar, deps.identity, deps.units, deps.bus, deps.log
@@ -41,6 +41,9 @@ function ns.CreateRewardService(deps)
         end
         return nil
     end)
+    for _, kind in ipairs({ "PLAN", "RESULT" }) do
+        deps.guildHistory.SetAuthority(kind, function(key) return moderation.IsMaster(key) end)
+    end
 
     -- Questions ------------------------------------------------------------------------------------
 
@@ -92,12 +95,20 @@ function ns.CreateRewardService(deps)
         return winners
     end
 
-    --- For the guild master: last month's result while it waits for approval, or nil. { month, plan, winners }
+    --- For the guild master: last month's result while it waits for approval, or nil. { month, plan, winners, review }
+    --- review: kills of the winners that somebody should look at, see moderation.Review.
     function rewards.ToApprove()
         local month = calendar.MonthBefore(ThisMonth())
         local plan = moderation.IsMaster() and rewards.Plan(month)
         if not plan or repo.Board().Result(month) then return nil end
-        return { month = month, plan = plan, winners = Winners(month) }
+        local winners, isWinner, review = Winners(month), {}, {}
+        for _, score in ipairs(winners) do isWinner[score.key] = true end
+        for _, entry in ipairs(moderation.Review(month)) do
+            local isTheirs = isWinner[entry.kill.byKey]
+            for key in pairs(entry.kill.joined) do isTheirs = isTheirs or isWinner[key] end
+            if isTheirs then review[#review + 1] = entry end
+        end
+        return { month = month, plan = plan, winners = winners, review = review }
     end
 
     --- Rewards of all approved months, newest first: { month, place, name, gold, isOwn, answer = nil, "paid" or "unpaid" }

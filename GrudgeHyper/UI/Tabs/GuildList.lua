@@ -127,7 +127,8 @@ function ns.CreateGuildList(deps)
         detail.note:SetText(not entry and "Pick a guild to see its numbers."
             or entry.isOld and "These numbers are more than 30 days old."
             or entry.backedBy >= BACKED and string.format("%d members reported about the same this week.", entry.backedBy)
-            or string.format("Reported by %s. GrudgeHyper can't check these numbers.", ns.Util.CountOf(math.max(1, entry.backedBy), "member")))
+            or entry.backedBy > 1 and string.format("Reported by %d members. GrudgeHyper can't check these numbers.", entry.backedBy)
+            or "Only one report so far, so take these numbers with care.")
         local canContact = entry ~= nil and summary.isRecruiting and not entry.isOld
         detail.contact:SetShown(canContact)
         if canContact then detail.contact:SetText("Whisper " .. ns.Util.Truncate(entry.contact, 26)) end

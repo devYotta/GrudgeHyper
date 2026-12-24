@@ -11,7 +11,7 @@ local MAX_REMEMBERED = 500   -- players
 local CALL_SECONDS = 30 * 86400
 local SCAN_SECONDS, SCAN_STEP = 30, 1.5
 
---- deps: messages, guildRepo, guildSync, encounteredGuilds, profiles, rewards, moderation, groupActions, identity, units,
+--- deps: messages, guildRepo, guildSync, guildHistory, encounteredGuilds, profiles, rewards, moderation, groupActions, identity, units,
 ---       settings, calendar, clock, bus, log
 function ns.CreateGuildSummaryService(deps)
     local messages, repo, sync, guilds = deps.messages, deps.guildRepo, deps.guildSync, deps.encounteredGuilds
@@ -67,6 +67,7 @@ function ns.CreateGuildSummaryService(deps)
     end)
 
     sync.SetLiveCheck("RECRUIT", function(event) return not moderation.IsMaster(event.authorKey) and "rank" or nil end)
+    deps.guildHistory.SetAuthority("RECRUIT", function(key) return moderation.IsMaster(key) end)
 
     --- Only the guild master.
     function summaries.SetRecruiting(isOn)

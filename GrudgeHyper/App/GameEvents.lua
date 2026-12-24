@@ -39,8 +39,8 @@ function ns.CreateGameEvents(deps)
 end
 
 --- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
----       layers, environment, sounds, minimap, messages, profiles, guildSync, assistDuty, moderation, rewards, kindred,
----       pactSync, pactTargets, suggestions, nearby, corpse, profilePanel, database, clock, bus, log
+---       layers, environment, sounds, minimap, messages, profiles, guildSync, guildHistory, moderation, rewards, kindred,
+---       pactSync, pactTargets, suggestions, nearby, corpse, profilePanel, networkTest, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
@@ -80,6 +80,7 @@ function ns.CreateEventRouter(deps)
         log.Printf("Version %s loaded for %s (%s). Type /ghyper to open it, or %s \"note\" to mark your target.",
             ns.VERSION, servers.OwnCharacterName(), servers.ActiveKey(), ns.ADD_COMMAND)
         messages.Start()
+        deps.networkTest.ShowNotice()
         profiles.ShowNotice()
         deps.kindred.ShowNotice()
         clock.Every(KINDRED_SECONDS, deps.kindred.Tick)
@@ -88,7 +89,7 @@ function ns.CreateEventRouter(deps)
         -- A random moment, so a guild that logs in together does not send everything at once.
         local function TickGuild()
             deps.guildSync.Tick()
-            deps.assistDuty.Tick()
+            deps.guildHistory.Tick()
             deps.moderation.Tick()
             deps.rewards.Tick()
         end

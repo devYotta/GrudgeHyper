@@ -59,7 +59,7 @@ function ns.CreatePactRepository(deps)
                     if type(slot) == "table" and IsTime(slot.version) and IsTime(slot.since) and type(slot.enemy) == "string" then
                         pact.targets[key][index] = {
                             version = slot.version, since = slot.since, enemy = slot.enemy, class = GuildBoard.ReadClass(slot.class),
-                            level = tonumber(slot.level) or 0, reason = type(slot.reason) == "string" and slot.reason or "",
+                            level = tonumber(slot.level) or 0, reason = PactBoard.ReadReason(slot.reason),
                         }
                     end
                 end
@@ -71,6 +71,7 @@ function ns.CreatePactRepository(deps)
                 pact.kills[key] = {
                     enemy = kill.enemy, by = kill.by, at = kill.at, class = GuildBoard.ReadClass(kill.class),
                     level = tonumber(kill.level) or 0, endedAt = IsTime(kill.endedAt) and kill.endedAt or nil,
+                    ownerKey = kept[kill.ownerKey or 0] and kill.ownerKey or nil, reason = PactBoard.ReadReason(kill.reason),
                 }
             end
         end

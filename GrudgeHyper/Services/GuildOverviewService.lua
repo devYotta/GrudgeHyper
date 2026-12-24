@@ -8,7 +8,7 @@ local HOUR, DAY = 3600, 86400
 local KEEP_SECONDS = 30 * DAY
 local PERIODS = { { "Last Hour", HOUR }, { "24 Hours", DAY }, { "7 Days", 7 * DAY }, { "30 Days", 30 * DAY } }
 
---- deps: guildSync, guildRepo, guildRoster, profiles, wanted, assist, assistDuty, rewards, identity, units, settings, calendar, bus
+--- deps: guildSync, guildRepo, guildRoster, profiles, wanted, assist, rallyHistory, rewards, identity, units, settings, calendar, bus
 function ns.CreateGuildOverviewService(deps)
     local sync, repo, roster, profiles = deps.guildSync, deps.guildRepo, deps.guildRoster, deps.profiles
     local wanted, assist, rewards, calendar = deps.wanted, deps.assist, deps.rewards, deps.calendar
@@ -93,15 +93,22 @@ function ns.CreateGuildOverviewService(deps)
         return result
     end
 
-    --- { kills, bounties, answered, ahead = { name, points }, isFirst, left, wait, missed }
+    --- { kills, bounties, answered, ahead = { name, points }, isFirst, left, wait, told, helped }. told and helped: rallies of others in the
+    --- last 30 days, and how many of them the user answered. Canceled ones only count when the user was quick enough.
     function overview.Own(summary)
         local score = summary.place and summary.ranking[summary.place] or {}
         local ahead = summary.place and summary.ranking[summary.place - 1]
+        local told, helped = 0, 0
+        for _, rally in ipairs(deps.rallyHistory.List()) do
+            if not rally.isOwn and (rally.isAnswered or rally.result ~= "canceled" and deps.rallyHistory.IsOver(rally)) then
+                told, helped = told + 1, helped + (rally.isAnswered and 1 or 0)
+            end
+        end
         return {
             kills = score.kills or 0, bounties = score.bounties or 0, answered = score.answered or 0,
             ahead = ahead and { name = ahead.name, points = ahead.points - score.points } or nil, isFirst = summary.place == 1,
             left = math.max(0, GuildBoard.NOMINATIONS_PER_WEEK - #summary.nominations), wait = assist.WaitLeft(),
-            missed = deps.assistDuty.Missed(),
+            told = told, helped = helped,
         }
     end
 

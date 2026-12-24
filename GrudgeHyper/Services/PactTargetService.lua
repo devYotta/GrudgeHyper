@@ -5,6 +5,7 @@ local _, ns = ...
 local PactBoard, GuildBoard, WireFormat, AssistCall = ns.PactBoard, ns.GuildBoard, ns.WireFormat, ns.AssistCall
 local SIGHTING_SECONDS = 180
 local PIN_SECONDS = 300
+local DROPPED_SECONDS = 60 -- the news that a slot is empty can arrive before the kill that emptied it
 local NEEDED_AT_ONCE = 3 -- members whose slots are asked for with one answer
 
 --- deps: pactRepo, pactSync, pact, units, identity, worldMap, environment, messages, settings, sounds, calendar, clock, bus, log
@@ -16,6 +17,7 @@ function ns.CreatePactTargetService(deps)
     local alertedAt = {} -- enemy key -> time of the last alert or own report
     local targets = {}
     local Say = sync.Say
+    local droppedAt = {} -- enemy key -> when a member took them off the list
     local cache          -- result of PactBoard.Targets until something changes
 
     local function Changed()
@@ -56,12 +58,12 @@ function ns.CreatePactTargetService(deps)
 
     function targets.IsOwn(target) return target.byKey == repo.OwnKey() end
 
-    --- Enemies who were killed lately: { enemy, class, by, left }, the shortest wait first.
+    --- Enemies who were killed lately: { enemy, class, by, left, kill }, the shortest wait first.
     function targets.Cooldowns()
         local pact, now, list = repo.Pact(), calendar.Now(), {}
         for _, kill in pairs(pact and pact.kills or {}) do
             local left = PactBoard.CooldownLeft(kill, now)
-            if left then list[#list + 1] = { enemy = kill.enemy, class = kill.class, by = kill.by, left = left } end
+            if left then list[#list + 1] = { enemy = kill.enemy, class = kill.class, by = kill.by, left = left, kill = kill } end
         end
         table.sort(list, function(a, b)
             if a.left ~= b.left then return a.left < b.left end
@@ -74,7 +76,7 @@ function ns.CreatePactTargetService(deps)
     function targets.Kills()
         local pact, list = repo.Pact(), {}
         for _, kill in pairs(pact and pact.kills or {}) do
-            if calendar.Now() - kill.at < PactBoard.KEEP_SECONDS then list[#list + 1] = kill end
+            if calendar.Now() - kill.at < PactBoard.KEEP_SECONDS and not PactBoard.IsTakenBack(kill) then list[#list + 1] = kill end
         end
         table.sort(list, function(a, b)
             if a.at ~= b.at then return a.at > b.at end
@@ -136,7 +138,7 @@ function ns.CreatePactTargetService(deps)
         local isSame = known and known.enemy ~= "" and enemy.name ~= "" and repo.Canonical(known.enemy) == repo.Canonical(enemy.name)
         slots[index] = {
             version = version, since = isSame and known.since or version, enemy = enemy.name, class = enemy.class or "UNKNOWN",
-            level = tonumber(enemy.level) or 0, reason = ns.Util.Truncate((reason or ""):gsub("[%c|]", ""), PactBoard.MAX_REASON),
+            level = tonumber(enemy.level) or 0, reason = PactBoard.ReadReason(reason),
         }
         if not isSame then pact.got[index] = {} end
         SendSlot(index, slots[index])
@@ -296,6 +298,7 @@ function ns.CreatePactTargetService(deps)
         repo.Pact().targets[owner.key] = slots
         local known = slots[index]
         if not known or slot.version > known.version then
+            if known and known.enemy ~= "" then droppedAt[repo.Canonical(known.enemy)] = clock.Now() end
             slots[index] = slot
             Changed()
             local isNew = slot.enemy ~= "" and (not known or known.since ~= slot.since)
@@ -315,32 +318,68 @@ function ns.CreatePactTargetService(deps)
         local pact, key = repo.Pact(), repo.Canonical(kill.enemy)
         local known, target = pact.kills[key], targets.Find(kill.enemy)
         if known and (known.at > kill.at or known.at == kill.at and (known.endedAt or not kill.endedAt)) then return end
+        local isSame = known and known.at == kill.at
+        kill.ownerKey = target and target.byKey or isSame and known.ownerKey or nil
+        kill.reason = target and target.reason or isSame and known.reason or ""
         pact.kills[key] = kill
         cache = nil
         if isLive then
             local isOwn = kill.by == units.OwnFullName()
             if isOwn then table.insert(pact.ownKills, kill.at) end
-            Say(string.format("%s killed %s, a target of your pact.%s They can be named again in 24 hours.", isOwn and "You" or kill.by, kill.enemy,
-                target and string.format(" %s named them.", targets.IsOwn(target) and "You" or target.by) or ""))
+            Say(string.format("%s killed %s, a target of your pact.%s They can be named again in 24 hours.%s", isOwn and "You" or kill.by, kill.enemy,
+                target and string.format(" %s named them.", targets.IsOwn(target) and "You" or target.by) or "",
+                targets.MayTakeBack(kill) and " If that didn't happen, take the kill back on the Targets page." or ""))
         end
         Sweep()
         Changed()
+    end
+
+    --- Whether the user named the killed enemy and may say that the kill never happened.
+    function targets.MayTakeBack(kill)
+        return kill.ownerKey == repo.OwnKey() and repo.Canonical(kill.by) ~= repo.OwnKey() and PactBoard.CooldownLeft(kill, calendar.Now()) ~= nil
+    end
+
+    -- name: who took it back
+    local function EndFalseKill(kill, name)
+        local pact = repo.Pact()
+        kill.endedAt = kill.at
+        if repo.Canonical(kill.by) == repo.OwnKey() then
+            for i = #pact.ownKills, 1, -1 do if pact.ownKills[i] == kill.at then table.remove(pact.ownKills, i) end end
+        end
+        Say(string.format("%s took back the kill of %s that %s reported. It doesn't count.", name, kill.enemy, kill.by))
+        Changed()
+    end
+
+    --- The kill never happened. The enemy gets one of the user's free slots again.
+    function targets.TakeBack(kill)
+        if not targets.MayTakeBack(kill) then return end
+        EndFalseKill(kill, "You")
+        sync.Broadcast("KILL", kill.enemy, kill.class or "", kill.level or 0, kill.at, kill.by, kill.endedAt)
+        local index, enemy = targets.FreeSlot(), { name = kill.enemy, class = kill.class, level = kill.level }
+        if index and targets.CanName(enemy, index) then Write(index, enemy, kill.reason) end
     end
 
     bus.Subscribe(ns.Events.KILL_RECORDED, function(record)
         local target = targets.Find(record.victim)
         if not target then return end
         local kill = { enemy = target.enemy, class = target.class, level = target.level, at = calendar.Now(), by = units.OwnFullName() }
-        AddKill(kill, true)
+        -- Sent first: AddKill may empty the slot, and a kill only counts for the others while the enemy is a target.
         sync.Broadcast("KILL", kill.enemy, kill.class, kill.level, kill.at, kill.by, 0)
+        AddKill(kill, true)
     end)
 
     sync.Handle("KILL", function(fields, member)
         local now, enemy, at = calendar.Now(), GuildBoard.ReadName(fields[1]), PactBoard.ReadTime(fields[4])
         local by, endedAt = GuildBoard.ReadName(fields[5]), PactBoard.ReadTime(fields[6])
         if not enemy or not at or not by or at > now + PactBoard.CLOCK_TOLERANCE or now - at >= PactBoard.COOLDOWN_SECONDS then return end
-        local isOwn = repo.Canonical(by) == member.key
-        if not isOwn and not sync.IsConfirmed(table.concat(fields, ";"), member) then return end
+        local isOwn, known = repo.Canonical(by) == member.key, repo.Pact().kills[repo.Canonical(enemy)]
+        if known and known.at == at and endedAt == at and known.ownerKey == member.key then
+            if not known.endedAt then EndFalseKill(known, member.name) end
+            return
+        end
+        -- A member's word is enough for their own kill of a real target. Everything else needs a second member.
+        local wasTarget = clock.Now() - (droppedAt[repo.Canonical(enemy)] or -DROPPED_SECONDS) < DROPPED_SECONDS
+        if not (isOwn and (wasTarget or targets.Find(enemy))) and not sync.IsConfirmed(table.concat(fields, ";"), member) then return end
         AddKill({ enemy = enemy, class = GuildBoard.ReadClass(fields[2]), level = WireFormat.ReadNumber(fields[3], 99) or 0, at = at, by = by,
             endedAt = endedAt }, isOwn and now - at < PactBoard.CLOCK_TOLERANCE)
     end)
@@ -414,7 +453,7 @@ function ns.CreatePactTargetService(deps)
         if what == "targets" then return end
         cache = nil
         if what == "members" then Sweep() end
-        if what == "ended" then alertedAt, needed = {}, {} end
+        if what == "ended" then alertedAt, needed, droppedAt = {}, {}, {} end
     end, 10)
 
     --- Every minute: another member may have named the same enemy meanwhile.

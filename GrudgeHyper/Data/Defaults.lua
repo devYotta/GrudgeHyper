@@ -47,6 +47,7 @@ ns.DEFAULTS = {
     assistWindow = true,      -- the window for calls for assistance opens by itself
     shareKindred = true,      -- players nearby warn each other when an enemy player kills one of them
     kindredNoticeShown = false,
+    trialNoticeShown = false,
     kindredWindow = true,     -- a small window for each warning
     kindredSound = true,
     pactInvites = true,       -- other players may invite the user to a pact

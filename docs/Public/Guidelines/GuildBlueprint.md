@@ -1,6 +1,6 @@
 # GrudgeHyper: Guild Features Blueprint
 
-Status: all 5 steps are built and pass the automated tests, but have not been tried in the game. Date: 2026-12-20.
+Status: all 5 steps are built and pass the automated tests, but have not been tried in the game. Date: 2026-12-24.
 
 **Part 1** is the recap: what players see and the rules. **Part 2** is the blueprint: how it is built.
 
@@ -50,9 +50,12 @@ One active call per player, and one call every **hour**, whether somebody helped
 As built:
 
 - Only the killer named by the death recap can be the enemy of a call. Without one, no call is offered.
-- Ending a call by a kill, and earning points for it, needs the caller or a helper who accepted.
+- Earning points for a call needs a helper who accepted.
+- A helper's word alone does not end a call. It ends when the caller's addon agrees, because both are in one group, or when the
+  kill was stored.
 - The map shows places only to the caller and the helpers.
-- Calls live only during the session: a member who reloads or logs in later does not see a call that was already made.
+- Calls live only during the session. When a member logs in or reloads, the caller's addon sends a running call again, at most
+  once a minute.
 
 A sighting is the position of the **member who saw the enemy**. The game does not give addons the position of enemies.
 
@@ -64,24 +67,22 @@ A sighting is the position of the **member who saw the enemy**. The game does no
 | In the killer's group during that kill | 5 |
 | Kill the caller's enemy after accepting a rally | 8 |
 | In the killer's group during that kill | 4 |
-| Missing 5 rallies within 24 hours without helping once | -5 (S) |
 
+- Only players whom the killer's own addon saw in the group can earn the points for helping.
+- The same helper is paid for the same caller only **once a day**.
 - **Level gap:** 50% when the target is more than 5 levels lower. Nothing beyond 10 levels (S).
 - A kill that fits both types pays only the higher value (S). It counts as a Hunt kill and as an avenged rally.
 - The caller earns nothing from their own call (S).
 - **Reset:** the 1st of each month, by server time. Past months stay visible.
 - **Ties:** whoever reached the score first is placed higher (S).
-- **Penalty:** a call counts as missed when the addon showed it and it ended without the player's help. Calls the caller
-  canceled do not count. Accepting one call is enough, even if the enemy gets away. After 4 missed calls the player is
-  warned. After a penalty, counting starts again. The player's own addon reports the penalty, because only it knows which
-  calls were shown. So a changed addon could hide it, and time offline is never punished.
-- A score can be below zero. Every page shows it as 0.
-- The leaderboard shows points, rallies avenged, Hunt kills and penalties.
+- **No minus points.** Missed rallies cost nothing. Each player only sees for themself: "Rallies answered: 3 of 8 in the last
+  30 days".
+- The leaderboard shows points, rallies avenged, Hunt kills and kills helped with.
 
 ## 1.5 Hunting status
 
 A kill or nomination counts only if **3 other members with the addon store it right away**. Solo kills count and no witness
-is needed. A green or red circle shows the status, and hovering over it shows the reason. While the hunt is closed or paused,
+is needed, but officers see which kills nobody saw (1.7). A green or red circle shows the status, and hovering over it shows the reason. While the hunt is closed or paused,
 The Hunt badge is hidden.
 
 Killing a target of The Hunt shows its own kill banner, "Hunt Target Slain", to the killer, also without a personal grudge.
@@ -94,6 +95,8 @@ It is not shown while the hunt is closed or paused.
 
 When a kill is not stored, the player sees why, and the target stays on The Hunt:
 "Not enough guildmates online to record this kill (1 of 3). No guild points awarded."
+
+When the game does not deliver the user's guild messages, or the account is a trial account, the addon says that instead.
 
 Personal kills, Vengeance Points and achievements always count as they do today.
 
@@ -123,6 +126,7 @@ As built:
   in the last 7 days. This is how rewards stop when the guild drops below 10 active members.
 - The 10 active members are counted by the guild master's addon.
 - The guild master and players who left the guild are skipped, and the next player wins.
+- Before approving, the guild master sees how many kills of the winners should be looked at, with a button that leads there.
 - Once a month is approved, its kills can no longer be canceled.
 - Plans, approvals, answers and bans need 3 other members online, like kills.
 
@@ -132,7 +136,7 @@ As built:
 |---|---|---|---|
 | Nominate, hunt, rally, report | Yes | Yes | Yes |
 | See reports, cancel a kill, ban, lift a ban (S) | | Yes | Yes |
-| Approve results, set rewards, recruiting | | | Yes |
+| Approve results, set rewards, recruiting, choose who is an officer | | | Yes |
 
 - A report uses a fixed list of reasons and includes the reporter's name. One report per reported player per month (S).
 - A report changes nothing by itself. It marks the player for review, next to their kills with target, zone, time and level.
@@ -142,11 +146,16 @@ As built:
 
 As built:
 
-- **Officer** means the guild rank directly below the guild master. Lower ranks are members, even if they can read officer chat.
+- **Officer** means the guild rank directly below the guild master, until the guild master chooses a lower one in Settings. That
+  rank and all above it are officers. Lower ranks are members, even if they can read officer chat.
+- **Witness:** members who saw the enemy within 10 minutes before the kill say so, and the group is listed. It proves that the
+  enemy was there, not that they died.
+- **Kills to check:** nobody saw it, it only arrived by catching up, or the same helper for the same caller 3 times or more in a
+  month. This marks a kill for officers and changes no points.
 - Every addon refuses a cancel or ban from a member, any ban of the guild master, and reward changes from anybody but the guild master.
 - A report about an officer is not sent to that officer.
 - A ban counts for the month being reviewed, or from that month on until it is lifted.
-- Closing reports hides them only for the person who closed them.
+- Closing reports tells the other officers who are online, so nobody does the work twice.
 
 ## 1.8 Player profiles
 
@@ -171,6 +180,7 @@ As built:
 - "Look for Guilds Nearby" asks players the game shows around the user: target, group and nameplates. It takes 30 seconds.
   A search of the whole server would need the presence channel (2.3, question 7) and is **not built**.
 - The whisper goes to the guild member the user met last. That name comes from the game, so nobody can put in another one.
+- The number of reports is always shown. With only one, the list says to take the numbers with care.
 - A guild's numbers come from one member's addon, as that member saw them. With 3 members who agree within 7 days, the list says so.
 - A guild is told only while both profile sharing and guild sharing are on.
 
@@ -218,7 +228,8 @@ the next player, because they also approve the results.
 
 ## 2.3 Check in the game first
 
-These decide details of the design. Two or three testers use `/ghyper net` (questions 1, 2, 3, 5 and 6) and `/ghyper net burst`
+These decide details of the design. One player alone can use `/ghyper net self`: it shows whether hidden whispers and guild
+messages come back. Two or three testers use `/ghyper net` (questions 1, 2, 3, 5 and 6) and the hidden command `/ghyper net burst`
 (question 4, whispers only). Question 7 is tested with step 5, which is the only one that needs it.
 
 1. What is the sender's name in a guild message and in a whisper: "First Surname", "First-Surname" or "First"?
@@ -257,9 +268,10 @@ fewer than 3                     ->  event is dropped, the player is told why
 |---|---|---|---|
 | `NOMINATE` | Adds an enemy to the list | Any member, for themselves | Yes |
 | `WITHDRAW` | Removed a nomination in older versions. Every addon now refuses a new one | Nobody | Yes |
-| `KILL` | Sender killed an enemy from the list or a call | The killer | Yes |
-| `JOINED` | Sender was in the killer's group | That group member, within 90 s | Yes |
-| `AID` | A helper killed the enemy of a call | The helper. Others check that they accepted | Yes |
+| `KILL` | Sender killed an enemy from the list or a call, with the group's names | The killer | Yes |
+| `JOINED` | Sender was in the killer's group | That group member, within 90 s. The kill must list them | Yes |
+| `WITNESS` | Sender was in the group or saw the enemy within 10 minutes before the kill | Any other member, up to 2 for each kill, within 10 minutes | Yes |
+| `AID` | A helper killed the enemy of a call, with the group's names | The helper. Others check that they accepted | Yes |
 | `CALL` | Starts a rally | The player who died | No |
 | `HELP`, `LEAVE` | Helper starts or stops | The helper | No |
 | `FULL` | The caller's group has no room | The caller | No |
@@ -270,10 +282,12 @@ fewer than 3                     ->  event is dropped, the player is told why
 | `RESULT` | Approved top 3 of a month | Guild master | Yes |
 | `PAID` | "Paid" or "not yet" | The winner | Yes |
 | `BAN`, `UNBAN` | Leaderboard ban | Officer or guild master, never of the guild master | Yes |
-| `PENALTY` | Number of missed calls | The player themself | Yes |
+| `OFFICERS` | Lowest guild rank that counts as officer | Guild master | Yes |
 | `RECRUIT` | Guild is recruiting or not | Guild master | Yes |
 | `GUILD` | Summary of the sender's guild, after a profile exchange | Any member, by whisper | No |
 | `REPORT`, `GOT` | Report a player, and its receipt | Any member, by whisper to reviewers | No |
+| `HANDLED` | Reports about a player are closed | An officer, by whisper to the others | No |
+| `NOTMINE` | "I never sent this event" | The member it names as author | No |
 
 Reports are whispered to online officers and the guild master, not sent to the guild. The reporter's addon keeps the
 report and brings it to each of them when they are online.
@@ -287,43 +301,75 @@ report and brings it to each of them when they are online.
 5. The rules of Part 1 hold: limits, own target, already killed, level gap.
 6. The sender is below the limit of 20 events per minute.
 
+Every sign of life carries the number of the rules (`GuildBoard.RULES_VERSION`). Members with another number are not counted, and
+both sides are told to update. It must grow with every change of points or checks.
+
 Failed events are ignored and written to the debug log. Rule results depend only on stored events, sorted by time and
 then by ID, so every addon reaches the same score.
 
 ## 2.5 Catching up
 
-1. After login, wait 5 to 20 seconds and send a summary to the guild: version, month, number of events, checksum.
-2. One member with different data answers. Others stay silent once someone has.
-3. Both compare a list of event IDs by whisper, and only missing events are sent, at most 5 messages per second.
-4. An event passed on later counts only once **two different members** sent the same content, even when it comes from its
-   author. Until then it is not shown, not counted and not passed on, so one edited addon cannot add events afterwards.
-   The tab shows how many entries are waiting.
-5. The same ID with different content is a conflict. The first confirmed version stays.
+Every addon keeps a checksum of all its events and one of every day. They are updated with each new event, not recalculated.
 
-As built: members compare a checksum every 2 minutes, then the checksums of single days, and send only the days that differ
-(about 1 message per second). The "busy" message is not built: a silent member stops counting after about 5 minutes.
+```
+Newcomer                                Guild
+--------                                -----
+HI, wants answers    ---- guild ---->   about 10 members answer
+                     <--- guild -----   HI: number of events, checksum
+PULL                 -- whisper ---->   a few members with another checksum
+                     <-- whisper ----   DAYS: a checksum for every day
+GET day              -- whisper ---->   ONE member who has this day
+                     <-- whisper ----   RE: the events, 1 per second
+does the day match its checksum?  ->    it counts as told by every member with the same checksum
+```
+
+Days that many members agree on come first, and the newest before older ones. Up to 3 days are loaded at once, from different members.
+
+**Proof of old events.** Nobody can see them happen any more, so they need more than live ones:
+
+1. **3 members** must have the same event. They must be online and known to the user for at least a week. Without a week of own
+   data, every member who is online counts.
+2. An event from a time when the user was online, but that they never heard of, needs its author among them, or a **4th** member.
+3. **Decisions** (canceled kills, bans, plans, results, officers) only come from a member whose rank allows them now. One is
+   enough. They pass the same checks as live ones.
+4. **The author has the last word.** A member who is shown an event in their own name that they never sent, from a time when they
+   were online, tells everybody (`NOTMINE`), and everybody drops it.
+5. A copy with other content is replaced when enough members have the other one.
+6. One member can bring at most 100 unconfirmed events, which are dropped after 10 minutes. Nobody can send events that were not
+   asked for.
+
+So bans that were made while a member was away arrive when an officer is online, and plans and results when the guild master is.
 
 Events are kept for the current and the previous month. Reward plans, approved results and payment answers are kept for
 12 months, and bans until they are lifted.
 
-**Presence:** each addon sends a short sign of life every 2 minutes, and a "busy" message when it enters an instance.
-A member counts as available when heard within 5 minutes, not busy, and online in the roster.
+**Presence:** each addon sends a short sign of life every 2 minutes, and less often with more than 20 users online, down to every
+5 minutes from 60. Vengeance Points are only added when they changed, and to every fifth one. A member counts as available when
+heard within two of these pauses plus 40 seconds. The game delivers a player's own guild messages back to them: when the sign of life does not
+come back, even after a second try, the addon knows that the guild messages do not arrive.
 
 ## 2.6 Trust limits
 
 | Protected against | Not protected against |
 |---|---|
 | Events in another player's name | An edited addon reporting its own fake kill |
-| Changing history after it was stored | Several members cheating together |
-| Officer or guild master actions by others | One player with several characters in the guild |
-| Breaking limits with an edited addon | Edited numbers in a profile or guild summary |
+| Changing history after it was stored | Three or more accounts online together that confirm each other |
+| Old events invented by one or two members | Edited numbers in a profile or guild summary |
+| Officer or guild master actions by others, live and old | Kills arranged with the enemy |
+| Help by somebody who was not in the group | |
+| The same pair collecting points every hour | |
+| Breaking limits with an edited addon | |
 
-The answers are: review before approval, reports, voided kills and bans. Profile numbers are for display only and never
-enter the leaderboard.
+The answers are: witnesses, kills to check, review before approval, reports, voided kills and bans. Profile numbers are for display
+only and never enter the leaderboard. Rewards should stay small.
 
 ## 2.7 Profiles and guild summaries
 
 - On hover, target or group, the addon whispers a request, at most once per player every 10 minutes and 1 per second overall.
+- A player who does not answer is asked again after 10 minutes, then after 1 hour, then not any more in this session
+  (`QuestionLimit`). Kindred uses the same memory.
+- Players who are neither visible nor known (guild, pact, Kindred) share 10 answers per minute.
+- A notice about a new version needs 3 players who have it. Versions that jump too far are ignored.
 - The answer has title, Vengeance Points, rank progress, guild summary and a version number. Achievements are sent only
   when the panel is opened.
 - Only players of the same faction are asked. Nobody is asked in combat or while messaging is limited.
@@ -345,7 +391,8 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 
 | Layer | File | Responsibility |
 |---|---|---|
-| Platform | `AddonMessages.lua` (built) | Send queue, speed limits, pausing, receiving |
+| Platform | `AddonMessages.lua` (built) | Send queue, urgent messages first, speed limits, pausing, receiving |
+| Platform | `QuestionLimit.lua` (built) | Asks silent players less often |
 | Platform | `GuildRoster.lua` (built) | Members and ranks from the guild list |
 | Platform | `WorldMap.lua` (built) | Own position, map markers |
 | Platform | `GroupActions.lua` (built) | Invite and ask to join, after a click |
@@ -358,10 +405,10 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Data | `GuildRepository.lua` (built) | Events, results, presence |
 | Domain | `GuildSummary.lua` (built) | What another guild sees, and checks of received ones |
 | Data | `EncounteredGuilds.lua` (built) | Guilds met, with date |
-| Services | `GuildSyncService.lua` (built) | Storing, answers, catching up, hunting status |
+| Services | `GuildSyncService.lua` (built) | Signs of life, storing, answers, hunting status |
+| Services | `GuildHistoryService.lua` (built) | Catching up on old events, and their proof |
 | Services | `WantedService.lua` (built) | Nominations and kills |
 | Services | `AssistService.lua` (built) | Calls, helpers, timers, sightings |
-| Services | `AssistDutyService.lua` (built) | Missed calls and penalties |
 | Services | `RewardService.lua` (built) | Plans, results, payment answers |
 | Services | `ModerationService.lua` (built) | Reports, voided kills, bans |
 | Services | `ProfileService.lua` (built) | Requests, answers, profiles of this session |
@@ -408,7 +455,8 @@ servers[ruleset].guilds[guildName] = {
     calls   = { [callId] = { at, isAccepted, isOver, isAvenged } },      -- calls this member saw, 30 days
     standings = { [member] = { name, points, unlocked, at } },           -- Vengeance Points and achievements, 30 days
     rallies = { [callId] = { at, caller, enemy, zone, helpers, result, killer, ... } }, -- the Rally page's history, 30 days
-    told    = { [callId] = { at, isAnswered, isOver } },                 -- calls shown to the user, 24 hours
+    late, heard, denied = { [eventId] = ... },                           -- what is known about old events, 62 days
+    known   = { [member] = time }, online = { { from, to } },            -- first heard, and when the user was online
     calledAt = { [member] = time },                                      -- last call, for the hour between calls
     reports, ownReports = { [id] = { month, player, reason, ... } },     -- received by reviewers, sent by the user
 }
@@ -428,12 +476,12 @@ the whole tab for players without a guild.
 |---|---|
 | Overview | Hunting status, own place and points. Top 5 by Vengeance Points with achievements. Rallies of the last hour, 24 hours, 7 and 30 days: how many, accepted, avenged. This month for the guild and for the player |
 | The Hunt | Hunted players with nominator and time left. The week's 3 nominations as slots: an empty one opens the Grudge List, the others are locked while one is active. Nominating asks first and then opens this page; with no free slot the nominate buttons are off |
-| Leaderboard | Current and last month, with points, rallies avenged, Hunt kills and penalties. Report a player. Its own buttons at the top open Rewards, Reports for officers and the guild master, and Settings for the guild master, and lead back |
+| Leaderboard | Current and last month, with points, rallies avenged, Hunt kills and kills helped with. Report a player. Its own buttons at the top open Rewards, Reports for officers and the guild master, and Settings for the guild master, and lead back |
 | Rally | Active rallies, helpers, sightings, timers |
 | Rewards (from Leaderboard) | This month's gold, payment question, history |
 | Guild Scout | Encountered guilds, sorting, contact |
-| Reports (from Leaderboard) | Officers and guild master: reports about each player, their kills, canceling kills, bans |
-| Settings (from Leaderboard) | Guild master: next month's rewards, results to approve, recruiting |
+| Reports (from Leaderboard) | Officers and guild master: reports about each player, their kills with witnesses, kills to check, canceling kills, bans |
+| Settings (from Leaderboard) | Guild master: next month's rewards, results to approve, recruiting, who is an officer |
 
 Without a guild, the tab opens on "Find a Guild". With sharing off, it explains what is shared and has a button to turn it on.
 
@@ -461,6 +509,7 @@ repeat and reorder messages.
 - Every addon reaches the same score from the same events in any order
 - Two nominations of one enemy at the same time: one stays, the other is given back
 - 2 of 3 answers: not counted, target stays on The Hunt. 3 of 3: counted everywhere
+- Two members with invented history, bans in the guild master's name, and junk that blocks catching up: nothing is stored
 - Fake author, wrong rank, old time, broken or too long text: ignored, no error
 - A member returning after two weeks, or after the month changed
 - Reset at month and week borders, and nominations that cross them

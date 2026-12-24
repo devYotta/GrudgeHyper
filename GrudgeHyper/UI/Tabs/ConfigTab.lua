@@ -326,8 +326,8 @@ function ns.CreateConfigTab(deps)
             { id = "bloodbound", label = "Bloodbound", rows = {
                 { kind = "check", key = "shareKindred", label = "Kindred warnings", isTall = true,
                     text = "Players nearby who also use GrudgeHyper warn each other when an enemy player kills one of them.",
-                    tip = "Your Kindred see your name, class and level, and after a death who killed you, when, and where, with your layer. "
-                        .. "They are also told where you see their killer. Nothing is sent while this is off." },
+                    tip = "Your Kindred see your name, class and level, and after a death who killed you, when, and in which zone. Those you met, "
+                        .. "your guild and your pact also see the exact place, and are told where you see their killer. Nothing is sent while this is off." },
                 { kind = "check", key = "kindredWindow", label = "Window for warnings", text = "A small window for each warning.", needs = { "shareKindred" } },
                 { kind = "check", key = "pactInvites", label = "Pact invitations", text = "Other players may invite you to their pact." },
             } },

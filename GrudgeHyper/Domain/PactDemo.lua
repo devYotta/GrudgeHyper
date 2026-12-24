@@ -19,11 +19,11 @@ local MEMBERS = {
 }
 -- member ("me" is the user), slot, seconds ago, enemy, class, level, reason
 local TARGETS = {
-    { "me", 1, 5 * 3600, "Vexa Gravewhisper", "WARLOCK", 60, "Camps the bridge every evening" },
+    { "me", 1, 5 * 3600, "Vexa Gravewhisper", "WARLOCK", 60, "Camps the same place" },
     { "me", 2, 1200, "Grish Bonecleaver", "WARRIOR", 60, "" },
-    { 1, 1, 9 * 3600, "Skarn Bloodeye", "HUNTER", 60, "Killed me six times in a row" },
+    { 1, 1, 9 * 3600, "Skarn Bloodeye", "HUNTER", 60, "Killed me many times" },
     { 2, 1, 2 * DAY, "Morga Ashtusk", "SHAMAN", 58, "" },
-    { 3, 2, 4 * 3600, "Zul Nightfang", "ROGUE", 60, "Waits for low levels" },
+    { 3, 2, 4 * 3600, "Zul Nightfang", "ROGUE", 60, "Kills low levels" },
 }
 
 -- caller ("me" is the user), seconds ago, enemy, class, level, zone, helpers, result, killer
@@ -57,7 +57,8 @@ function PactDemo.Create(repo, ownName, ownClass, now)
     pact.got = { { [keys[1]] = now, [keys[2]] = now, [keys[3]] = now, [keys[4]] = now, [keys[5]] = now, [keys[6]] = now },
         { [keys[1]] = now, [keys[2]] = now, [keys[3]] = now, [keys[5]] = now } }
     pact.seen[repo.Canonical("Skarn Bloodeye")] = { at = now - 2700, by = "Selene Ashwood", zone = "Ashenvale" }
-    pact.kills[repo.Canonical("Uzgar Splitskull")] = { enemy = "Uzgar Splitskull", class = "SHAMAN", level = 57, at = now - 15 * 3600, by = "Edda Stonebrook" }
+    pact.kills[repo.Canonical("Uzgar Splitskull")] = { enemy = "Uzgar Splitskull", class = "SHAMAN", level = 57, at = now - 15 * 3600, by = "Edda Stonebrook",
+        ownerKey = own, reason = "Attacks with a group" }
     return pact
 end
 

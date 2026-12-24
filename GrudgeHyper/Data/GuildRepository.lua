@@ -1,18 +1,20 @@
 -- GrudgeHyper Data/GuildRepository.lua
 -- Guild events of the user's guild, saved per ruleset and guild. Only confirmed events are saved and count:
--- events that 3 other members stored, or that two different members passed on later.
+-- events that 3 other members stored, or that enough members passed on later (Services/GuildHistoryService.lua).
 local _, ns = ...
 
 local GuildBoard = ns.GuildBoard
-local MAX_EVENTS, MAX_WAITING = 3000, 600
+local MAX_EVENTS = 3000
+local MAX_DENIED, MAX_ONLINE = 300, 500
 local DAY = 86400
 local CALL_SECONDS = 30 * DAY
+local KEEP_SECONDS = 62 * DAY -- of what the addon remembers about old events
 
 --- deps: servers, units, calendar
 function ns.CreateGuildRepository(deps)
     local servers, units, calendar = deps.servers, deps.units, deps.calendar
     local opened = setmetatable({}, { __mode = "k" }) -- stores checked this session
-    local waiting, waitingStore = {}, nil -- ID and content -> { event, source }: passed on by one member
+    local summary                                      -- { store, month, total, days, size }: see Records
     local board, boardStore
     local demo
     local repo = {}
@@ -35,14 +37,36 @@ function ns.CreateGuildRepository(deps)
         return reports
     end
 
+    -- The entries of a saved table whose value is a number and not older than maxAge seconds.
+    local function ReadTimes(saved, maxAge)
+        local times, now = {}, calendar.Now()
+        for key, at in pairs(type(saved) == "table" and saved or {}) do
+            if type(at) == "number" and now - at <= maxAge then times[key] = at end
+        end
+        return times
+    end
+
     -- Removes old and malformed entries, and makes sure every table exists.
     local function Open(store)
-        local events = {}
+        local events, late = {}, {}
+        store.since = type(store.since) == "number" and store.since or calendar.Now()
         for _, saved in pairs(type(store.events) == "table" and store.events or {}) do
             local event = GuildBoard.Copy(saved)
-            if event and repo.IsKept(event) then events[event.id] = event end
+            if event and repo.IsKept(event) then
+                events[event.id] = event
+                if type(store.late) == "table" and store.late[event.id] then late[event.id] = true end
+            end
         end
-        store.events = events
+        store.events, store.late = events, late
+        store.denied, store.heard = ReadTimes(store.denied, KEEP_SECONDS), ReadTimes(store.heard, KEEP_SECONDS)
+        store.known = ReadTimes(store.known, math.huge)
+        local online = {}
+        for _, span in ipairs(type(store.online) == "table" and store.online or {}) do
+            if type(span) == "table" and type(span.from) == "number" and type(span.to) == "number" and calendar.Now() - span.to <= KEEP_SECONDS then
+                online[#online + 1] = span
+            end
+        end
+        store.online = online
         store.seen = type(store.seen) == "table" and store.seen or {}
         store.asked = type(store.asked) == "table" and store.asked or {}
         local calls = {}
@@ -59,14 +83,8 @@ function ns.CreateGuildRepository(deps)
             end
         end
         store.standings = standings
-        local told, calledAt = {}, {}
-        for id, entry in pairs(type(store.told) == "table" and store.told or {}) do
-            if type(entry) == "table" and type(entry.at) == "number" then told[id] = entry end
-        end
-        for key, at in pairs(type(store.calledAt) == "table" and store.calledAt or {}) do
-            if type(at) == "number" and calendar.Now() - at < ns.AssistCall.PAUSE_SECONDS then calledAt[key] = at end
-        end
-        store.told, store.calledAt = told, calledAt
+        store.told = nil
+        store.calledAt = ReadTimes(store.calledAt, ns.AssistCall.PAUSE_SECONDS)
         store.reports = ReadReports(store.reports, function(report) return type(report.by) == "string" and type(report.at) == "number" end)
         store.ownReports = ReadReports(store.ownReports, function(report) return type(report.received) == "table" end)
     end
@@ -82,7 +100,10 @@ function ns.CreateGuildRepository(deps)
     --- { events, seen, asked (month -> when the user was asked about payment), reports (for reviewers), ownReports,
     --- standings (member -> { name, points, unlocked, at }: Vengeance Points and achievements),
     --- calls (calls for help the user saw: call ID -> { at, isAccepted, isOver, isAvenged }), calledAt (member -> time of their last call),
-    --- rallies (the history, see Services/RallyHistory.lua), told (calls the user was told about: call ID -> { at, isAnswered, isOver }) }
+    --- since (when this data began), known (member -> first heard), online (list of { from, to }: when the user could hear the guild),
+    --- late (event ID -> true: received later, not live), heard (event ID -> time: others confirmed an event the user missed),
+    --- denied (event ID -> time: its supposed author never sent it),
+    --- rallies (the history, see Services/RallyHistory.lua) }
     function repo.Store()
         if demo then return demo end
         local server, guild = servers.Active(), units.Guild("player")
@@ -97,7 +118,6 @@ function ns.CreateGuildRepository(deps)
             opened[store] = true
             Open(store)
         end
-        if waitingStore ~= store then waiting, waitingStore = {}, store end
         return store
     end
 
@@ -116,47 +136,100 @@ function ns.CreateGuildRepository(deps)
         return store and store.events[id] or nil
     end
 
-    --- Number of events that need a second member to confirm them.
-    function repo.Waiting()
-        return demo and 0 or ns.Util.Count(waiting)
+    -- Adds an event to the sums, or takes it out.
+    local function Count(records, event, isRemoved)
+        local day, a, b = math.floor(event.time / DAY), GuildBoard.Hash(event)
+        records.days[day] = records.days[day] or GuildBoard.NewSum()
+        GuildBoard.AddToSum(records.total, a, b, isRemoved)
+        GuildBoard.AddToSum(records.days[day], a, b, isRemoved)
+        if records.days[day].count == 0 then records.days[day] = nil end
     end
 
-    --- source: canonical name of the member who passed the event on, nil when 3 members stored it live.
-    --- Returns "new", "waiting" (one member has it), "known", "conflict" (other content) or "full".
-    function repo.Add(event, source)
+    -- Number and contents of the confirmed events, overall and per day. Kept up to date with every change, because it is
+    -- compared with every sign of life of every member. A new month drops old events, so it starts over then.
+    local function Records()
+        local store, month = repo.Store(), calendar.Month(calendar.Now())
+        if summary and summary.store == store and summary.month == month then return summary end
+        summary = { store = store, month = month, total = GuildBoard.NewSum(), days = {}, size = 0 }
+        for _, event in pairs(store and store.events or {}) do
+            summary.size = summary.size + 1
+            if repo.IsKept(event) then Count(summary, event) end
+        end
+        return summary
+    end
+
+    local function IsSame(a, b)
+        local a1, a2 = GuildBoard.Hash(a)
+        local b1, b2 = GuildBoard.Hash(b)
+        return a1 == b1 and a2 == b2
+    end
+
+    --- isLate: other members passed it on later. A late event with other content is replaced.
+    --- Returns "new", "known", "conflict" (other content) or "full".
+    function repo.Add(event, isLate)
         local store = repo.Store()
         if not store then return "full" end
-        local id = event.id
-        local known, hash = store.events[id], GuildBoard.Hash(event)
-        if known then return GuildBoard.Hash(known) == hash and "known" or "conflict" end
-        local key = id .. ":" .. hash
-        if source and (not waiting[key] or waiting[key].source == source) then
-            if not waiting[key] and ns.Util.Count(waiting) >= MAX_WAITING then return "full" end
-            waiting[key] = { event = event, source = source }
-            return "waiting"
-        end
-        if ns.Util.Count(store.events) >= MAX_EVENTS then return "full" end
-        store.events[id], board = event, nil
-        for other, entry in pairs(waiting) do
-            if entry.event.id == id then waiting[other] = nil end
-        end
+        local known = store.events[event.id]
+        if known and IsSame(known, event) then return "known" end
+        if known and not (isLate and store.late[event.id]) then return "conflict" end
+        if known then repo.Remove(event.id) end
+        local records = Records()
+        if records.size >= MAX_EVENTS then return "full" end
+        store.events[event.id], store.late[event.id], board = event, isLate and true or nil, nil
+        records.size = records.size + 1
+        if repo.IsKept(event) then Count(records, event) end
         return "new"
     end
 
-    --- Number of confirmed events and a sum of their contents, overall and per day: total, days[day] = { count, sum }
-    function repo.Summary()
-        local total, days = { count = 0, sum = 0 }, {}
+    function repo.Remove(id)
+        local store, records = repo.Store(), Records()
+        local event = store and store.events[id]
+        if not event then return end
+        store.events[id], store.late[id], board = nil, nil, nil
+        records.size = records.size - 1
+        if repo.IsKept(event) then Count(records, event, true) end
+    end
+
+    --- The author says that they never sent this event. An event the user received live stays. Returns whether one was removed.
+    function repo.Deny(id)
         local store = repo.Store()
-        for _, event in pairs(store and store.events or {}) do
-            if repo.IsKept(event) then
-                local day, hash = math.floor(event.time / DAY), GuildBoard.Hash(event)
-                days[day] = days[day] or { count = 0, sum = 0 }
-                for _, part in ipairs({ total, days[day] }) do
-                    part.count, part.sum = part.count + 1, (part.sum + hash) % 2147483647
-                end
-            end
+        if store.events[id] and not store.late[id] then return false end
+        if ns.Util.Count(store.denied) < MAX_DENIED then store.denied[id] = calendar.Now() end
+        local isRemoved = store.events[id] ~= nil
+        repo.Remove(id)
+        return isRemoved
+    end
+
+    --- Whether an event with the same ID and content is stored.
+    function repo.Has(event)
+        local known = repo.Event(event.id)
+        return known ~= nil and IsSame(known, event)
+    end
+
+    --- Remembers that the user can hear the guild right now. gap: seconds without a call after which a new period begins.
+    function repo.MarkOnline(gap)
+        local online, now = repo.Store().online, calendar.Now()
+        local last = online[#online]
+        if last and now - last.to <= gap and now >= last.to then
+            last.to = now
+        else
+            online[#online + 1] = { from = now, to = now }
+            if #online > MAX_ONLINE then table.remove(online, 1) end
         end
-        return total, days
+    end
+
+    --- Whether the user could hear the guild at that time. margin: seconds that don't count at both ends.
+    function repo.WasOnline(time, margin)
+        for _, span in ipairs(repo.Store().online) do
+            if time >= span.from + margin and time <= span.to - margin then return true end
+        end
+        return false
+    end
+
+    --- Number and contents of the confirmed events: total, days[day]. Both are sums, see GuildBoard.NewSum.
+    function repo.Summary()
+        local records = Records()
+        return records.total, records.days
     end
 
     function repo.EventsOfDay(day)
@@ -172,7 +245,7 @@ function ns.CreateGuildRepository(deps)
 
     --- Example events and reports that are never saved or sent. Nil returns to the real data.
     function repo.SetDemo(events, reports, isMaster, rallies)
-        demo = events and { events = events, seen = {}, asked = {}, reports = reports, ownReports = {}, calls = {}, calledAt = {}, told = {}, rallies = rallies or {},
+        demo = events and { events = events, late = {}, denied = {}, heard = {}, known = {}, online = {}, since = 0, seen = {}, asked = {}, reports = reports, ownReports = {}, calls = {}, calledAt = {}, rallies = rallies or {},
             standings = {}, isMaster = isMaster == true } or nil
         board = nil
     end

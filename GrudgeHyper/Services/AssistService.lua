@@ -5,11 +5,11 @@
 -- A sighting is the position of the member who saw the enemy.
 local _, ns = ...
 
-local AssistCall = ns.AssistCall
+local AssistCall, GuildBoard = ns.AssistCall, ns.GuildBoard
 local TICK_SECONDS = 5
 local SIGHTING_SECONDS = 10       -- between two sightings of one enemy by the user
 local PLATE_SECONDS = 20          -- the same for nameplates, and only when nobody else reported the enemy meanwhile
-local JOIN_DELAY = 3              -- until every member has stored the kill
+local RESEND_SECONDS = 60         -- a running rally is sent again for members who just logged in
 local MAX_HELPERS, MAX_CALLS = 40, 30
 local CLOCK_TOLERANCE = 120
 
@@ -31,6 +31,7 @@ function ns.CreateAssistService(deps)
     local offer               -- { deathId, killer, others, position, zone, at }: the user died and may call
     local lastSightingAt = {}
     local ticking, wasDemo, guildName = false, false, nil
+    local resentAt = {}       -- call ID -> when the user sent their part of it again
     local session = 0         -- grows with every reset, so old timers do nothing
     local assist = {}
     local Tick, DemoHelp      -- completed below
@@ -187,9 +188,32 @@ function ns.CreateAssistService(deps)
 
     -- Messages -------------------------------------------------------------------------------------
 
+    -- Whether the user may repeat their message about a call now.
+    local function MayResend(call)
+        if clock.Now() - (resentAt[call.id] or -RESEND_SECONDS) < RESEND_SECONDS then return false end
+        resentAt[call.id] = clock.Now()
+        return true
+    end
+
+    -- Members who log in later hear of a running rally from its caller, and of the helpers from themselves.
+    sync.OnArrival(function()
+        local call = assist.Own()
+        if call and not repo.IsDemo() and MayResend(call) then
+            clock.After(3 + math.random() * 5, function()
+                if ActiveCall(call.id) then sync.Broadcast("CALL", AssistCall.Fields(call)) end
+            end)
+        end
+    end)
+
     sync.HandleLive("CALL", function(fields, member)
         local call, now = AssistCall.Read(member.name, member.key, unpack(fields)), calendar.Now()
-        if not call or calls[call.id] or math.abs(call.at - now) > CLOCK_TOLERANCE or #assist.Calls() >= MAX_CALLS
+        local known = call and ActiveCall(call.id)
+        if known and known.helpers[OwnKey()] and MayResend(known) then
+            clock.After(1 + math.random() * 4, function()
+                if ActiveCall(known.id) and known.helpers[OwnKey()] then sync.Broadcast("HELP", known.id) end
+            end)
+        end
+        if not call or calls[call.id] or call.at > now + CLOCK_TOLERANCE or call.endsAt <= now or #assist.Calls() >= MAX_CALLS
             or call.at - (repo.Store().calledAt[member.key] or 0) < terms.pause then
             return
         end
@@ -231,8 +255,19 @@ function ns.CreateAssistService(deps)
     sync.HandleLive("DONE", function(fields, member)
         local call = ActiveCall(fields[1])
         if not call then return end
-        if fields[2] == "killed" and (member.key == call.callerKey or call.helpers[member.key]) then
+        local isHelper = call.helpers[member.key] ~= nil
+        if fields[2] == "killed" and member.key == call.callerKey then
+            End(call, "killed", GuildBoard.ReadName(fields[3]) or member.name)
+        elseif fields[2] == "killed" and isHelper and not terms.hasPoints then
             End(call, "killed", member.name)
+        elseif fields[2] == "killed" and isHelper and assist.Role(call) == "own" then
+            -- A helper alone can't end a guild's rally: the caller agrees, by being in their group, or the kill is stored.
+            if units.IsGroupedWith(member.name) then
+                sync.Broadcast("DONE", call.id, "killed", member.name)
+                End(call, "killed", member.name)
+            else
+                Say(string.format("%s says they killed %s. Cancel your rally if you don't need more help.", member.name, call.enemy))
+            end
         elseif fields[2] == "canceled" and member.key == call.callerKey then
             End(call, "canceled", member.name)
         end
@@ -438,13 +473,10 @@ function ns.CreateAssistService(deps)
 
     local function SendKill(call, record)
         local failure = "This kill couldn't be recorded. No guild points awarded."
-        local isSent = sync.Send("AID", {
-            call.enemy, call.caller, units.OwnLevel() or 0, tonumber(record.level) or call.level, record.zone, call.id,
-        }, function(isStored, copies)
-            if not isStored then
-                Say(string.format("Not enough guildmates online to record this (%d of %d). No guild points awarded.", copies,
-                    ns.GuildBoard.REQUIRED_COPIES))
-            end
+        local isSent = sync.Send("AID", wanted.AddGroup({
+            call.enemy, call.caller, units.OwnLevel() or 0, tonumber(record.level) or call.level, record.zone or "", call.id,
+        }), function(isStored, copies)
+            if not isStored then Say(sync.MissingText(copies) .. " No guild points awarded.") end
         end)
         if not isSent then Say(failure) end
     end
@@ -464,14 +496,16 @@ function ns.CreateAssistService(deps)
         end
     end, 10)
 
+    -- A stored kill ends the rally for everybody.
     bus.Subscribe(ns.Events.GUILD_EVENT_STORED, function(event, isOwn)
-        if event.kind ~= "AID" or not terms.hasPoints then return end
-        if isOwn then
-            local points = repo.Board().PointsOf(event.id)
+        if not terms.hasPoints or event.kind ~= "AID" and event.kind ~= "KILL" then return end
+        local call, board = ActiveCall(event.callId), repo.Board()
+        if call and call.helpers[event.authorKey] and board.Kill(event.id) then End(call, "killed", isOwn and "You" or event.author) end
+        if isOwn and event.kind == "AID" then
+            local points, kill = board.PointsOf(event.id), board.Kill(event.id)
             Say(points > 0 and string.format("%s for avenging %s.", ns.Util.CountOf(points, "guild point"), event.caller)
+                or kill and kill.isRepeated and string.format("You avenged %s again. Helping the same guildmate pays once a day.", event.caller)
                 or string.format("You avenged %s, but this kill is worth no guild points.", event.caller))
-        elseif units.IsGroupedWith(event.author) and identity.Canonical(event.caller) ~= OwnKey() then
-            clock.After(JOIN_DELAY, function() sync.Send("JOINED", { event.id, units.OwnLevel() or 0 }) end)
         end
     end)
 
