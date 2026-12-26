@@ -1,6 +1,6 @@
 # Changes
 
-## 1.0.0-beta (not released yet)
+## 1.0.0-beta
 
 The first public version.
 

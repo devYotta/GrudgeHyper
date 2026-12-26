@@ -1,2 +1,5 @@
 # Internal documents, never pushed
 /docs/Private/
+
+# Finished addon ZIPs
+/dist/
