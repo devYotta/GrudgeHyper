@@ -1,7 +1,7 @@
 -- GrudgeHyper Domain/KillMoments.lua
 -- What makes a kill special, and how the kill banner words it. Pure rules: no frames, no saved data.
 -- To add a kind: an entry here, an emblem in UI/Icons.lua (KILL_EMBLEMS), and in UI/Assets.lua its image and
--- its spoken word (VOICE_ and the id).
+-- its music (THEME_ and the id).
 local _, ns = ...
 
 local L = ns.L

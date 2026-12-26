@@ -134,7 +134,7 @@ enemy starts the count again, another reason does not. Hovering shows who has it
   other, markers also appear on the continent map.
 - **Target badge:** "PACT TARGET", violet, below The Hunt and above Arch-Nemesis. For an enemy on both lists, The Hunt is shown
   with "Also a pact target".
-- **Kill banner:** "PACT TARGET SLAIN", violet, spoken "Bloodbound!", directly below the Hunt banner. Only the killer sees it; the
+- **Kill banner:** "PACT TARGET SLAIN", violet, with its own kill theme, directly below the Hunt banner. Only the killer sees it; the
   others get a chat line.
 
 ---
@@ -273,7 +273,7 @@ sightings, received versions, name, members' numbers, rallies) and `pastPacts` (
 | Map markers `Map/PinDeath`, `PinEnemy`, `PinTarget`, `Ring`, transparent | 128 x 128 | all |
 | Pact target emblem `TargetBadge/Emblems/Pact`, violet | 128 x 128 | 4 |
 | Pact kill banner emblem `KillBanner/Emblems/Pact`, violet | 256 x 256 | 4 |
-| Voice "Bloodbound!" `Sounds/Voice/Bloodbound.ogg` | up to 2 seconds | 4 |
+| Kill theme `Sounds/Kills/Bloodbound.ogg` | 3.5 seconds | 4 |
 
 The descriptions are in `UI/Assets.lua`. Until a file exists, a similar image takes its place.
 

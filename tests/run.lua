@@ -231,7 +231,7 @@ end
 local ADDED = { language = true, sharingAsked = true, killDay = true, grudgePrompt = true, seenAt = true, seenZone = true, place = true, ownLevel = true, players = true, fight = true, noticeSize = true, minNoticeSize = true, maxNoticeSize = true, quietCombat = true, rallySound = true, popupSound = true, nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
-    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true, killScreenshot = true,
+    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerTheme = true, killScreenshot = true,
     shareKindred = true, trialNoticeShown = true, kindredWindow = true, kindredSound = true, pactInvites = true, pactSound = true, windowSize = true, minWindowSize = true, maxWindowSize = true, mapPinSize = true, minMapPinSize = true, maxMapPinSize = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE", "RED_HARVEST", "DEATHS_EQUAL", "LONG_MEMORY", "VENGEANCE_INCARNATE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
@@ -385,20 +385,20 @@ local function OggSeconds(data)
     return Number(last + 6) / Number(header + 12)
 end
 
-Test("assets: sound and voice comments fit the 450 character prompt limit", function()
+Test("assets: sound and theme comments fit the 450 character prompt limit", function()
     local file = assert(io.open(ROOT .. "/GrudgeHyper/UI/Assets.lua", "rb"))
     local source = file:read("*a"):gsub("\r", ""); file:close()
     local comment, count = {}, 0
     for line in source:gmatch("([^\n]*)\n") do
         local key = line:match("^Assets%.([%u_]+) =")
-        if key and (key:find("^SOUND_") or key:find("^VOICE_")) then
+        if key and (key:find("^SOUND_") or key:find("^THEME_")) then
             count = count + 1
             local length = #table.concat(comment, "\n")
             True(length > 0 and length <= 450, key .. " comment has " .. length .. " characters")
         end
         if line:find("^%-%-") then comment[#comment + 1] = line else comment = {} end
     end
-    Equal(count, 18, "sounds and voices")
+    Equal(count, 18, "sounds and themes")
 end)
 
 Test("game icons: own icons once their files exist, the WoW icons until then", function()
@@ -455,8 +455,10 @@ Test("assets: every listed file exists and has the documented size", function()
             True(NOT_MADE_YET[key], "missing file for " .. key)
         end
     end
+    local shortest, longest = source:match("%-%- Length: ([%d%.]+) to ([%d%.]+) seconds\nfor i = 1, 7")
     for i = 1, 7 do
-        count = count + 1; Equal(string.format("%.1f", OggSeconds(ReadFile("GrudgeHyper/UI/Assets/Sounds/Marked " .. i .. ".ogg", true))), "2.0", "length of Mark " .. i)
+        local seconds = tonumber(string.format("%.1f", OggSeconds(ReadFile("GrudgeHyper/UI/Assets/Sounds/Marked " .. i .. ".ogg", true))))
+        count = count + 1; True(seconds >= tonumber(shortest) and seconds <= tonumber(longest), "length of Mark " .. i)
         True(world.ns.Assets["SOUND_MARKED_" .. i]:find("Marked " .. i .. ".ogg", 1, true))
     end
     Equal(Count(world.ns.Assets), count, "assets with a documented size or length")
@@ -633,7 +635,7 @@ Test("config: every option is saved and takes effect", function()
     end
     Click(world, "Kill Banner"); local usable = 0
     for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() and not widget.disabled then usable = usable + 1 end end
-    Equal(usable, 2, "without the banner, its sound and voice are off")
+    Equal(usable, 2, "without the banner, its sound and theme are off")
     Click(world, "Alerts & Sounds")
     True(not world.env.GrudgeHyperTargetBadge.shown, "badge hidden")
     True(not world.env.GrudgeHyperMinimapButton.shown, "minimap button hidden")
@@ -821,6 +823,13 @@ Test("alert sound: an older stop timer does not cut a newer sound", function()
     Equal(world.sounds[#world.sounds], "stop2")
 end)
 
+Test("the kill theme stays off for users who had turned the spoken word off", function()
+    local function Root(config) local db = { config = config }; New().ns.Schema.EnsureRoot(db); return db.config end
+    local config = Root({ killBannerVoice = false }); Equal(config.killBannerTheme, false); Equal(config.killBannerVoice, nil)
+    config = Root({ killBannerVoice = true }); Equal(config.killBannerTheme, true); Equal(config.killBannerVoice, nil)
+    Equal(Root({ killBannerTheme = false }).killBannerTheme, false)
+end)
+
 Test("own sounds: target, kill and death by a grudged player", function()
     local world = New(); DB(world).config.popupSound = false
     for name, path in pairs(world.ns.Assets) do
@@ -835,11 +844,11 @@ Test("own sounds: target, kill and death by a grudged player", function()
     Die(world, { { sourceName = "Foe Razor", amount = 900 } }); Heard("stop1,BloodDebt.ogg", "killed by the grudge"); world:Advance(20)
     HonorKill(world, "Passerby-Razor"); world:Advance(20); Heard("", "stranger killed")
     HonorKill(world, "Foe-Razor"); world:Advance(20); Heard("stop2,DebtPaid.ogg,Revenge.ogg", "grudge killed")
-    DB(world).config.killBannerVoice = false; HonorKill(world, "Foe-Razor"); world:Advance(40); Heard("stop3,DebtPaid.ogg", "without voice"); DB(world).config.killBannerVoice = true
-    -- Every kind has its own word, and the sound under it is not cut off.
-    local words = {}
+    DB(world).config.killBannerTheme = false; HonorKill(world, "Foe-Razor"); world:Advance(40); Heard("stop3,DebtPaid.ogg", "without theme"); DB(world).config.killBannerTheme = true
+    -- Every kind has its own music, and the sound under it is not cut off.
+    local themes = {}
     for _, kind in ipairs(world.ns.KillMoments.KINDS) do
-        local path = world.ns.Assets["VOICE_" .. kind.id]; True(path and not words[path], "own word for " .. kind.id); words[path] = true
+        local path = world.ns.Assets["THEME_" .. kind.id]; True(path and not themes[path], "own theme for " .. kind.id); themes[path] = true; ReadFile("GrudgeHyper/UI/Assets/" .. path:gsub("\\", "/"):match("UI/Assets/(.+)$"))
     end
     local function Preview() world.sounds = {}; world:Slash("/ghyper", "banner") end
     Preview(); True(world.sounds[#world.sounds] == "DebtPaid.ogg", "the hit comes first"); True(not table.concat(world.sounds):find("Payback"), "the hit is not covered")

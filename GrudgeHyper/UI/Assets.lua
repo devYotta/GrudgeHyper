@@ -3,8 +3,8 @@
 -- UI/Icons.lua, the code that shows the art says where and how large.
 --
 -- The comment above each path is a complete description of that file, ready to be copied as it is into an image,
--- sound or voice generator. Every description stands on its own and ends with the size or length.
--- Sound and voice comments stay within 450 characters.
+-- sound generator. Every description stands on its own and ends with the size or length. Sound comments stay
+-- within 450 characters, because many generators accept no more.
 --
 -- Images: 32-bit uncompressed .tga with transparency, sides are powers of two (64, 128, 256, ...), no file
 -- extension in the path. Sounds: .ogg with the extension in the path. WoW only finds files that existed when it
@@ -1024,124 +1024,107 @@ Assets.NT_INVITE = NOTICE .. "Icons\\Invite"
 
 -- Sounds ---------------------------------------------------------------------------------------------
 
--- Short victory sound for a fantasy game: a heavy blade strike at the very start, followed by one deep war drum
--- hit that fades out in a large stone hall. Dark, satisfying and final. No voice, no melody.
--- Length: 2.0 seconds
+-- Short victory sound for a fantasy game: a heavy blade strike at the very start, together with one huge war drum
+-- that fades out in a large hall. Dark, satisfying and final. Real instruments, no voice, no melody.
+-- Length: 2.9 seconds
 Assets.SOUND_DEBT_PAID = ns.MEDIA_PATH .. "Sounds\\DebtPaid.ogg"
 
--- Short warning sound for a fantasy game: a dagger drawn quickly from its sheath, followed by two low, tense
--- drum hits. It says that an enemy is near. No voice, no melody. The user picks one of 7 versions.
--- Length: 2.0 seconds
+-- Short warning sound for a fantasy game: a blade is drawn, followed by two low, tense hits. It says that an enemy is
+-- near. Real instruments, no voice. The user picks one of 7 versions: 1 war drums, 2 low strings, 3 horns, 4 quiet
+-- harp, 5 wooden drums, 6 dark brass, 7 quiet bells.
+-- Length: 2.5 to 2.9 seconds
 for i = 1, 7 do Assets["SOUND_MARKED_" .. i] = ns.MEDIA_PATH .. "Sounds\\Marked " .. i .. ".ogg" end
 
--- Dark death sound for a fantasy game: a soul is torn out of a body and absorbed. A ghostly, breathy wail is
--- pulled inward, gets deeper and is swallowed by a low, hollow thud. Eerie but not shrill. No words, no melody.
--- Length: 3.0 seconds
+-- Dark death sound for a fantasy game: strings, a cymbal and a gong are pulled inward and grow, then fall into one
+-- very deep drum with low cellos. Eerie but not shrill. Real instruments, no voice, no melody.
+-- Length: 3.7 seconds
 Assets.SOUND_BLOOD_DEBT = ns.MEDIA_PATH .. "Sounds\\BloodDebt.ogg"
 
 -- One for each alert outside the main window. Put the files into UI/Assets/Sounds/Alerts. WoW's own sounds are played
 -- while they do not exist.
 
--- Short warning sound for a fantasy game: one quick, low growl-like string hit, followed by a single sharp
--- metallic ping, like a blade touched in the dark. An enemy is close. Tense but not loud, clear within the
--- first half second, so it can be heard in a fight without covering it. No voice, no melody.
--- Length: 2.0 seconds
+-- Short warning sound for a fantasy game: one low, tense hit on cellos that keeps trembling, then a soft metal ping.
+-- An enemy is close. Clear within the first half second, but it does not cover a fight. Real instruments, no voice,
+-- no melody.
+-- Length: 2.5 seconds
 Assets.SOUND_NEARBY = ns.MEDIA_PATH .. "Sounds\\Alerts\\EnemyNearby.ogg"
 
--- Short ghostly warning sound for a fantasy game, heard by a spirit running back to its body: a cold, airy
--- whoosh, then two soft, hollow heartbeats that sound far away and under water. Uneasy, quiet and clear, not
--- shrill. No voice, no words, no melody.
--- Length: 2.0 seconds
+-- Short ghostly warning sound for a fantasy game, heard by a spirit running back to its body: a cold breath of cymbal
+-- and high strings, then two soft heartbeats on a muffled drum. Uneasy, quiet and clear. Real instruments, no voice.
+-- Length: 3.1 seconds
 Assets.SOUND_CORPSE = ns.MEDIA_PATH .. "Sounds\\Alerts\\CorpseWarning.ogg"
 
--- Short sad alarm for a fantasy game: a friend nearby has just been killed. One muffled, cracked bell stroke
--- with a dark tone, and a low drum hit right after it that fades quickly. Serious and urgent, but short. No
--- voice, no melody.
--- Length: 2.0 seconds
+-- Short sad alarm for a fantasy game: a friend nearby has just been killed. One dark bell stroke with a low drum,
+-- then sad cellos that fade out. Serious and urgent. Real instruments, no voice.
+-- Length: 3.1 seconds
 Assets.SOUND_KINDRED = ns.MEDIA_PATH .. "Sounds\\Alerts\\KindredFallen.ogg"
 
--- Short battle horn for a fantasy game: a friend calls for help. One strong, rough war horn blast with two
--- notes, low then high, as if blown on a hill not far away, with a short natural echo. Heroic and urgent,
--- starts at once. No voice, no drums, no music.
--- Length: 2.0 seconds
+-- Short battle call for a fantasy game: a friend calls for help. War horns play two notes, low then high, over a war
+-- drum, with a wide echo. Heroic and urgent, starts at once. Real instruments, no voice.
+-- Length: 3.3 seconds
 Assets.SOUND_RALLY = ns.MEDIA_PATH .. "Sounds\\Alerts\\RallyHorn.ogg"
 
--- Short sound for a fantasy game: a hunted enemy has been spotted. A hawk-like whistle of an arrow flying past
--- from left to right, ending in a dry, solid hit into wood. Precise, sharp and quick. No voice, no melody.
--- Length: 2.0 seconds
+-- Short sound for a fantasy game: a hunted enemy has been spotted. An arrow flies past from left to right and hits
+-- wood, with a short tense string note below. Precise, sharp and quick. No voice, no melody.
+-- Length: 2.3 seconds
 Assets.SOUND_SIGHTING = ns.MEDIA_PATH .. "Sounds\\Alerts\\TargetSpotted.ogg"
 
--- Short friendly sound for a fantasy game: a letter with a blood-red wax seal arrives. Soft rustle of thick
--- parchment, then a gentle, warm press of a stamp and one low, mystical chime that fades out. Calm and a little
--- solemn. No voice, no melody.
--- Length: 2.0 seconds
+-- Short friendly sound for a fantasy game: a letter with a wax seal arrives. Rustling paper, a soft stamp, then a
+-- slow, rising harp chord and one soft bell. Calm and a little solemn. Real instruments, no voice.
+-- Length: 3.3 seconds
 Assets.SOUND_INVITATION = ns.MEDIA_PATH .. "Sounds\\Alerts\\PactInvitation.ogg"
 
--- Short happy sound for a fantasy game: a reward is waiting. A small leather pouch full of gold coins drops
--- onto a wooden table, a few coins ring and settle. Warm, rich and close. No voice, no melody.
--- Length: 2.0 seconds
+-- Short happy sound for a fantasy game: a reward is waiting. Coins drop and ring, together with a bright, rising harp
+-- chord. Warm, rich and close. Real instruments, no voice.
+-- Length: 2.7 seconds
 Assets.SOUND_REWARD = ns.MEDIA_PATH .. "Sounds\\Alerts\\GuildReward.ogg"
 
--- Short sound of success for a fantasy game: a new rank or an achievement. A deep, warm hit on a big drum
--- together with a bright, golden metal shimmer that rises and fades out. Proud and satisfying, but modest,
--- because it is heard often. No voice, no melody.
--- Length: 2.0 seconds
+-- Short sound of success for a fantasy game: a new rank or an achievement. A warm chord of horns, trombones and harp
+-- over a soft drum, with a shimmering cymbal. Proud, but modest, because it is heard often. Real instruments, no
+-- voice.
+-- Length: 3.3 seconds
 Assets.SOUND_TRIUMPH = ns.MEDIA_PATH .. "Sounds\\Alerts\\Triumph.ogg"
 
--- Voice lines ----------------------------------------------------------------------------------------
+-- Kill themes ----------------------------------------------------------------------------------------
 
--- A deep male voice says one word: "Payback." An old, battle-worn warlord, very deep bass, rough and gravelly,
--- clear English. Calm, cold satisfaction, almost said to himself. Short and dry, the pitch falling at the end.
--- Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2 seconds
--- of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_GRUDGE = ns.MEDIA_PATH .. "Sounds\\Voice\\Payback.ogg"
+-- One for each kind in Domain/KillMoments.lua. It starts half a second after SOUND_DEBT_PAID and plays on top of it.
 
--- A deep male voice says one word: "Revenge!" An old, battle-worn warlord, very deep bass, rough and gravelly,
--- clear English. Dark, bitter anger finally let out through clenched teeth. Growled R, hard push on "venge",
--- cut off sharply. Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts
--- after 0.2 seconds of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_REVENGE = ns.MEDIA_PATH .. "Sounds\\Voice\\Revenge.ogg"
+-- Short music hit for a fantasy game, for a settled grudge: one dry, heavy war drum together with very low brass.
+-- Cold and final. Real instruments, no voice.
+-- Length: 2.7 seconds
+Assets.THEME_GRUDGE = ns.MEDIA_PATH .. "Sounds\\Kills\\Payback.ogg"
 
--- A deep male voice says one word: "Relentless!" An old, battle-worn warlord, very deep bass, rough and
--- gravelly, clear English. Hungry, excited by the hunt. Starts low, rises to "lent", ends on a long, hissed S.
--- Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2 seconds
--- of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_STREAK = ns.MEDIA_PATH .. "Sounds\\Voice\\Relentless.ogg"
+-- Short music hit for a fantasy game, for revenge: a sword strike, a war drum and a short, sharp trombone chord.
+-- Angry and precise. Real instruments, no voice.
+-- Length: 2.7 seconds
+Assets.THEME_REVENGE = ns.MEDIA_PATH .. "Sounds\\Kills\\Revenge.ogg"
 
--- A deep male voice says one word: "Redemption." An old, battle-worn warlord, very deep bass, rough and
--- gravelly, clear English. Proud, solemn and warm, relieved after a long fight. Slow and noble, ending calm and
--- deep. Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2
--- seconds of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_COMEBACK = ns.MEDIA_PATH .. "Sounds\\Voice\\Redemption.ogg"
+-- Short music hit for a fantasy game, for several kills in a row: three fast drum hits with strings that get louder,
+-- then one big hit with brass. Hungry and driving. Real instruments, no voice.
+-- Length: 2.9 seconds
+Assets.THEME_STREAK = ns.MEDIA_PATH .. "Sounds\\Kills\\Relentless.ogg"
 
--- A deep male voice says one word: "Giantslayer!" An old, battle-worn warlord, very deep bass, rough and
--- gravelly, clear English. Triumphant, like naming a champion before an army. Loud, a long "giant", then
--- "slayer" struck like a hammer. Close to the microphone, short dark stone-hall echo. Voice only, no music, no
--- drums. Starts after 0.2 seconds of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_GIANT = ns.MEDIA_PATH .. "Sounds\\Voice\\Giantslayer.ogg"
+-- Short music hit for a fantasy game, for a victory after many defeats: three warm, rising horn notes that end in a
+-- wide chord with cellos and harp. Proud and relieved. Real instruments, no voice.
+-- Length: 3.5 seconds
+Assets.THEME_COMEBACK = ns.MEDIA_PATH .. "Sounds\\Kills\\Redemption.ogg"
 
--- A deep male voice says one word: "Hunted!" An old, battle-worn warlord, very deep bass, rough and gravelly,
--- clear English. Cold and satisfied, like a pack leader over his prey. A low, growling start, then a hard, short
--- end. Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2
--- seconds of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_HUNT = ns.MEDIA_PATH .. "Sounds\\Voice\\Hunted.ogg"
+-- Short music hit for a fantasy game, for a kill against a much stronger enemy: a gong, huge drums, a cymbal and full
+-- brass at once, with a long echo. The biggest of all. Real instruments, no voice.
+-- Length: 3.9 seconds
+Assets.THEME_GIANT = ns.MEDIA_PATH .. "Sounds\\Kills\\Giantslayer.ogg"
 
--- A deep male voice says one word: "Bloodbound!" An old, battle-worn warlord, very deep bass, rough and gravelly,
--- clear English. Solemn and proud, like sealing an oath over a fallen enemy. A heavy "blood", then a long, low
--- "bound". Close to the microphone, short dark stone-hall echo. Voice only, no music, no drums. Starts after 0.2
--- seconds of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_PACT = ns.MEDIA_PATH .. "Sounds\\Voice\\Bloodbound.ogg"
+-- Short music hit for a fantasy game, for a hunted target: trembling strings that grow quickly, then one hard, dry
+-- stop with drum, brass and blade. Real instruments, no voice.
+-- Length: 2.9 seconds
+Assets.THEME_HUNT = ns.MEDIA_PATH .. "Sounds\\Kills\\Hunted.ogg"
 
--- A deep male voice says one word: "Vengeance!" An old, battle-worn warlord, very deep bass, rough and
--- gravelly, clear English. Pure wrath, a powerful, controlled roar with a drawn-out end. A quiet ghostly
--- whisper repeats the word. Close to the microphone, short dark stone-hall echo. Voice only, no music, no
--- drums. Starts after 0.2 seconds of silence, loud and clear.
--- Length: up to 2.0 seconds
-Assets.VOICE_NEMESIS = ns.MEDIA_PATH .. "Sounds\\Voice\\Vengeance.ogg"
+-- Short music hit for a fantasy game, for a target of a sworn group: two slow heartbeats on deep drums under a dark,
+-- solemn chord of cellos and soft horns. Real instruments, no voice.
+-- Length: 3.5 seconds
+Assets.THEME_PACT = ns.MEDIA_PATH .. "Sounds\\Kills\\Bloodbound.ogg"
+
+-- Short music hit for a fantasy game, for a kill against the worst enemy: a short swell, then dark, rough brass with
+-- a huge drum and a gong, and a very long echo. Pure wrath. Real instruments, no voice.
+-- Length: 4.1 seconds
+Assets.THEME_NEMESIS = ns.MEDIA_PATH .. "Sounds\\Kills\\Vengeance.ogg"

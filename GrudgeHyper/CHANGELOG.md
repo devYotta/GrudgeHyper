@@ -10,7 +10,7 @@ The first public version.
 - Grudge List with notes and a dossier for every enemy
 - Alerts for grudges and rivals nearby, icons above nameplates, a badge at your target and a warning near your corpse
 - Vengeance Hall with Blood Debts, nemeses, Vengeance Points, ranks, achievements, challenges and a Chronicle
-- Kill banner with sounds and a voice, and optional screenshots of special kills
+- Kill banner with music for each kind of kill, and optional screenshots of special kills
 - All alerts can be moved and resized
 
 **With other players (experimental)**
