@@ -27,3 +27,7 @@ those you type into the note.
 | `art-originals` | Pictures before they were made smaller |
 
 GrudgeHyper only watches and takes notes. It never targets, attacks, casts or moves for you, and it pauses in battlegrounds and arenas.
+
+## License
+
+[MIT](LICENSE)

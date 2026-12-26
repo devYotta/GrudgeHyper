@@ -73,3 +73,7 @@ GrudgeHyper only watches and takes notes. It never targets, attacks, casts or mo
 - A guild kill or nomination only counts when three other guildmates with GrudgeHyper are online to confirm it.
 - The translations were not checked by native speakers yet. Corrections are welcome.
 - If you used CamelGrudge, your data is copied at the first start. The original stays as it is.
+
+## License
+
+MIT, see `LICENSE.txt`.
