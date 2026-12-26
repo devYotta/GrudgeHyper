@@ -2,7 +2,7 @@
 -- Read-only, secret-safe questions about a unit token. Returns plain Lua values or nil.
 local _, ns = ...
 
--- Second result of UnitRace and GetPlayerInfoByGUID.
+-- Second result of UnitRace and GetPlayerInfoByGUID. The Skyborne are missing: they belong to both factions.
 local RACE_FACTION = {
     Human = "Alliance", Dwarf = "Alliance", NightElf = "Alliance", Gnome = "Alliance",
     Orc = "Horde", Scourge = "Horde", Tauren = "Horde", Troll = "Horde",
@@ -13,6 +13,7 @@ local OPPOSITE = { Alliance = "Horde", Horde = "Alliance" }
 function ns.CreateUnitInspector(deps)
     local api, identity = deps.safeApi, deps.identity
     local playerFaction
+    local ownName, ownSurname -- the last ones the game let the addon read
     local units = {}
 
     function units.CanInspectIdentity(unit)
@@ -100,14 +101,25 @@ function ns.CreateUnitInspector(deps)
         return guid ~= nil and guid:find("^Player%-") ~= nil
     end
 
+    -- For a race of both factions: the faction of a player the game shows right now, or of a group member.
+    local function FactionInView(guid, fullName)
+        local ok, rawUnit = api.Call(UnitTokenFromGUID, guid)
+        local unit = ok and api.ToString(rawUnit) or nil
+        local okFaction, faction = api.Call(unit and UnitFactionGroup, unit)
+        faction = okFaction and api.ToString(faction) or nil
+        if faction then return faction end
+        return fullName ~= "" and units.IsGroupedWith(fullName) and (playerFaction or units.RefreshPlayerFaction()) or nil
+    end
+
     --- classFile, faction of a player GUID; nil for what the client does not know.
     function units.MetadataFromGUID(guid)
-        local ok, _, rawClass, _, rawRace = api.Call(GetPlayerInfoByGUID, guid)
+        local ok, _, rawClass, _, rawRace, _, rawName, rawSurname = api.Call(GetPlayerInfoByGUID, guid)
         if not ok then
             return nil, nil
         end
         local class = api.ToString(rawClass)
-        return class ~= "" and class or nil, RACE_FACTION[api.ToString(rawRace) or ""]
+        return class ~= "" and class or nil,
+            RACE_FACTION[api.ToString(rawRace) or ""] or FactionInView(guid, identity.Spaced(nil, rawName, rawSurname))
     end
 
     function units.RefreshPlayerFaction()
@@ -278,14 +290,21 @@ function ns.CreateUnitInspector(deps)
         return guild ~= "" and guild or nil
     end
 
-    --- The logged-in character's first name and surname ("" when it has none).
+    --- The logged-in character's first name and surname ("" when it has none). The game can hide them for a while, so the
+    --- last readable ones are remembered.
     function units.OwnName()
         local ok, rawName, rawSurname = api.Call(UnitNameUnmodified or UnitName, "player")
         local name = ok and identity.Clean(rawName) or ""
-        if name == "" then
-            return "Player", ""
+        if name ~= "" and not api.IsSecret(rawSurname) then
+            ownName, ownSurname = name, identity.Clean(rawSurname)
         end
-        return name, identity.Clean(rawSurname)
+        return ownName or "Player", ownSurname or ""
+    end
+
+    --- False while the game has not let the addon read the name of the logged-in character.
+    function units.KnowsOwnName()
+        units.OwnName()
+        return ownName ~= nil
     end
 
     --- "First Surname", or only the first name when there is no surname.

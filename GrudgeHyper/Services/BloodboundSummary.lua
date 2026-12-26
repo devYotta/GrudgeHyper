@@ -79,17 +79,6 @@ function ns.CreateBloodboundSummary(deps)
         return list
     end
 
-    --- Whether anything of the example is shown.
-    function summary.IsDemo() return pact.IsDemo() or kindred.Status() == "demo" end
-
-    --- Starts or ends the examples of Kindred and the pact together.
-    function summary.ToggleDemo()
-        local isOn = not summary.IsDemo()
-        if (kindred.Status() == "demo") ~= isOn then kindred.ToggleDemo() end
-        if pact.IsDemo() ~= isOn then pact.ToggleDemo() end
-        return isOn
-    end
-
     summary.SLOTS = PactBoard.SLOTS
 
     return summary

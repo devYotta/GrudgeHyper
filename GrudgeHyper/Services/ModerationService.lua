@@ -28,7 +28,7 @@ function ns.CreateModerationService(deps)
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
 
     local function Say(text)
-        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
+        log.Print(text)
     end
 
     -- Ranks ----------------------------------------------------------------------------------------
@@ -40,7 +40,6 @@ function ns.CreateModerationService(deps)
 
     --- key: canonical name, nil for the user.
     function moderation.IsMaster(key)
-        if repo.IsDemo() then return repo.IsDemoMaster() and (key == nil or key == OwnKey()) end
         return HasRank(key or OwnKey(), 0)
     end
 
@@ -54,7 +53,6 @@ function ns.CreateModerationService(deps)
     --- Whether a member may see reports, cancel kills and ban: the guild master and the officers. Officers are the rank
     --- directly below the guild master, unless the guild master chose another one.
     function moderation.MayReview(key)
-        if repo.IsDemo() then return moderation.IsMaster(key) end
         return HasRank(key or OwnKey(), (moderation.OfficerRank()))
     end
 
@@ -97,7 +95,7 @@ function ns.CreateModerationService(deps)
     -- reported player.
     local function Deliver()
         local store, now = repo.Store(), clock.Now()
-        if repo.IsDemo() or not store or not sync.IsSharing() then return end
+        if not store or not sync.IsSharing() then return end
         for id, report in pairs(store.ownReports) do
             for _, member in ipairs(sync.Members()) do
                 local key = id .. "/" .. member.key

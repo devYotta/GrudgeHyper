@@ -50,8 +50,26 @@ local function Fit(text, room)
     end)
 end
 
-function ns.CreateWidgets()
+--- deps: log
+function ns.CreateWidgets(deps)
+    local log = deps.log
     local widgets = {}
+
+    -- What a button says.
+    local function LabelOf(button)
+        local label = button.label or button.text or button
+        if type(label) == "table" then label = type(label.GetText) == "function" and label:GetText() or nil end
+        return type(label) == "string" and label ~= "" and log.Text(label) or "without a label"
+    end
+
+    --- Runs onClick(button, ...) with every click. The log tells what was clicked, and an error is reported.
+    function widgets.OnClick(button, onClick)
+        button:SetScript("OnClick", function(...)
+            log.Trace("click: %s", LabelOf(button))
+            local ok, err = ns.Try(onClick, ...)
+            if not ok then log.ReportError("Button", err) end
+        end)
+    end
 
     --- style: { edge = 12, inset = 3, bg = {r,g,b,a}, border = {r,g,b,a} }. Without bg only the border is drawn.
     function widgets.ApplyBackdrop(frame, style)
@@ -134,9 +152,7 @@ function ns.CreateWidgets()
             end
         end
         button:SetText(text)
-        if onClick then
-            button:SetScript("OnClick", onClick)
-        end
+        if onClick then widgets.OnClick(button, onClick) end
         return button
     end
 
@@ -177,7 +193,7 @@ function ns.CreateWidgets()
             self.selectedTex:SetShown(isSelected)
             self.activeBar:SetShown(isSelected)
         end
-        if onClick then button:SetScript("OnClick", onClick) end
+        if onClick then widgets.OnClick(button, onClick) end
         if onEnter then widgets.AddTooltip(button, "ANCHOR_RIGHT", onEnter) end
         return button
     end

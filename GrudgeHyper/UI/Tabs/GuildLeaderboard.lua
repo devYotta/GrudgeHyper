@@ -125,7 +125,7 @@ function ns.CreateGuildLeaderboard(deps)
         hint:SetShown(reported == nil and #summary.ranking > 0)
     end
 
-    --- Another guild, or the demo: start again.
+    --- Another guild: start again.
     function section.Reset() month, scoreKey, reported = nil, nil, nil end
 
     function section.SetShown(isShown) page:SetShown(isShown) end

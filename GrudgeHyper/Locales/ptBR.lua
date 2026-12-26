@@ -248,6 +248,7 @@ ns.AddTexts({
     ["Best so far: <%s>"] = "Melhor até agora: <%s>",
     ["Dying to a rival who already owes you a Blood Debt breaks the streak."] = "Morrer para um rival que já deve a você uma Dívida de Sangue quebra a série.",
     ["Achievement unlocked: %s"] = "Conquista obtida: %s",
+    ["Challenge Complete"] = "Desafio concluído",
 
     -- Services/VengeanceService.lua
     ["New rank: %s"] = "Novo posto: %s",
@@ -281,7 +282,6 @@ ns.AddTexts({
     ["Some of your guildmates use a newer version of GrudgeHyper with other rules. Please update, or your leaderboard will differ from theirs."] = "Alguns membros da sua guilda usam uma versão mais nova do GrudgeHyper com outras regras. Atualize, ou sua classificação será diferente da deles.",
 
     -- Services/WantedService.lua
-    ["|cff9c907a(Demo)|r "] = "|cff9c907a(Exemplo)|r ",
     ["%s is already on the list. %s nominated them."] = "%s já está na lista. Indicado por %s.",
     ["Your guild already killed %s this month. You can nominate them again next month."] = "Sua guilda já matou %s este mês. Uma nova indicação é possível no mês que vem.",
     ["You can have one nomination at a time, and yours is %s."] = "Você só pode ter uma indicação por vez, e a sua é %s.",
@@ -329,7 +329,6 @@ ns.AddTexts({
     ["You're helping %s. Join their group within %d minutes."] = "Você está ajudando %s. Entre no grupo em até %d minutos.",
     ["You didn't join %s's group within %d minutes, so you're no longer helping."] = "Você não entrou no grupo de %s em %d minutos, então não ajuda mais.",
     ["You're no longer helping %s."] = "Você não ajuda mais %s.",
-    ["In a real rally, the game would now contact %s."] = "Em um chamado real, o jogo contataria %s agora.",
     ["The game didn't send your request. Try whispering them instead."] = "O jogo não enviou seu pedido. Tente sussurrar.",
     ["The game didn't send the invitation. Try inviting them by hand."] = "O jogo não enviou o convite. Tente convidar manualmente.",
     ["You and %s are in different copies of the world. If the game offers to bring you together, accept it."] = "Você e %s estão em cópias diferentes do mundo. Se o jogo oferecer juntar vocês, aceite.",
@@ -340,7 +339,6 @@ ns.AddTexts({
     ["%s for avenging %s."] = "%s por vingar %s.",
     ["You avenged %s again. Helping the same guildmate pays once a day."] = "Você vingou %s de novo. Ajudar o mesmo membro conta uma vez por dia.",
     ["You avenged %s, but this kill is worth no guild points."] = "Você vingou %s, mas este abate não vale pontos de guilda.",
-    ["%s needs help against %s in %s."] = "%s precisa de ajuda contra %s em %s.",
 
     -- Services/ModerationService.lua
     ["Your guild rank doesn't allow that."] = "Seu posto na guilda não permite isso.",
@@ -388,12 +386,10 @@ ns.AddTexts({
     ["Nothing to change."] = "Nada a alterar.",
     ["Your guild is now shown as recruiting to players your guildmates meet."] = "Jogadores que sua guilda encontrar agora veem que ela está recrutando.",
     ["Your guild is no longer shown as recruiting."] = "Sua guilda não aparece mais como recrutando.",
-    ["In a real list, this would open a whisper to %s."] = "Em uma lista real, isso abriria um sussurro para %s.",
     ["The chat didn't open. You can whisper %s yourself."] = "O chat não abriu. Você mesmo pode sussurrar para %s.",
     ["Asked %s nearby. Guilds they share appear in your list."] = "Pergunta enviada a %s por perto. As guildas compartilhadas aparecem na sua lista.",
     ["%d player"] = { "%d jogador", "%d jogadores" },
     ["Nobody new is close enough. Friendly nameplates help, because they show who is around you."] = "Ninguém novo está perto o bastante. Placas de identificação aliadas ajudam, porque mostram quem está ao seu redor.",
-    ["In a real list, this would ask the players around you about their guilds."] = "Em uma lista real, isso perguntaria aos jogadores ao seu redor sobre suas guildas.",
     ["Turn on profile sharing in Settings first. Players only answer those who share as well."] = "Ative primeiro o compartilhamento do perfil nas configurações. Os jogadores só respondem a quem também compartilha.",
     ["You can't look for guilds now: %s."] = "Você não pode procurar guildas agora: %s.",
     ["You can't look for guilds during combat."] = "Você não pode procurar guildas em combate.",
@@ -453,8 +449,6 @@ ns.AddTexts({
     ["%s wants to disband your pact."] = "%s quer desfazer seu pacto.",
     ["%s wants to remove another player from your pact and needs a co-founder to agree."] = "%s quer remover outro jogador do seu pacto e precisa do acordo de um cofundador.",
     ["%s You can answer in the window or in the Bloodbound tab."] = "%s Você pode responder na janela ou na aba Laços de Sangue.",
-    ["In a real invitation, you would join now."] = "Em um convite real, você entraria agora.",
-    ["In a real invitation, they would learn that you declined."] = "Em um convite real, eles saberiam agora que você recusou.",
     ["You accepted. Waiting for %s..."] = "Você aceitou. Esperando %s...",
     ["Your answer couldn't be sent. Ask them to invite you again."] = "Não foi possível enviar sua resposta. Peça outro convite.",
     ["You removed %d players within an hour."] = "Você removeu %d jogadores em uma hora.",
@@ -525,6 +519,9 @@ ns.AddTexts({
     ["%d grudge"] = { "%d rancor", "%d rancores" },
     ["Replaced everything with a copy of your CamelGrudge data. You can disable CamelGrudge now, so the two don't track the same kills."] = "Tudo foi substituído por uma cópia dos seus dados do CamelGrudge. Você já pode desativar o CamelGrudge, para que os dois não registrem os mesmos abates.",
 
+    -- Services/LogRecorder.lua
+    ["The recording stopped after %d minutes. Type /ghyper record to see it."] = "A gravação parou depois de %d minutos. Digite /ghyper record para vê-la.",
+
     -- UI/Theme.lua
     ["unknown time"] = "data desconhecida",
     ["unknown"] = "desconhecido",
@@ -590,6 +587,27 @@ ns.AddTexts({
     ["Change the language?"] = "Mudar o idioma?",
     ["GrudgeHyper will be in %s. The interface reloads for this, which takes a few seconds."] = "O GrudgeHyper passará para %s. A interface é recarregada para isso, o que leva alguns segundos.",
     ["Reload Now"] = "Recarregar agora",
+
+    -- UI/LogRecorderWindow.lua
+    ["Press Ctrl+C to copy the text, then paste it where you want to share it."] = "Pressione Ctrl+C para copiar o texto e cole onde quiser compartilhar.",
+    ["It's long, so copy each page."] = "É longo, então copie cada página.",
+    ["Log Recorder"] = "Gravador de registro",
+    ["Recent Log"] = "Registro recente",
+    ["Your Recording"] = "Sua gravação",
+    ["%s minutes, %d lines"] = "%s minutos, %d linhas",
+    ["Back"] = "Voltar",
+    ["Record Again"] = "Gravar de novo",
+    ["Something isn't working? Start the recording, do what you want to check, then stop it. You get a text that shows what GrudgeHyper did and why, and can send it to whoever helps you."] = "Algo não funciona? Inicie a gravação, faça o que quer verificar e depois pare. Você recebe um texto que mostra o que o GrudgeHyper fez e por quê, e pode enviá-lo a quem ajuda você.",
+    ["What are you testing? (optional)"] = "O que você está testando? (opcional)",
+    ["Nothing is sent to anyone. You read the text first and share it yourself. The names of players are replaced, except those you type here. Your notes and your chats are left out."] = "Nada é enviado a ninguém. Você lê o texto primeiro e compartilha por conta própria. Os nomes dos jogadores são trocados, exceto os que você digitar aqui. Suas notas e conversas ficam de fora.",
+    ["Start Recording"] = "Iniciar gravação",
+    ["Copy Recent Log"] = "Copiar o recente",
+    ["What just happened, without a new recording. It has fewer details."] = "O que acabou de acontecer, sem uma nova gravação. Tem menos detalhes.",
+    ["Select All"] = "Selecionar tudo",
+    ["Delete"] = "Apagar",
+    ["Recording"] = "Gravando",
+    ["%d of %d lines"] = "%d de %d linhas",
+    ["Stop"] = "Parar",
 
     -- UI/TargetBadges.lua
     ["This is a preview."] = "Isto é uma prévia.",
@@ -769,7 +787,6 @@ ns.AddTexts({
     ["Show Players"] = "Jogadores",
     ["Back to the players of this fight."] = "Volta aos jogadores desta luta.",
     ["Every ability that hit in this fight, and how much damage it did."] = "Cada habilidade que acertou nesta luta, e quanto dano causou.",
-    ["This is an example. Its players don't exist."] = "Isto é um exemplo. Estes jogadores não existem.",
     ["Puts %s you fought here on your Grudge List."] = "Coloca %s desta luta na sua Lista de Rancores.",
     ["Everybody you fought here is already on your Grudge List."] = "Todos contra quem você lutou aqui já estão na sua Lista de Rancores.",
     ["Show on Map"] = "Ver no mapa",
@@ -798,7 +815,6 @@ ns.AddTexts({
     ["Best zone"] = "Melhor zona",
     ["Most killed: %s (%d)"] = "Quem você mais matou: %s (%d)",
     ["Nobody killed twice yet"] = "Ninguém morto duas vezes ainda",
-    ["This is an example. Nothing here is saved."] = "Isto é um exemplo. Nada é salvo aqui.",
     ["Ruleset: %s  |  Kills: %d (%s)  |  Damage details come from the game's damage meter a few seconds after the fight."] = "Regras: %s  |  Abates: %d (%s)  |  O dano vem do medidor do jogo alguns segundos depois da luta.",
 
     -- UI/Tabs/HistoryTab.lua
@@ -808,7 +824,6 @@ ns.AddTexts({
     ["Who killed you, who helped, and who was lurking nearby."] = "Quem matou você, quem ajudou e quem espreitava por perto.",
     ["Kill Recaps"] = "Abates",
     ["How you won each fight, who helped you and who got in the way."] = "Como você venceu cada luta, quem ajudou e quem atrapalhou.",
-    ["Close Example"] = "Fechar exemplo",
 
     -- UI/Tabs/VengeanceOverview.lua
     ["RANK PROGRESS"] = "PROGRESSO DO POSTO",
@@ -952,10 +967,6 @@ ns.AddTexts({
     ["Achievement"] = "Conquista",
     ["Achievement Unlocked"] = "Conquista obtida",
     ["Pop-ups look like this."] = "As mensagens têm esta aparência.",
-    ["The first of three examples."] = "O primeiro de três exemplos.",
-    ["Challenge Complete"] = "Desafio concluído",
-    ["The second one waited for its turn."] = "O segundo esperou a vez dele.",
-    ["The last one."] = "O último.",
 
     -- UI/Tabs/GuildOverview.lua
     ["Kills"] = "Abates",
@@ -1137,9 +1148,6 @@ ns.AddTexts({
     ["No reward is waiting for you. The first three places win, with at least %d guild points."] = "Nenhuma recompensa espera por você. Os três primeiros lugares ganham, com pelo menos %d pontos de guilda.",
 
     -- UI/Tabs/GuildManage.lua
-    ["Officer"] = "Oficial",
-    ["Veteran"] = "Veterano",
-    ["Member"] = "Membro",
     ["Nobody saw it"] = "Ninguém viu",
     ["%d times the same two"] = "%d vezes os mesmos dois",
     ["Came in later"] = "Chegou mais tarde",
@@ -1265,11 +1273,8 @@ ns.AddTexts({
     ["HUNT WITH YOUR GUILD"] = "CACE COM SUA GUILDA",
     ["Guild sharing is off. Turn it on to take part. You can turn it off again in Settings."] = "O compartilhamento com a guilda está desativado. Ative-o para participar. Você pode desativá-lo de novo nas configurações.",
     ["Turn On Guild Sharing"] = "Ativar",
-    ["Show an Example"] = "Ver um exemplo",
     ["Find a Guild"] = "Encontrar guilda",
     ["You're not in a guild. These are guilds you met whose members use GrudgeHyper. Recruiting ones can be whispered with one click."] = "Você não está em uma guilda. Estas são guildas que você encontrou e cujos membros usam GrudgeHyper. Você pode sussurrar com um clique às que estão recrutando.",
-    ["Show a Guild Example"] = "Ver exemplo de guilda",
-    ["This is an example. Nothing here is saved or sent."] = "Isto é um exemplo. Nada é salvo nem enviado aqui.",
     ["You were taken off the leaderboard. Reason: %s."] = "Você foi tirado da classificação. Motivo: %s.",
     ["Some guildmates use newer rules. Please update GrudgeHyper, or your scores will differ."] = "Alguns membros usam regras mais novas. Atualize o GrudgeHyper, ou suas pontuações serão diferentes.",
     ["The game doesn't seem to deliver your guild messages right now. Some players have this problem."] = "Parece que o jogo não está entregando suas mensagens de guilda agora. Alguns jogadores têm esse problema.",
@@ -1283,7 +1288,6 @@ ns.AddTexts({
     ["Kindred is paused: %s."] = "Companheiros está em pausa: %s.",
     ["Nobody is added while you are in a city or an inn.\n\nGo out into the world to meet Kindred."] = "Ninguém é adicionado enquanto você está em uma cidade ou estalagem.\n\nSaia pelo mundo para encontrar companheiros.",
     ["Nobody yet. Players appear here once you see them, by hovering, targeting, grouping or friendly nameplates."] = "Ninguém ainda. Os jogadores aparecem aqui quando você os vê: com o mouse, como alvo, em grupo ou por placas de identificação aliadas.",
-    ["|cff9c907a(Demo)|r With a real player, the game would now contact %s."] = "|cff9c907a(Exemplo)|r Com um jogador real, o jogo contataria %s agora.",
     ["Invite to Group"] = "Convidar para o grupo",
     ["Invite to Pact"] = "Convidar para o pacto",
     ["|cff8a8172Invite to Pact|r"] = "|cff8a8172Convidar para o pacto|r",
@@ -1294,7 +1298,6 @@ ns.AddTexts({
     ["DEATH WARNINGS"] = "AVISOS DE MORTE",
     ["No warnings yet.\n\n%s"] = "Nenhum aviso ainda.\n\n%s",
     ["Click a warning to see the place on the map. New ones are marked there for 5 minutes, and a right click removes the marker."] = "Clique em um aviso para ver o lugar no mapa. Os novos ficam marcados lá por 5 minutos, e um clique direito remove a marca.",
-    ["Try a Warning"] = "Testar um aviso",
     ["Right-click a player to invite, whisper or inspect them."] = "Clique direito em um jogador para convidar, sussurrar ou inspecionar.",
     ["Seen %s"] = "Visto %s",
     ["|cfff0d394%s|r was killed"] = "|cfff0d394%s|r morreu",
@@ -1309,7 +1312,6 @@ ns.AddTexts({
     ["WHAT A PACT IS"] = "O QUE É UM PACTO",
     ["FOUND YOUR PACT"] = "FUNDE SEU PACTO",
     ["Invite Player to Pact"] = "Convidar jogador",
-    ["Try Founding a Pact"] = "Testar a fundação",
     ["|cfff0d394Co-founder %s|r"] = "|cfff0d394Cofundador %s|r",
     ["|cff8a8172Nobody yet|r"] = "|cff8a8172Ninguém ainda|r",
     ["|cffa3e635Accepted|r"] = "|cffa3e635Aceitou|r",
@@ -1320,6 +1322,7 @@ ns.AddTexts({
     -- UI/Tabs/PactMembers.lua
     ["Founder"] = "Fundador",
     ["Co-founder"] = "Cofundador",
+    ["Member"] = "Membro",
     ["\n\nYour pact has 3 players. It disbands at once."] = "\n\nSeu pacto tem 3 jogadores. Ele será desfeito na hora.",
     ["Remove %s?"] = "Remover %s?",
     ["Remove"] = "Remover",
@@ -1416,7 +1419,6 @@ ns.AddTexts({
     -- UI/Tabs/BloodboundOverview.lua
     ["|cffa3e635Kindred On|r"] = "|cffa3e635Companheiros ativos|r",
     ["You and players near you warn each other about killers."] = "Você e jogadores por perto avisam uns aos outros sobre assassinos.",
-    ["This is an example."] = "Isto é um exemplo.",
     ["|cffffc864Resting|r"] = "|cffffc864Descansando|r",
     ["Nobody is added while you are in a city or an inn."] = "Ninguém é adicionado enquanto você está em uma cidade ou estalagem.",
     ["|cffff6655Paused|r"] = "|cffff6655Em pausa|r",
@@ -1525,6 +1527,8 @@ ns.AddTexts({
     ["Your Characters on This Ruleset"] = "Seus personagens com estas regras",
     ["Current character: %s"] = "Personagem atual: %s",
     ["Version %s for WoW Forever"] = "Versão %s para WoW Forever",
+    ["Something Isn't Working?"] = "Algo não funciona?",
+    ["Record what GrudgeHyper does while it happens, then copy the text for whoever helps you."] = "Grave o que o GrudgeHyper faz enquanto acontece e copie o texto para quem ajuda você.",
     ["What You Find in Each Tab"] = "O que há em cada aba",
     ["General"] = "Geral",
     ["Language"] = "Idioma",
@@ -1734,9 +1738,6 @@ ns.AddTexts({
     ["Puts %s on your Grudge List."] = "Coloca %s na sua Lista de Rancores.",
     ["Deny"] = "Não",
     ["You won't be asked about %s again until you log in the next time."] = "Você só será perguntado sobre %s de novo no seu próximo login.",
-    ["This was an example. %s"] = "Isto foi um exemplo. %s",
-    ["The killer would be on your Grudge List now."] = "O assassino estaria agora na sua Lista de Rancores.",
-    ["You wouldn't be asked about them again."] = "Você não seria perguntado de novo.",
     ["Killer for the Grudge List"] = "Assassino para a Lista de Rancores",
 
     -- UI/PactInvite.lua
@@ -1805,20 +1806,16 @@ ns.AddTexts({
     ["/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt"] = "/ghyper screenshot testa a captura de troféu de um abate da Caçada",
     ["/ghyper badge previews the target badge for a few seconds. Pick one with a number:"] = "/ghyper badge mostra o emblema do alvo por alguns segundos. Escolha com um número:",
     ["/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned"] = "/ghyper badge 1 a Caçada, 2 pacto, 3 nêmesis, 4 procurado, 5 rival, 6 rancor, 7 vingado, 8 perdoado",
-    ["/ghyper edit lets you move the groups of alerts to where you want them, /ghyper alerts shows several of each at once"] = "/ghyper edit permite mover os grupos de mensagens, /ghyper alerts mostra vários de cada um de uma vez",
-    ["/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning"] = "/ghyper nearby mostra um exemplo do aviso de inimigos e dos ícones, /ghyper corpse um do aviso do corpo",
+    ["/ghyper edit lets you move the groups of alerts to where you want them"] = "/ghyper edit permite mover os grupos de mensagens",
+    ["/ghyper nearby shows an example of the nearby alert and the nameplate icons"] = "/ghyper nearby mostra um exemplo do aviso de inimigos e dos ícones",
     ["/ghyper history shows the enemies you've come across, /ghyper deaths and /ghyper kills the recaps"] = "/ghyper history mostra os inimigos com quem você cruzou, /ghyper deaths e /ghyper kills os resumos",
-    ["/ghyper kills demo fills the Kill Recaps with an example, /ghyper killer shows the question after a death"] = "/ghyper kills demo enche os abates com um exemplo, /ghyper killer mostra a pergunta após uma morte",
-    ["/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example"] = "/ghyper guild abre a aba Vendeta da guilda, /ghyper guild demo a enche com um exemplo",
-    ["/ghyper guild master is the same example from the guild master's side"] = "/ghyper guild master é o mesmo exemplo do lado do mestre da guilda",
-    ["/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death"] = "/ghyper assist mostra os chamados. Para testar a sós: /ghyper assist demo e /ghyper assist death",
-    ["/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper bloodbound demo shows an example"] = "/ghyper bloodbound abre o resumo de companheiros e do seu pacto, /ghyper bloodbound demo mostra um exemplo",
-    ["/ghyper kindred shows players nearby. To try it alone: /ghyper kindred demo and /ghyper kindred death"] = "/ghyper kindred mostra jogadores por perto. Para testar a sós: /ghyper kindred demo e /ghyper kindred death",
+    ["/ghyper guild opens the Guild Vendetta tab, /ghyper assist shows the rallies of your guild"] = "/ghyper guild abre a aba Vendeta da guilda, /ghyper assist mostra os chamados da sua guilda",
+    ["/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper kindred shows players nearby"] = "/ghyper bloodbound abre o resumo de companheiros e do seu pacto, /ghyper kindred mostra jogadores por perto",
     ["/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"] = "/ghyper pact mostra seu pacto, /ghyper pact invite abre o convite, /ghyper pact target indica seu alvo inimigo",
-    ["To try a pact alone: /ghyper pact demo, then /ghyper pact found, invitation, sighting, rally demo or death"] = "Para testar um pacto a sós: /ghyper pact demo, depois /ghyper pact found, invitation, sighting, rally demo ou death",
     ["/ghyper nominate puts your target on your guild's Hunt"] = "/ghyper nominate coloca seu alvo na Caçada da sua guilda",
     ["/ghyper profile shows the GrudgeHyper profile of your target, or your own"] = "/ghyper profile mostra o perfil do GrudgeHyper do seu alvo, ou o seu",
     ["/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"] = "/ghyper clear, resetkeep, purgeall e import gerenciam seus dados (todos perguntam antes)",
+    ["/ghyper record opens the Log Recorder, for when something doesn't work"] = "/ghyper record abre o gravador de registro, para quando algo não funciona",
     ["/ghyper debug, probe, log and trace help with troubleshooting"] = "/ghyper debug, probe, log e trace ajudam a achar problemas",
     ["/ghyper net self tests alone whether hidden messages arrive, /ghyper net tests it with your target and your guild"] = "/ghyper net self testa a sós se mensagens ocultas chegam, /ghyper net testa com seu alvo e sua guilda",
     ["/ghyper net offline tests what the game does with a message to a player who is not online"] = "/ghyper net offline testa o que o jogo faz com uma mensagem a um jogador que não está online",

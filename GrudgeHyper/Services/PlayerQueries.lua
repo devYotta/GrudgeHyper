@@ -12,8 +12,8 @@ function ns.CreatePlayerQueries(deps)
 
     --- title tier, number of confirmed death recaps
     function queries.Title(playerKey, counts)
-        counts = counts or players.DeathCounts()
-        local count = counts[identity.Canonical(playerKey)] or 0
+        local canonical = identity.Canonical(playerKey)
+        local count = counts and (counts[canonical] or 0) or players.DeathCount(canonical)
         return ns.Titles.ForCount(count), count
     end
 

@@ -29,11 +29,10 @@ function ns.CreateKindredService(deps)
     local asked, replied = {}, {}     -- canonical name -> time
     local warnedAt, heardAt = {}, {}  -- canonical name -> time of the last warning sent and accepted
     local lastDeath                   -- { id, at, zone, mapId, position, isSent }
-    local demo                        -- { kin, warnings } while the example is shown
     local kindred = {}
 
     local function Changed() bus.Publish(ns.Events.KINDRED_CHANGED) end
-    local function Say(text) log.Print((demo and L("|cff9c907a(Demo)|r ") or "") .. text) end
+    local function Say(text) log.Print(text) end
 
     local function IsOn() return settings.Get("shareKindred") == true end
 
@@ -48,9 +47,8 @@ function ns.CreateKindredService(deps)
         return true
     end
 
-    --- "demo", "off", "paused" with the reason, "resting", or "ready"
+    --- "off", "paused" with the reason, "resting", or "ready"
     function kindred.Status()
-        if demo then return "demo" end
         if not IsOn() then return "off" end
         local reason = messages.BlockReason()
         if reason then return "paused", reason end
@@ -61,7 +59,7 @@ function ns.CreateKindredService(deps)
     --- and achievements, kept as long as they are on the list, or nil when they did not answer or don't share it.
     function kindred.List()
         local list = {}
-        for _, entry in pairs(demo and demo.kin or kin) do list[#list + 1] = entry end
+        for _, entry in pairs(kin) do list[#list + 1] = entry end
         table.sort(list, function(a, b)
             if a.seenAt ~= b.seenAt then return a.seenAt > b.seenAt end
             return a.key < b.key
@@ -70,7 +68,7 @@ function ns.CreateKindredService(deps)
     end
 
     --- Warnings of this session, the newest first.
-    function kindred.Warnings() return demo and demo.warnings or warnings end
+    function kindred.Warnings() return warnings end
 
     --- Warnings that are recent enough for the map.
     function kindred.Active()
@@ -95,6 +93,7 @@ function ns.CreateKindredService(deps)
     local function Remove(key, isTold)
         local entry = kin[key]
         if not entry then return end
+        log.Trace("kindred: %s removed, last seen %d seconds ago", log.Name(entry.name), clock.Now() - entry.seenAt)
         kin[key], asked[key] = nil, nil
         if isTold then messages.Whisper(entry.name, WireFormat.Encode("KINBYE")) end
         Changed()
@@ -120,11 +119,14 @@ function ns.CreateKindredService(deps)
         local entry = kin[key]
         if not entry then
             local oldest, isFull = Oldest()
-            if isFull and not (oldest and isSeen) then return false end
+            if isFull and not (oldest and isSeen) then
+                log.Trace("kindred: no room for %s, the list is full", log.Name(name))
+                return false
+            end
             if isFull then Remove(oldest.key, true) end
             entry = { key = key, name = name }
             kin[key] = entry
-            log.Trace("kindred: %s added", name)
+            log.Trace("kindred: %s added, seen by the user=%s", log.Name(name), isSeen)
         end
         entry.isSeen = entry.isSeen or isSeen
         entry.class, entry.level, entry.seenAt = class or entry.class, level or entry.level, clock.Now()
@@ -146,7 +148,9 @@ function ns.CreateKindredService(deps)
     end
 
     local function Meet(unit)
-        if kindred.Status() ~= "ready" or not units.IsPlayer(unit) or not units.IsOwnFaction(unit) or units.IsSelf(unit)
+        local status, why = kindred.Status()
+        log.State("kindred", "kindred: %s%s", status, why and " (" .. log.Text(why) .. ")" or "")
+        if status ~= "ready" or not units.IsPlayer(unit) or not units.IsOwnFaction(unit) or units.IsSelf(unit)
             or not units.IsNearby(unit) then
             return
         end
@@ -160,6 +164,7 @@ function ns.CreateKindredService(deps)
         if units.InCombat() or messages.Waiting() >= MAX_WAITING or not isListed and isFull and not oldest then return end
         if (isListed or questions.MayAsk(name)) and IsDue(asked, key, ASK_AGAIN_SECONDS)
             and messages.Whisper(name, WireFormat.Encode("KIN", 1, OwnFields())) then
+            log.Detail("kindred: asked %s, already listed=%s", log.Name(name), isListed)
             questions.Asked(name)
         end
     end
@@ -167,26 +172,25 @@ function ns.CreateKindredService(deps)
     messages.Handle("KIN", function(fields, sender, channel)
         local isQuestion, class, level = fields[1] == "1", GuildBoard.ReadClass(fields[2]), WireFormat.ReadNumber(fields[3], 99)
         local key = identity.Canonical(sender)
-        if channel ~= "WHISPER" or not level or kindred.Status() ~= "ready" or not GuildBoard.ReadName(sender)
-            or key == identity.Canonical(units.OwnFullName()) or players.FindEncounter(sender) then
-            return
-        end
+        local reason = (channel ~= "WHISPER" or not level or not GuildBoard.ReadName(sender)) and "not readable" or kindred.Status() ~= "ready" and "status " .. kindred.Status()
+            or key == identity.Canonical(units.OwnFullName()) and "from the user" or players.FindEncounter(sender) and "known as an enemy"
+            or not isQuestion and not (asked[key] and clock.Now() - asked[key] <= ANSWER_SECONDS) and "an answer, but the user did not ask lately" or nil
+        if reason then return log.Trace("kindred: greeting of %s ignored, %s", log.Name(sender), reason) end
         if isQuestion then
             if Add(sender, class, level, false) and IsDue(replied, key, REPLY_AGAIN_SECONDS) then
                 messages.Whisper(sender, WireFormat.Encode("KIN", 0, OwnFields()))
             end
-        elseif asked[key] and clock.Now() - asked[key] <= ANSWER_SECONDS then
+        else
             if not Add(sender, class, level, true) then messages.Whisper(sender, WireFormat.Encode("KINBYE")) end
         end
     end)
 
     messages.Handle("KINBYE", function(_, sender, channel)
-        if channel == "WHISPER" and not demo then Remove(identity.Canonical(sender), false) end
+        if channel == "WHISPER" then Remove(identity.Canonical(sender), false) end
     end)
 
     --- Runs every few seconds: looks around, and lets go of players who were not seen for an hour.
     function kindred.Tick()
-        if demo then return end
         local now, isStale = clock.Now(), next(kin) ~= nil or #warnings > 0
         for key, entry in pairs(kin) do
             if now - entry.seenAt >= KEEP_SECONDS then Remove(key, false) end
@@ -222,6 +226,7 @@ function ns.CreateKindredService(deps)
                 at = lastDeath.at, enemy = identity.Spaced(identity.DisplayKey(killer), killer.name, killer.realm), class = killer.class,
                 level = tonumber(killer.level) or 0, others = others, zone = ns.Util.Truncate(lastDeath.zone or "", 40),
                 mapId = isExact and lastDeath.mapId or nil, position = isExact and lastDeath.position or nil,
+                zoneId = lastDeath.zoneId,
             }))
         end
         for _, entry in ipairs(kindred.List()) do
@@ -231,6 +236,7 @@ function ns.CreateKindredService(deps)
                 count = count + 1
             end
         end
+        log.Trace("kindred: killed by %s, warned %d of %d", log.Name(identity.DisplayKey(killer)), count, #kindred.List())
         if count > 0 then
             Say(L.Count(count, "%d Kindred nearby is being warned about your killer.", "%d Kindred nearby are being warned about your killer."))
         end
@@ -238,11 +244,11 @@ function ns.CreateKindredService(deps)
 
     -- The place is read right away: the killer may be known only after the user released their spirit.
     local function OnDeath(death)
-        if demo or not IsOn() or messages.BlockReason() or clock.Now() - (death.timestamp or 0) >= DEATH_SECONDS then return end
+        if not IsOn() or messages.BlockReason() or clock.Now() - (death.timestamp or 0) >= DEATH_SECONDS then return end
         if not lastDeath or lastDeath.id ~= death.id then
             lastDeath = {
                 id = death.id, at = calendar.Now(), zone = death.zone, mapId = worldMap.CurrentId(),
-                position = worldMap.OwnPosition(),
+                position = worldMap.OwnPosition(), zoneId = worldMap.CurrentZoneId(),
             }
         end
         local killer, others = AssistCall.KillerOf(death, identity.Canonical)
@@ -269,18 +275,20 @@ function ns.CreateKindredService(deps)
 
     messages.Handle("WARN", function(fields, sender, channel)
         local key, now = identity.Canonical(sender), clock.Now()
-        if channel ~= "WHISPER" or not kin[key] or demo or not IsOn() or messages.BlockReason() then return end
         local warning = DeathWarning.Read(sender, key, fields)
-        if not warning or math.abs(calendar.Now() - warning.at) > DeathWarning.CLOCK_TOLERANCE
-            or now - (heardAt[key] or -DeathWarning.PAUSE_SECONDS) < DeathWarning.PAUSE_SECONDS - CLOCK_SLACK then
-            return
-        end
+        local reason = (channel ~= "WHISPER" or not warning) and "not readable" or not kin[key] and "not on the user's list"
+            or not IsOn() and "turned off" or messages.BlockReason() and "paused"
+            or math.abs(calendar.Now() - warning.at) > DeathWarning.CLOCK_TOLERANCE and "it is " .. calendar.Now() - warning.at .. " seconds old"
+            or now - (heardAt[key] or -DeathWarning.PAUSE_SECONDS) < DeathWarning.PAUSE_SECONDS - CLOCK_SLACK and "the last one came a short time ago" or nil
+        if reason then return log.Trace("kindred: warning of %s ignored, %s", log.Name(sender), reason) end
         heardAt[key] = now
         -- Dropped without an answer: an answer would tell the sender on which map the user is.
-        if not DeathWarning.IsHere(warning, worldMap.CurrentId(), environment.Zone()) then
-            log.Trace("kindred: warning of %s dropped, another map", sender)
+        if not DeathWarning.IsHere(warning, worldMap.CurrentId(), environment.Zone(), worldMap.CurrentZoneId()) then
+            log.Trace("kindred: warning of %s not shown, another map (map told=%s, zone=%s)", log.Name(sender), warning.mapId, warning.zone)
             return
         end
+        log.Trace("kindred: %s was killed by %s, exact place=%s", log.Name(sender), log.Name(warning.enemy), warning.position and "yes" or "no")
+        warning.zone = worldMap.Name(warning.zoneId) or warning.zone -- in the user's language
         warning.isGrudge = players.FindGrudge(warning.enemy) ~= nil
         ShowWarning(warning)
     end)
@@ -289,7 +297,7 @@ function ns.CreateKindredService(deps)
 
     -- The user sees a killer near the place they were warned about, and tells the player who was killed there.
     local function Look(unit)
-        if demo or #warnings == 0 or not IsOn() or not units.IsPlayer(unit) or units.IsDead(unit) or messages.BlockReason() then return end
+        if #warnings == 0 or not IsOn() or not units.IsPlayer(unit) or units.IsDead(unit) or messages.BlockReason() then return end
         local name = units.FullName(unit)
         local key, position = name and identity.Canonical(name), nil
         for _, warning in ipairs(key and kindred.Active() or {}) do
@@ -308,61 +316,10 @@ function ns.CreateKindredService(deps)
     bus.Subscribe(ns.Events.MOUSEOVER_SETTLED, function() Look("mouseover") end)
 
     messages.Handle("KINSAW", function(fields, sender, channel)
-        if channel ~= "WHISPER" or not kin[identity.Canonical(sender)] or demo or not IsOn() then return end
+        if channel ~= "WHISPER" or not kin[identity.Canonical(sender)] or not IsOn() then return end
         local enemy, position = GuildBoard.ReadName(fields[1]), AssistCall.ReadPosition(fields[2], fields[3], fields[4])
         if enemy and position then bus.Publish(ns.Events.KINDRED_SAW, { enemy = enemy, position = position, by = sender }) end
     end)
-
-    -- Example ------------------------------------------------------------------------------------------
-
-    local DEMO_KIN = {
-        { "Mira Dawnfield", "PRIEST", 60, 20, 2140 }, { "Torvald Ironhand", "WARRIOR", 58, 190, 3480 },
-        { "Selene Ashwood", "DRUID", 60, 840, 910 }, { "Corin Blackwell", "ROGUE", 54, 1510, 1515 }, { "Edda Stonebrook", "PALADIN", 60, 3050 },
-    }
-    local DEMO_ENEMIES = { { "Vexa Gravewhisper", "WARLOCK", 60, 0 }, { "Skarn Bloodeye", "HUNTER", 60, 2 }, { "Uzgar Splitskull", "SHAMAN", 57, 1 } }
-
-    local function DemoProfile(name, points)
-        local profile = { displayName = name, points = points, unlocked = 0, achievements = {}, receivedAt = clock.Now() }
-        for i, definition in ipairs(ns.VengeanceRules.ACHIEVEMENTS) do
-            local isUnlocked = i <= points / 400
-            if isUnlocked then profile.unlocked = profile.unlocked + 1 end
-            profile.achievements[i] = { current = isUnlocked and definition.target or math.floor(definition.target / (i % 4 + 2)), unlocked = isUnlocked }
-        end
-        return profile
-    end
-
-    local function DemoWarning(index, age)
-        local caller, enemy = DEMO_KIN[(index - 1) % #DEMO_KIN + 1], DEMO_ENEMIES[(index - 1) % #DEMO_ENEMIES + 1]
-        local at = calendar.Now() - age
-        return {
-            id = "demo:" .. at .. ":" .. index, caller = caller[1], callerKey = identity.Canonical(caller[1]), at = at,
-            enemy = enemy[1], class = enemy[2], level = enemy[3], others = enemy[4], zone = environment.Zone(),
-            mapId = worldMap.CurrentId(), position = worldMap.OwnPosition(),
-        }
-    end
-
-    --- Starts or ends the example. Nothing in it is saved or sent.
-    function kindred.ToggleDemo()
-        if demo then
-            demo = nil
-        else
-            demo = { kin = {}, warnings = { DemoWarning(2, 95), DemoWarning(3, 1260) }, count = 0 }
-            for _, line in ipairs(DEMO_KIN) do
-                local key = identity.Canonical(line[1])
-                demo.kin[key] = { key = key, name = line[1], class = line[2], level = line[3], seenAt = clock.Now() - line[4],
-                    profile = line[5] and DemoProfile(line[1], line[5]) or nil }
-            end
-        end
-        Changed()
-        return demo ~= nil
-    end
-
-    --- Shows how a warning looks, at the user's own position. Starts the example if needed.
-    function kindred.RunDemoWarning()
-        if not demo then kindred.ToggleDemo() end
-        demo.count = demo.count + 1
-        ShowWarning(DemoWarning(demo.count, 0))
-    end
 
     -- Settings -------------------------------------------------------------------------------------------
 
@@ -372,10 +329,7 @@ function ns.CreateKindredService(deps)
             for _, entry in pairs(kin) do entry.profile, entry.askedAt = nil, nil end
         end
     end)
-    bus.Subscribe(ns.Events.DATA_RESET, function()
-        demo = nil
-        Clear(false)
-    end)
+    bus.Subscribe(ns.Events.DATA_RESET, function() Clear(false) end)
 
     --- Tells the user once what Kindred shares.
     function kindred.ShowNotice()

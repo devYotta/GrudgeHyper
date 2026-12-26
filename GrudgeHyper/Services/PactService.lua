@@ -17,7 +17,7 @@ local NO = {
 function ns.CreatePactService(deps)
     local repo, sync, units = deps.pactRepo, deps.pactSync, deps.units
     local messages, settings = deps.messages, deps.settings
-    local calendar, clock, bus = deps.calendar, deps.clock, deps.bus
+    local calendar, clock, bus, log = deps.calendar, deps.clock, deps.bus, deps.log
     local founding      -- { id, at, name, invited = { key -> { name, class, at, answer } } } while the user looks for co-founders
     local outgoing = {} -- key -> { name, id, at }: invitations to an existing pact
     local question      -- { kind, id, from, count, at }: what another player asked the user
@@ -25,7 +25,7 @@ function ns.CreatePactService(deps)
     local claims = {}   -- pact ID -> { [player] = true }: who says that the user belongs to a pact the user doesn't know
     local removedAt = {} -- when the founder removed players
     local endAskedAt    -- the founder asked to disband
-    local session, ticking = 0, false
+    local ticking = false
     local pact = {}
     local Tick
 
@@ -42,7 +42,6 @@ function ns.CreatePactService(deps)
 
     -- Questions ------------------------------------------------------------------------------------
 
-    function pact.IsDemo() return repo.IsDemo() end
     function pact.Has() return repo.Pact() ~= nil end
     pact.Members, pact.Member, pact.Own, pact.IsLeader, pact.IsOnline = sync.Members, sync.Member, sync.Own, sync.IsLeader, sync.IsOnline
 
@@ -100,7 +99,7 @@ function ns.CreatePactService(deps)
 
     messages.AddAcquaintance(function(name)
         local key = repo.Canonical(name)
-        return not repo.IsDemo() and (pact.IsTaken(key) or question ~= nil and repo.Canonical(question.from) == key)
+        return pact.IsTaken(key) or question ~= nil and repo.Canonical(question.from) == key
     end)
 
     -- Inviting -------------------------------------------------------------------------------------
@@ -130,6 +129,7 @@ function ns.CreatePactService(deps)
     local function Refused(key, reason)
         local entry = founding and founding.invited[key] or outgoing[key]
         if not entry then return end
+        log.Trace("pact: invitation of %s ended: %s", log.Name(entry.name), NO[reason] and reason or "no")
         if founding then founding.invited[key] = nil end
         outgoing[key] = nil
         Say(L.Format(NO[reason] or NO.no, entry.name))
@@ -179,7 +179,6 @@ function ns.CreatePactService(deps)
                 if not next(founding.invited) then founding = nil end
             end
         end
-        if repo.IsDemo() then pact.DemoAnswer(key) end
         Changed()
         return pact.IsTaken(key)
     end
@@ -216,6 +215,7 @@ function ns.CreatePactService(deps)
     local function Accepted(key, class, sender)
         local current, asked = repo.Pact(), founding and founding.invited[key] or outgoing[key]
         if not asked then return end
+        log.Trace("pact: %s accepted the invitation, members now=%d", log.Name(sender or asked.name), #sync.Members())
         asked.name = sender or asked.name
         asked.class = class ~= "UNKNOWN" and class or asked.class
         if founding and founding.invited[key] then
@@ -244,7 +244,12 @@ function ns.CreatePactService(deps)
 
     sync.HandleAnybody("YES", function(fields, sender)
         local key = repo.Canonical(sender)
-        if IsAsked(key, fields[1]) then Accepted(key, GuildBoard.ReadClass(fields[2]), sender) else sync.Send(sender, "NO", fields[1] or "", "cancel") end
+        if IsAsked(key, fields[1]) then
+            Accepted(key, GuildBoard.ReadClass(fields[2]), sender)
+        else
+            log.Trace("pact: %s accepted an invitation that is no longer open", log.Name(sender))
+            sync.Send(sender, "NO", fields[1] or "", "cancel")
+        end
     end)
 
     sync.HandleAnybody("NO", function(fields, sender)
@@ -279,7 +284,11 @@ function ns.CreatePactService(deps)
     sync.HandleAnybody("INV", function(fields, sender)
         local id, kind, count = fields[1], fields[2], WireFormat.ReadNumber(fields[3], PactBoard.MAX)
         local key = repo.Canonical(sender)
-        if not id or not id:find("^%d+%-%d+$") or #id > 20 or (kind ~= "C" and kind ~= "M") or not count or IsMuted(key) then return end
+        if not id or not id:find("^%d+%-%d+$") or #id > 20 or (kind ~= "C" and kind ~= "M") or not count or IsMuted(key) then
+            return log.Trace("pact: invitation of %s ignored, %s", log.Name(sender), IsMuted(key) and "refused a short time ago" or "not readable")
+        end
+        log.Trace("pact: invitation of %s, accepts invitations=%s, in a pact=%s, founding=%s, joining=%s, other question open=%s", log.Name(sender),
+            settings.Get("pactInvites"), repo.Pact() ~= nil, founding ~= nil, sync.IsJoining() ~= nil, pact.Question() ~= nil)
         if settings.Get("pactInvites") ~= true then
             sync.Send(sender, "NO", id, "off")
         elseif repo.Pact() or founding or sync.IsJoining() or pact.Question() then
@@ -326,12 +335,7 @@ function ns.CreatePactService(deps)
     function pact.Answer(isYes)
         local asked = question
         if not pact.Question() then return end
-        if repo.IsDemo() then
-            question = nil
-            Say(isYes and L("In a real invitation, you would join now.") or L("In a real invitation, they would learn that you declined."))
-            Changed()
-            return
-        end
+        log.Trace("pact: the user answered question %s of %s: %s", asked.kind, log.Name(asked.from), isYes and "yes" or "no")
         asked.isAnswered = true
         if not isYes then
             muted[repo.Canonical(asked.from)] = clock.Now()
@@ -396,7 +400,7 @@ function ns.CreatePactService(deps)
         if not pact.CanRemove(member) then return end
         local now = clock.Now()
         for i = #removedAt, 1, -1 do if now - removedAt[i] >= PactBoard.REMOVAL_SECONDS then table.remove(removedAt, i) end end
-        if sync.Own().role == "F" and not repo.IsDemo() then
+        if sync.Own().role == "F" then
             if #removedAt >= PactBoard.FREE_REMOVALS then
                 AskRemoval(member)
                 return
@@ -436,10 +440,6 @@ function ns.CreatePactService(deps)
     function pact.AskDisband()
         local own, count = sync.Own(), 0
         if not own or own.role ~= "F" then return end
-        if repo.IsDemo() then
-            sync.ClaimEnd()
-            return
-        end
         for _, member in ipairs(pact.CoFounders()) do
             if sync.IsOnline(member.key) and sync.Send(member.name, "ASK", "D") then count = count + 1 end
         end
@@ -476,55 +476,6 @@ function ns.CreatePactService(deps)
     bus.Subscribe(ns.Events.DATA_RESET, function()
         founding, outgoing, question, muted, endAskedAt, claims = nil, {}, nil, {}, nil, {}
     end)
-
-    -- Example --------------------------------------------------------------------------------------
-
-    --- Runs fn later, unless the example was closed or started again.
-    function pact.Later(seconds, fn)
-        local current = session
-        clock.After(seconds, function()
-            if session == current and repo.IsDemo() then fn() end
-        end)
-    end
-
-    -- A real player's answer tells their class. For a typed name, the example makes one up.
-    function pact.DemoAnswer(key)
-        pact.Later(4, function()
-            local asked = founding and founding.invited[key] or outgoing[key]
-            Accepted(key, asked and asked.class or ns.PactDemo.CLASSES[#key % #ns.PactDemo.CLASSES + 1])
-        end)
-    end
-
-    local function StartOver()
-        session = session + 1
-        founding, outgoing, question = nil, {}, nil
-    end
-
-    --- Starts or ends the example. Nothing in it is saved or sent.
-    function pact.ToggleDemo()
-        local isOn = not repo.IsDemo()
-        StartOver()
-        repo.SetDemo(isOn, isOn and ns.PactDemo.Create(repo, units.OwnFullName(), OwnClass(), calendar.Now()) or nil)
-        Changed()
-        bus.Publish(ns.Events.PACT_CHANGED, isOn and "members" or "ended")
-        return isOn
-    end
-
-    --- Example of founding: two made-up players accept after a few seconds.
-    function pact.RunDemoFounding()
-        StartOver()
-        repo.SetDemo(true, nil)
-        bus.Publish(ns.Events.PACT_CHANGED, "ended")
-        for _, player in ipairs(ns.PactDemo.CO_FOUNDERS) do pact.Invite(player.name, player.class, ns.PactDemo.NAME) end
-    end
-
-    --- Example of being invited.
-    function pact.RunDemoInvitation()
-        StartOver()
-        repo.SetDemo(true, nil)
-        bus.Publish(ns.Events.PACT_CHANGED, "ended")
-        Ask("M", "1-1", ns.PactDemo.CO_FOUNDERS[1].name, 7)
-    end
 
     return pact
 end

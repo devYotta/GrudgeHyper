@@ -401,7 +401,6 @@ The structure follows the existing layers. Every new file is added to `GrudgeHyp
 | Domain | `WireFormat.lua` (built) | Event to text and back, strict checks of fields |
 | Platform | `GuildCalendar.lua` (built) | Month and week from server time |
 | Domain | `GuildBoard.lua` (built) | Which events are allowed, The Hunt and leaderboard from events |
-| Domain | `GuildDemo.lua` (built) | Example data for `/ghyper guild demo` |
 | Data | `GuildRepository.lua` (built) | Events, results, presence |
 | Domain | `GuildSummary.lua` (built) | What another guild sees, and checks of received ones |
 | Data | `EncounteredGuilds.lua` (built) | Guilds met, with date |

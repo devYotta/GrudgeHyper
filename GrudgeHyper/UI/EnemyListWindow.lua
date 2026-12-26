@@ -30,9 +30,9 @@ function ns.CreateNearbyWindow(deps)
         local kinds = {}
         for _, kind in ipairs(ns.TargetMarks.KINDS) do kinds[kind.id] = ns.TargetMarks.Describe(kind.sample) end
         return {
-            { name = "Vexa Gravewhisper", canonical = "demo1", mark = kinds.NEMESIS, class = "WARLOCK", level = 60 },
-            { name = "Skarn Bloodeye", canonical = "demo2", mark = kinds.GUILD, class = "HUNTER", level = 60 },
-            { name = "Uzgar Splitskull", canonical = "demo3", mark = kinds.GRUDGE, class = "SHAMAN", level = 57 },
+            { name = "Vexa Gravewhisper", canonical = "example1", mark = kinds.NEMESIS, class = "WARLOCK", level = 60 },
+            { name = "Skarn Bloodeye", canonical = "example2", mark = kinds.GUILD, class = "HUNTER", level = 60 },
+            { name = "Uzgar Splitskull", canonical = "example3", mark = kinds.GRUDGE, class = "SHAMAN", level = 57 },
         }
     end
 
@@ -58,8 +58,8 @@ function ns.CreateNearbyWindow(deps)
             seconds = NEARBY_SECONDS, onClose = Hide, onExpire = Hide })
     end
 
-    --- Three examples.
-    function nearbyWindow.RunDemo()
+    --- Three examples, for the settings and /ghyper nearby.
+    function nearbyWindow.Preview()
         local list = Examples()
         for i = #list, 1, -1 do nearbyWindow.Show(list[i]) end
     end

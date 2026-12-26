@@ -15,7 +15,7 @@ function ns.CreateGameEvents(deps)
 
     frame:SetScript("OnEvent", function(_, event, ...)
         received[event] = (received[event] or 0) + 1
-        local ok, err = pcall(handlers[event], ...)
+        local ok, err = ns.Try(handlers[event], ...)
         if not ok then
             log.ReportError("Event " .. event, err)
         end
@@ -40,7 +40,7 @@ end
 
 --- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
 ---       layers, environment, sounds, minimap, messages, profiles, guildSync, guildHistory, moderation, rewards, kindred,
----       pactSync, pactTargets, suggestions, nearby, corpse, profilePanel, networkTest, database, clock, bus, log
+---       pactSync, pactTargets, suggestions, nearby, corpse, profilePanel, networkTest, recorder, safeApi, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
@@ -79,6 +79,7 @@ function ns.CreateEventRouter(deps)
         bus.Publish(E.TARGET_STALE)
         log.Print(ns.L("Version %s loaded for %s (%s). Type /ghyper to open it, or %s \"note\" to mark your target.",
             ns.VERSION, servers.OwnCharacterName(), servers.ActiveKey(), ns.ADD_COMMAND))
+        deps.recorder.Resume()
         messages.Start()
         deps.networkTest.ShowNotice()
         profiles.ShowNotice()
@@ -104,10 +105,19 @@ function ns.CreateEventRouter(deps)
         profilePanel.AttachToInspect() -- only if the inspect window was loaded before this addon
     end)
 
+    local function LogPlace(why)
+        local zone = environment.Zone()
+        log.Allow(zone)
+        log.Allow(zone:match("^[^/]+") or zone)
+        log.Trace("place (%s): %s", why, zone)
+    end
+    for _, ruleset in ipairs(ns.Rulesets.ALL) do log.Allow(ruleset) end
+
     on("PLAYER_ENTERING_WORLD", function()
         units.RefreshPlayerFaction()
         environment.RefreshZone()
         rulesets.RegisterCharacter()
+        LogPlace("loading screen")
         bus.Publish(E.WORLD_ENTERED)
     end)
 
@@ -124,10 +134,23 @@ function ns.CreateEventRouter(deps)
     on("ZONE_CHANGED_NEW_AREA", function()
         layers.Forget()
         environment.RefreshZone()
+        LogPlace("new zone")
     end)
     on("PLAYER_LEVEL_UP", rulesets.RegisterCharacter)
-    on("PLAYER_REGEN_DISABLED", fights.OnCombatStart)
-    on("PLAYER_REGEN_ENABLED", fights.OnCombatEnd)
+    on("PLAYER_REGEN_DISABLED", function()
+        log.Detail("combat starts, layer=%s", layers.Current())
+        fights.OnCombatStart()
+    end)
+    on("PLAYER_REGEN_ENABLED", function()
+        log.Detail("combat ends")
+        fights.OnCombatEnd()
+    end)
+    -- The chat only says that an addon was blocked. The log tells which function.
+    for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+        on(event, function(name, action)
+            if deps.safeApi.ToString(name) == ns.addonName then log.Trace("ERROR %s: the game refused %s", event, action) end
+        end)
+    end
     on("UI_SCALE_CHANGED", minimap.UpdatePosition)
 
     local pauseReason
@@ -138,7 +161,7 @@ function ns.CreateEventRouter(deps)
             local reason = environment.PauseReason()
             if reason ~= pauseReason then
                 pauseReason = reason
-                log.Trace("logging state changed (%s): %s", event, reason and ("PAUSED - " .. reason) or "active")
+                log.Trace("logging state changed (%s): %s", event, reason and ("PAUSED - " .. log.Text(reason)) or "active")
                 bus.Publish(E.LOGGING_STATE_CHANGED, reason)
             end
         end)

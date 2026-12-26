@@ -20,7 +20,7 @@ function ns.CreateWantedService(deps)
     local function OwnKey() return identity.Canonical(units.OwnFullName()) end
 
     local function Say(text)
-        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
+        log.Print(text)
     end
 
     -- Why a nomination or kill did not work. subject: the enemy's name.
@@ -54,7 +54,7 @@ function ns.CreateWantedService(deps)
     --- Entry of the Most Wanted list for a player, or nil.
     function wanted.Find(key, name, realm)
         local board = repo.Board()
-        if not board or not key or not (repo.IsDemo() or sync.IsSharing()) then return nil end
+        if not board or not key or not sync.IsSharing() then return nil end
         local canonical = identity.Canonical(key, name, realm)
         for _, entry in ipairs(board.List(calendar.Now())) do
             if identity.Canonical(entry.enemy) == canonical then return entry end
@@ -95,7 +95,7 @@ function ns.CreateWantedService(deps)
         end)
         if not isSent then
             Say(Explain(reason, detail, enemy.name))
-        elseif not repo.IsDemo() then
+        else
             Say(L("Asking your guildmates to record your nomination of %s...", enemy.name))
         end
         return isSent
@@ -108,7 +108,7 @@ function ns.CreateWantedService(deps)
         local reason, detail
         if not board then
             reason = "noguild"
-        elseif not (repo.IsDemo() or sync.IsSharing()) then
+        elseif not sync.IsSharing() then
             reason = "off"
         elseif board.OwnNomination(key, now) then
             reason, detail = "active", board.OwnNomination(key, now).enemy
@@ -172,7 +172,7 @@ function ns.CreateWantedService(deps)
     -- shortly before. Officers see who can confirm a kill.
     local function ReportPart(event)
         local kill, ownKey = repo.Board().Kill(event.id), OwnKey()
-        if not kill then return end
+        if not kill then return log.Trace("The Hunt: the kill of %s counts for nobody by the rules", log.Name(event.enemy)) end
         if kill.group[ownKey] and kill.callerKey ~= ownKey then
             clock.After(JOIN_DELAY, function() sync.Send("JOINED", { event.id, units.OwnLevel() or 0 }) end)
             return
@@ -189,6 +189,7 @@ function ns.CreateWantedService(deps)
         local entry, callId = wanted.Find(record.victim), answeredCall or ""
         answeredCall = nil
         if not entry then return end
+        log.Trace("The Hunt: killed %s, nominated by %s, guildmates nearby=%d", log.Name(entry.enemy), log.Name(entry.by), #units.NearbyGroup())
         local function Fail(text)
             Say(L("You killed %s from The Hunt. %s No guild points awarded.", entry.enemy, text))
         end
@@ -256,23 +257,6 @@ function ns.CreateWantedService(deps)
             end
         end
     end)
-
-    --- Starts or ends the demo. Nothing in it is saved or sent. isMaster: the user plays the guild master.
-    function wanted.ToggleDemo(isMaster)
-        isMaster = isMaster == true
-        if repo.IsDemo() and (not isMaster or repo.IsDemoMaster()) then
-            repo.SetDemo(nil)
-        else
-            local now = calendar.Now()
-            local months = { current = calendar.Month(now) }
-            months.last = calendar.MonthBefore(months.current)
-            local events, reports = ns.GuildDemo.Create(units.OwnFullName(), identity.Canonical, now, calendar.MonthStart(now), months, isMaster)
-            repo.SetDemo(events, reports, isMaster, ns.GuildDemo.Rallies(units.OwnFullName(), calendar.Now()))
-        end
-        ownNominations = {}
-        bus.Publish(ns.Events.GUILD_DATA_CHANGED)
-        return repo.IsDemo()
-    end
 
     bus.Subscribe(ns.Events.DATA_RESET, function() ownNominations = {} end)
 

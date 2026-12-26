@@ -248,6 +248,7 @@ ns.AddTexts({
     ["Best so far: <%s>"] = "Лучший результат: <%s>",
     ["Dying to a rival who already owes you a Blood Debt breaks the streak."] = "Смерть от соперника, за которым уже есть кровный долг, прерывает серию.",
     ["Achievement unlocked: %s"] = "Получено достижение: %s",
+    ["Challenge Complete"] = "Испытание пройдено",
 
     -- Services/VengeanceService.lua
     ["New rank: %s"] = "Новое звание: %s",
@@ -281,7 +282,6 @@ ns.AddTexts({
     ["Some of your guildmates use a newer version of GrudgeHyper with other rules. Please update, or your leaderboard will differ from theirs."] = "У некоторых игроков гильдии более новая версия GrudgeHyper с другими правилами. Обновите модификацию, иначе ваш рейтинг будет отличаться.",
 
     -- Services/WantedService.lua
-    ["|cff9c907a(Demo)|r "] = "|cff9c907a(Пример)|r ",
     ["%s is already on the list. %s nominated them."] = "%s уже в списке. Заявка: %s.",
     ["Your guild already killed %s this month. You can nominate them again next month."] = "Ваша гильдия уже убила %s в этом месяце. Новая заявка возможна в следующем месяце.",
     ["You can have one nomination at a time, and yours is %s."] = "Одновременно можно иметь только одну заявку, сейчас ваша: %s.",
@@ -329,7 +329,6 @@ ns.AddTexts({
     ["You're helping %s. Join their group within %d minutes."] = "Вы помогаете: %s. Вступите в группу за %d мин.",
     ["You didn't join %s's group within %d minutes, so you're no longer helping."] = "Вы не вступили в группу игрока %s за %d мин. и больше не помогаете.",
     ["You're no longer helping %s."] = "Вы больше не помогаете: %s.",
-    ["In a real rally, the game would now contact %s."] = "При настоящем призыве игра сейчас связалась бы с игроком %s.",
     ["The game didn't send your request. Try whispering them instead."] = "Игра не отправила ваш запрос. Попробуйте написать шёпотом.",
     ["The game didn't send the invitation. Try inviting them by hand."] = "Игра не отправила приглашение. Попробуйте пригласить вручную.",
     ["You and %s are in different copies of the world. If the game offers to bring you together, accept it."] = "Вы и %s в разных копиях мира. Если игра предложит вас объединить, соглашайтесь.",
@@ -340,7 +339,6 @@ ns.AddTexts({
     ["%s for avenging %s."] = "%s за месть, которой ждал игрок %s.",
     ["You avenged %s again. Helping the same guildmate pays once a day."] = "Вы снова отомстили за %s. Помощь одному и тому же игроку засчитывается раз в день.",
     ["You avenged %s, but this kill is worth no guild points."] = "Вы отомстили за %s, но это убийство не приносит очков гильдии.",
-    ["%s needs help against %s in %s."] = "%s просит помощи против %s (%s).",
 
     -- Services/ModerationService.lua
     ["Your guild rank doesn't allow that."] = "Ваше звание в гильдии этого не позволяет.",
@@ -388,12 +386,10 @@ ns.AddTexts({
     ["Nothing to change."] = "Менять нечего.",
     ["Your guild is now shown as recruiting to players your guildmates meet."] = "Теперь игроки, которых встречает ваша гильдия, видят, что она ищет новых участников.",
     ["Your guild is no longer shown as recruiting."] = "Больше не показывается, что ваша гильдия ищет новых участников.",
-    ["In a real list, this would open a whisper to %s."] = "В настоящем списке здесь открылся бы шёпот игроку %s.",
     ["The chat didn't open. You can whisper %s yourself."] = "Чат не открылся. Напишите шёпотом сами: %s.",
     ["Asked %s nearby. Guilds they share appear in your list."] = "Рядом спрошено: %s. Гильдии, о которых расскажут, появятся в вашем списке.",
     ["%d player"] = { "%d игрок", "%d игрока", "%d игроков" },
     ["Nobody new is close enough. Friendly nameplates help, because they show who is around you."] = "Рядом нет никого нового. Помогут таблички с именами союзников: по ним видно, кто вокруг.",
-    ["In a real list, this would ask the players around you about their guilds."] = "В настоящем списке игроков вокруг спросили бы об их гильдиях.",
     ["Turn on profile sharing in Settings first. Players only answer those who share as well."] = "Сначала включите показ профиля в настройках. Игроки отвечают только тем, кто тоже делится.",
     ["You can't look for guilds now: %s."] = "Сейчас нельзя искать гильдии: %s.",
     ["You can't look for guilds during combat."] = "Нельзя искать гильдии в бою.",
@@ -453,8 +449,6 @@ ns.AddTexts({
     ["%s wants to disband your pact."] = "%s хочет распустить ваш пакт.",
     ["%s wants to remove another player from your pact and needs a co-founder to agree."] = "%s хочет удалить игрока из вашего пакта, нужно согласие сооснователя.",
     ["%s You can answer in the window or in the Bloodbound tab."] = "%s Ответить можно в окне или на вкладке «Узы крови».",
-    ["In a real invitation, you would join now."] = "По настоящему приглашению вы бы сейчас вступили.",
-    ["In a real invitation, they would learn that you declined."] = "При настоящем приглашении игрок узнал бы о вашем отказе.",
     ["You accepted. Waiting for %s..."] = "Вы согласились. Ждём: %s...",
     ["Your answer couldn't be sent. Ask them to invite you again."] = "Не удалось отправить ответ. Попросите пригласить вас снова.",
     ["You removed %d players within an hour."] = "За час вы удалили игроков: %d.",
@@ -525,6 +519,9 @@ ns.AddTexts({
     ["%d grudge"] = { "%d обида", "%d обиды", "%d обид" },
     ["Replaced everything with a copy of your CamelGrudge data. You can disable CamelGrudge now, so the two don't track the same kills."] = "Всё заменено копией ваших данных CamelGrudge. Теперь CamelGrudge можно отключить, чтобы обе модификации не записывали одни и те же убийства.",
 
+    -- Services/LogRecorder.lua
+    ["The recording stopped after %d minutes. Type /ghyper record to see it."] = "Запись остановлена через %d минут. Введите /ghyper record, чтобы её увидеть.",
+
     -- UI/Theme.lua
     ["unknown time"] = "время неизвестно",
     ["unknown"] = "неизвестно",
@@ -590,6 +587,27 @@ ns.AddTexts({
     ["Change the language?"] = "Сменить язык?",
     ["GrudgeHyper will be in %s. The interface reloads for this, which takes a few seconds."] = "Новый язык GrudgeHyper: %s. Для этого интерфейс перезагрузится, это займёт несколько секунд.",
     ["Reload Now"] = "Перезагрузить",
+
+    -- UI/LogRecorderWindow.lua
+    ["Press Ctrl+C to copy the text, then paste it where you want to share it."] = "Нажмите Ctrl+C, чтобы скопировать текст, и вставьте его туда, где хотите им поделиться.",
+    ["It's long, so copy each page."] = "Он длинный, поэтому скопируйте каждую страницу.",
+    ["Log Recorder"] = "Запись журнала",
+    ["Recent Log"] = "Недавний журнал",
+    ["Your Recording"] = "Ваша запись",
+    ["%s minutes, %d lines"] = "Минут: %s, строк: %d",
+    ["Back"] = "Назад",
+    ["Record Again"] = "Записать снова",
+    ["Something isn't working? Start the recording, do what you want to check, then stop it. You get a text that shows what GrudgeHyper did and why, and can send it to whoever helps you."] = "Что-то не работает? Начните запись, сделайте то, что хотите проверить, и остановите её. Вы получите текст о том, что делал GrudgeHyper и почему, и сможете отправить его тому, кто вам помогает.",
+    ["What are you testing? (optional)"] = "Что вы проверяете? (необязательно)",
+    ["Nothing is sent to anyone. You read the text first and share it yourself. The names of players are replaced, except those you type here. Your notes and your chats are left out."] = "Никому ничего не отправляется. Сначала вы читаете текст и делитесь им сами. Имена игроков заменяются, кроме тех, что вы введёте здесь. Ваших заметок и переписки в нём нет.",
+    ["Start Recording"] = "Начать запись",
+    ["Copy Recent Log"] = "Скопировать недавний",
+    ["What just happened, without a new recording. It has fewer details."] = "То, что только что произошло, без новой записи. Подробностей меньше.",
+    ["Select All"] = "Выделить всё",
+    ["Delete"] = "Удалить",
+    ["Recording"] = "Идёт запись",
+    ["%d of %d lines"] = "Строк: %d из %d",
+    ["Stop"] = "Стоп",
 
     -- UI/TargetBadges.lua
     ["This is a preview."] = "Это предпросмотр.",
@@ -769,7 +787,6 @@ ns.AddTexts({
     ["Show Players"] = "Игроки",
     ["Back to the players of this fight."] = "Назад к игрокам этого боя.",
     ["Every ability that hit in this fight, and how much damage it did."] = "Каждая способность, которая попала в этом бою, и её урон.",
-    ["This is an example. Its players don't exist."] = "Это пример. Этих игроков не существует.",
     ["Puts %s you fought here on your Grudge List."] = "Вносит в ваш Список обид тех, с кем вы здесь сражались: %s.",
     ["Everybody you fought here is already on your Grudge List."] = "Все, с кем вы здесь сражались, уже в вашем Списке обид.",
     ["Show on Map"] = "На карте",
@@ -798,7 +815,6 @@ ns.AddTexts({
     ["Best zone"] = "Лучшая зона",
     ["Most killed: %s (%d)"] = "Чаще всех убит: %s (%d)",
     ["Nobody killed twice yet"] = "Пока никто не убит дважды",
-    ["This is an example. Nothing here is saved."] = "Это пример. Здесь ничего не сохраняется.",
     ["Ruleset: %s  |  Kills: %d (%s)  |  Damage details come from the game's damage meter a few seconds after the fight."] = "Правила: %s  |  Убийств: %d (%s)  |  Данные об уроне приходят из счётчика урона игры через несколько секунд после боя.",
 
     -- UI/Tabs/HistoryTab.lua
@@ -808,7 +824,6 @@ ns.AddTexts({
     ["Who killed you, who helped, and who was lurking nearby."] = "Кто вас убил, кто помогал и кто прятался рядом.",
     ["Kill Recaps"] = "Убийства",
     ["How you won each fight, who helped you and who got in the way."] = "Как вы выиграли каждый бой, кто помог вам и кто мешал.",
-    ["Close Example"] = "Закрыть пример",
 
     -- UI/Tabs/VengeanceOverview.lua
     ["RANK PROGRESS"] = "ПУТЬ К ЗВАНИЮ",
@@ -952,10 +967,6 @@ ns.AddTexts({
     ["Achievement"] = "Достижение",
     ["Achievement Unlocked"] = "Получено достижение",
     ["Pop-ups look like this."] = "Так выглядят уведомления.",
-    ["The first of three examples."] = "Первый пример из трёх.",
-    ["Challenge Complete"] = "Испытание пройдено",
-    ["The second one waited for its turn."] = "Второе ждало своей очереди.",
-    ["The last one."] = "Последнее.",
 
     -- UI/Tabs/GuildOverview.lua
     ["Kills"] = "Убийства",
@@ -1137,9 +1148,6 @@ ns.AddTexts({
     ["No reward is waiting for you. The first three places win, with at least %d guild points."] = "Награды для вас сейчас нет. Побеждают первые три места, нужно хотя бы %d очков гильдии.",
 
     -- UI/Tabs/GuildManage.lua
-    ["Officer"] = "Офицер",
-    ["Veteran"] = "Ветеран",
-    ["Member"] = "Участник",
     ["Nobody saw it"] = "Никто не видел",
     ["%d times the same two"] = "%d раз одна и та же пара",
     ["Came in later"] = "Пришло позже",
@@ -1265,11 +1273,8 @@ ns.AddTexts({
     ["HUNT WITH YOUR GUILD"] = "ОХОТЬТЕСЬ ВМЕСТЕ С ГИЛЬДИЕЙ",
     ["Guild sharing is off. Turn it on to take part. You can turn it off again in Settings."] = "Обмен с гильдией выключен. Включите его, чтобы участвовать. Выключить его снова можно в настройках.",
     ["Turn On Guild Sharing"] = "Включить обмен",
-    ["Show an Example"] = "Показать пример",
     ["Find a Guild"] = "Найти гильдию",
     ["You're not in a guild. These are guilds you met whose members use GrudgeHyper. Recruiting ones can be whispered with one click."] = "Вы не в гильдии. Это встреченные вами гильдии, чьи игроки используют GrudgeHyper. Тем, кто ищет участников, можно написать одним щелчком.",
-    ["Show a Guild Example"] = "Показать пример гильдии",
-    ["This is an example. Nothing here is saved or sent."] = "Это пример. Здесь ничего не сохраняется и не отправляется.",
     ["You were taken off the leaderboard. Reason: %s."] = "Вас убрали из рейтинга. Причина: %s.",
     ["Some guildmates use newer rules. Please update GrudgeHyper, or your scores will differ."] = "У некоторых игроков гильдии новые правила. Обновите GrudgeHyper, иначе ваши очки будут отличаться.",
     ["The game doesn't seem to deliver your guild messages right now. Some players have this problem."] = "Похоже, игра сейчас не доставляет ваши сообщения гильдии. Такое бывает у некоторых игроков.",
@@ -1283,7 +1288,6 @@ ns.AddTexts({
     ["Kindred is paused: %s."] = "Соратники приостановлены: %s.",
     ["Nobody is added while you are in a city or an inn.\n\nGo out into the world to meet Kindred."] = "Пока вы в городе или таверне, никто не добавляется.\n\nОтправляйтесь в мир, чтобы встретить соратников.",
     ["Nobody yet. Players appear here once you see them, by hovering, targeting, grouping or friendly nameplates."] = "Пока никого. Игроки появляются здесь, когда вы их видите: под курсором, в цели, в группе или по табличкам с именами союзников.",
-    ["|cff9c907a(Demo)|r With a real player, the game would now contact %s."] = "|cff9c907a(Пример)|r С настоящим игроком игра сейчас связалась бы с %s.",
     ["Invite to Group"] = "Пригласить в группу",
     ["Invite to Pact"] = "Пригласить в пакт",
     ["|cff8a8172Invite to Pact|r"] = "|cff8a8172Пригласить в пакт|r",
@@ -1294,7 +1298,6 @@ ns.AddTexts({
     ["DEATH WARNINGS"] = "ПРЕДУПРЕЖДЕНИЯ О СМЕРТИ",
     ["No warnings yet.\n\n%s"] = "Предупреждений пока нет.\n\n%s",
     ["Click a warning to see the place on the map. New ones are marked there for 5 minutes, and a right click removes the marker."] = "Щёлкните предупреждение, чтобы увидеть место на карте. Новые отмечены там 5 минут, правый щелчок убирает метку.",
-    ["Try a Warning"] = "Попробовать",
     ["Right-click a player to invite, whisper or inspect them."] = "Правый щелчок по игроку: пригласить, шепнуть или осмотреть.",
     ["Seen %s"] = "Замечен %s",
     ["|cfff0d394%s|r was killed"] = "Погибает |cfff0d394%s|r",
@@ -1309,7 +1312,6 @@ ns.AddTexts({
     ["WHAT A PACT IS"] = "ЧТО ТАКОЕ ПАКТ",
     ["FOUND YOUR PACT"] = "ОСНУЙТЕ СВОЙ ПАКТ",
     ["Invite Player to Pact"] = "Пригласить игрока",
-    ["Try Founding a Pact"] = "Пробное создание",
     ["|cfff0d394Co-founder %s|r"] = "|cfff0d394Сооснователь %s|r",
     ["|cff8a8172Nobody yet|r"] = "|cff8a8172Пока никого|r",
     ["|cffa3e635Accepted|r"] = "|cffa3e635Согласие есть|r",
@@ -1320,6 +1322,7 @@ ns.AddTexts({
     -- UI/Tabs/PactMembers.lua
     ["Founder"] = "Основатель",
     ["Co-founder"] = "Сооснователь",
+    ["Member"] = "Участник",
     ["\n\nYour pact has 3 players. It disbands at once."] = "\n\nВ вашем пакте 3 игрока. Он сразу распустится.",
     ["Remove %s?"] = "Удалить %s?",
     ["Remove"] = "Удалить",
@@ -1416,7 +1419,6 @@ ns.AddTexts({
     -- UI/Tabs/BloodboundOverview.lua
     ["|cffa3e635Kindred On|r"] = "|cffa3e635Соратники включены|r",
     ["You and players near you warn each other about killers."] = "Вы и игроки рядом предупреждаете друг друга об убийцах.",
-    ["This is an example."] = "Это пример.",
     ["|cffffc864Resting|r"] = "|cffffc864Отдых|r",
     ["Nobody is added while you are in a city or an inn."] = "Пока вы в городе или таверне, никто не добавляется.",
     ["|cffff6655Paused|r"] = "|cffff6655Приостановлено|r",
@@ -1525,6 +1527,8 @@ ns.AddTexts({
     ["Your Characters on This Ruleset"] = "Ваши персонажи с этими правилами",
     ["Current character: %s"] = "Текущий персонаж: %s",
     ["Version %s for WoW Forever"] = "Версия %s для WoW Forever",
+    ["Something Isn't Working?"] = "Что-то не работает?",
+    ["Record what GrudgeHyper does while it happens, then copy the text for whoever helps you."] = "Запишите, что делает GrudgeHyper в этот момент, и скопируйте текст для того, кто вам помогает.",
     ["What You Find in Each Tab"] = "Что есть на каждой вкладке",
     ["General"] = "Общее",
     ["Language"] = "Язык",
@@ -1734,9 +1738,6 @@ ns.AddTexts({
     ["Puts %s on your Grudge List."] = "Вносит в ваш Список обид: %s.",
     ["Deny"] = "Нет",
     ["You won't be asked about %s again until you log in the next time."] = "О %s вас не спросят снова до следующего входа в игру.",
-    ["This was an example. %s"] = "Это был пример. %s",
-    ["The killer would be on your Grudge List now."] = "Убийца был бы сейчас в вашем Списке обид.",
-    ["You wouldn't be asked about them again."] = "Вас бы больше не спросили.",
     ["Killer for the Grudge List"] = "Убийца для Списка обид",
 
     -- UI/PactInvite.lua
@@ -1805,20 +1806,16 @@ ns.AddTexts({
     ["/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt"] = "/ghyper screenshot пробует трофейный снимок убийства Охоты",
     ["/ghyper badge previews the target badge for a few seconds. Pick one with a number:"] = "/ghyper badge на несколько секунд показывает эмблему цели. Выбрать можно по номеру:",
     ["/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned"] = "/ghyper badge 1 Охота, 2 пакт, 3 заклятый враг, 4 в розыске, 5 соперник, 6 обида, 7 отомщён, 8 прощён",
-    ["/ghyper edit lets you move the groups of alerts to where you want them, /ghyper alerts shows several of each at once"] = "/ghyper edit позволяет расставить группы уведомлений, /ghyper alerts показывает сразу несколько из каждой",
-    ["/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning"] = "/ghyper nearby показывает пример сигнала о врагах и значков, /ghyper corpse пример предупреждения у тела",
+    ["/ghyper edit lets you move the groups of alerts to where you want them"] = "/ghyper edit позволяет расставить группы уведомлений",
+    ["/ghyper nearby shows an example of the nearby alert and the nameplate icons"] = "/ghyper nearby показывает пример сигнала о врагах и значков",
     ["/ghyper history shows the enemies you've come across, /ghyper deaths and /ghyper kills the recaps"] = "/ghyper history показывает встреченных врагов, /ghyper deaths и /ghyper kills отчёты",
-    ["/ghyper kills demo fills the Kill Recaps with an example, /ghyper killer shows the question after a death"] = "/ghyper kills demo заполняет убийства примером, /ghyper killer показывает вопрос после смерти",
-    ["/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example"] = "/ghyper guild открывает вкладку «Вендетта гильдии», /ghyper guild demo заполняет её примером",
-    ["/ghyper guild master is the same example from the guild master's side"] = "/ghyper guild master показывает тот же пример глазами главы гильдии",
-    ["/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death"] = "/ghyper assist показывает призывы. Попробовать в одиночку: /ghyper assist demo и /ghyper assist death",
-    ["/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper bloodbound demo shows an example"] = "/ghyper bloodbound открывает обзор соратников и пакта, /ghyper bloodbound demo показывает пример",
-    ["/ghyper kindred shows players nearby. To try it alone: /ghyper kindred demo and /ghyper kindred death"] = "/ghyper kindred показывает игроков рядом. Попробовать в одиночку: /ghyper kindred demo и /ghyper kindred death",
+    ["/ghyper guild opens the Guild Vendetta tab, /ghyper assist shows the rallies of your guild"] = "/ghyper guild открывает вкладку «Вендетта гильдии», /ghyper assist показывает призывы вашей гильдии",
+    ["/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper kindred shows players nearby"] = "/ghyper bloodbound открывает обзор соратников и пакта, /ghyper kindred показывает игроков рядом",
     ["/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"] = "/ghyper pact показывает ваш пакт, /ghyper pact invite открывает приглашение, /ghyper pact target называет вражескую цель",
-    ["To try a pact alone: /ghyper pact demo, then /ghyper pact found, invitation, sighting, rally demo or death"] = "Попробовать пакт в одиночку: /ghyper pact demo, затем /ghyper pact found, invitation, sighting, rally demo или death",
     ["/ghyper nominate puts your target on your guild's Hunt"] = "/ghyper nominate вносит вашу цель в Охоту гильдии",
     ["/ghyper profile shows the GrudgeHyper profile of your target, or your own"] = "/ghyper profile показывает профиль GrudgeHyper вашей цели или ваш",
     ["/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"] = "/ghyper clear, resetkeep, purgeall и import управляют данными (все сначала спрашивают)",
+    ["/ghyper record opens the Log Recorder, for when something doesn't work"] = "/ghyper record открывает запись журнала на случай, если что-то не работает",
     ["/ghyper debug, probe, log and trace help with troubleshooting"] = "/ghyper debug, probe, log и trace помогают искать неполадки",
     ["/ghyper net self tests alone whether hidden messages arrive, /ghyper net tests it with your target and your guild"] = "/ghyper net self в одиночку проверяет, доходят ли скрытые сообщения, /ghyper net проверяет это с вашей целью и гильдией",
     ["/ghyper net offline tests what the game does with a message to a player who is not online"] = "/ghyper net offline проверяет, что игра делает с сообщением игроку, который не в сети",

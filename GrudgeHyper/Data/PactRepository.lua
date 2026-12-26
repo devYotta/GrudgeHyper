@@ -9,7 +9,6 @@ local MAX_PAST = 10
 function ns.CreatePactRepository(deps)
     local servers, units, identity, calendar = deps.servers, deps.units, deps.identity, deps.calendar
     local opened = setmetatable({}, { __mode = "k" }) -- pacts checked this session
-    local demo
     local repo = {}
 
     function repo.OwnKey() return identity.Canonical(units.OwnFullName()) end
@@ -89,9 +88,8 @@ function ns.CreatePactRepository(deps)
         return pact
     end
 
-    --- The pact, the example while it is shown, or nil.
+    --- The pact, or nil.
     function repo.Pact()
-        if demo then return demo.pact end
         local server, key = servers.Active(), repo.OwnKey()
         local pact = server and type(server.pacts) == "table" and server.pacts[key]
         if type(pact) ~= "table" or type(pact.id) ~= "string" then return nil end
@@ -103,10 +101,6 @@ function ns.CreatePactRepository(deps)
     end
 
     function repo.Save(pact)
-        if demo then
-            demo.pact = pact
-            return
-        end
         local server = servers.Active()
         if not server then return end
         server.pacts = Table(server.pacts)
@@ -135,7 +129,6 @@ function ns.CreatePactRepository(deps)
     end
 
     function repo.Remember(id, how)
-        if demo then return end
         local list = Past(true)
         for i = #list, 1, -1 do if list[i].id == id then table.remove(list, i) end end
         table.insert(list, 1, { id = id, how = how })
@@ -144,15 +137,9 @@ function ns.CreatePactRepository(deps)
 
     --- The user joins this pact again.
     function repo.Forget(id)
-        local list = demo and {} or Past(true)
+        local list = Past(true)
         for i = #list, 1, -1 do if list[i].id == id then table.remove(list, i) end end
     end
-
-    -- Example ----------------------------------------------------------------------------------------------
-
-    function repo.IsDemo() return demo ~= nil end
-    --- isOn: whether the example is shown. pact may be nil, for a player without one.
-    function repo.SetDemo(isOn, pact) demo = isOn and { pact = pact } or nil end
 
     return repo
 end

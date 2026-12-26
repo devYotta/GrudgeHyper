@@ -8,7 +8,7 @@ local REDRAW_SECONDS = 0.5 -- records often change several times at once
 
 --- deps: enemyMarks, units, environment, settings, sounds, database, clock, bus, log
 function ns.CreateNearbyService(deps)
-    local units, settings, clock, bus = deps.units, deps.settings, deps.clock, deps.bus
+    local units, settings, clock, bus, log = deps.units, deps.settings, deps.clock, deps.bus, deps.log
     local plates = {}       -- nameplate unit -> { isEnemy, isUnread, found }
     local known = {}        -- player key -> result of enemyMarks.Of, or false
     local lastAlertAt = {}  -- canonical name -> time
@@ -35,15 +35,15 @@ function ns.CreateNearbyService(deps)
     end
 
     local function Alert(unit, found)
-        if not found or not IsAlarming(found) or settings.Get("nearbyAlert") ~= true or units.IsDead(unit)
-            or units.IsSelfDead() then
-            return
-        end
-        local now = clock.Now()
-        if now - (lastAlertAt[found.canonical] or -ALERT_SECONDS) < ALERT_SECONDS then return end
+        if not found then return end
+        local now, name = clock.Now(), log.Name(found.name)
+        local reason = not IsAlarming(found) and "only marked, " .. found.mark.id or settings.Get("nearbyAlert") ~= true and "the alert is off"
+            or units.IsDead(unit) and "the enemy is dead" or units.IsSelfDead() and "the user is dead"
+            or now - (lastAlertAt[found.canonical] or -ALERT_SECONDS) < ALERT_SECONDS and "alerted a short time ago"
+        if reason then return log.Detail("nearby: no alert for %s, %s", name, reason) end
         lastAlertAt[found.canonical] = now
         local class, level = units.Metadata(unit)
-        deps.log.Trace("nearby: %s (%s)", found.name, found.mark.id)
+        log.Trace("nearby: alert for %s (%s)", name, found.mark.id)
         if settings.Get("nearbySound") == true then deps.sounds.Alert("nearby") end
         bus.Publish(ns.Events.ENEMY_NEARBY, {
             name = units.FullName(unit) or found.name, canonical = found.canonical, mark = found.mark, class = class, level = level,
@@ -54,6 +54,7 @@ function ns.CreateNearbyService(deps)
         if not deps.database.IsOpen() or deps.environment.IsPaused() then return end
         local plate = Read(unit)
         bus.Publish(ns.Events.ENEMY_PLATES_CHANGED, unit)
+        if plate.isUnread then log.Detail("nearby: an enemy's name is not readable yet") end
         if not plate.isEnemy or plate.isUnread then return end
         Alert(unit, plate.found)
         bus.Publish(ns.Events.ENEMY_SEEN, unit)

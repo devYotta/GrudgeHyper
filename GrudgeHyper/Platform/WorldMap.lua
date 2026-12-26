@@ -6,6 +6,7 @@ local _, ns = ...
 --- deps: safeApi
 function ns.CreateWorldMap(deps)
     local api = deps.safeApi
+    local ZONE = 3 -- Enum.UIMapType.Zone
     local worldMap = {}
 
     --- Map the user is on, or nil.
@@ -13,6 +14,34 @@ function ns.CreateWorldMap(deps)
         if not api.Has(C_Map, "GetBestMapForUnit") then return nil end
         local ok, mapId = api.Call(C_Map.GetBestMapForUnit, "player")
         return ok and api.ToNumber(mapId) or nil
+    end
+
+    local function Info(mapId)
+        if not api.Has(C_Map, "GetMapInfo") then return nil end
+        local ok, info = api.Call(C_Map.GetMapInfo, mapId)
+        return ok and api.IsReadable(info) and type(info) == "table" and info or nil
+    end
+
+    --- Map of the whole zone the user is in, or nil. The map of a cave inside the zone leads to the zone. Tells no more than
+    --- the zone's name, but is the same in every language.
+    function worldMap.CurrentZoneId()
+        local mapId = worldMap.CurrentId()
+        for _ = 1, 5 do
+            local info = mapId and Info(mapId)
+            if not info then return nil end
+            local kind = api.ToNumber(info.mapType)
+            if kind == ZONE then return mapId end
+            if not kind or kind < ZONE then return nil end
+            mapId = api.ToNumber(info.parentMapID)
+        end
+        return nil
+    end
+
+    --- Name of a map in the user's language, or nil.
+    function worldMap.Name(mapId)
+        local info = mapId and Info(mapId)
+        local name = info and api.ToString(info.name)
+        return name ~= "" and name or nil
     end
 
     --- Position of the user, or nil where the game gives none, such as inside buildings.

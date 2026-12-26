@@ -6,6 +6,7 @@ local _, ns = ...
 function ns.CreateServerRepository(deps)
     local database, identity, units = deps.database, deps.identity, deps.units
     local activeKey = ns.Rulesets.DEFAULT
+    local checked = setmetatable({}, { __mode = "k" }) -- records that were checked since they were loaded
     local servers = {}
 
     --- "First Surname-RULESET": characters are filed per ruleset, not per realm.
@@ -114,7 +115,13 @@ function ns.CreateServerRepository(deps)
         if not db then
             return nil
         end
-        local server = ns.Schema.EnsureServer(db, ns.Rulesets.Normalize(key) or ns.Rulesets.DEFAULT)
+        -- Asked for with every lookup, so a record is only checked and repaired the first time.
+        local server = type(db.servers) == "table" and db.servers[key]
+        if server and checked[server] and server.talliesBackfilled then
+            return server
+        end
+        server = ns.Schema.EnsureServer(db, ns.Rulesets.Normalize(key) or ns.Rulesets.DEFAULT)
+        checked[server] = true
         if not server.talliesBackfilled then
             Backfill(server)
         end

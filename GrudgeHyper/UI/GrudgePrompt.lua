@@ -56,7 +56,9 @@ function ns.CreateGrudgePrompt(deps)
         end
         local killer, blow = ns.RecapSummary.Killer(death, identity)
         local id = killer and Canonical(killer)
-        if not killer or denied[id] or IsListed(killer) or not grudges.CanAdd(killer) then return end
+        local reason = not killer and "the recap names no killer" or denied[id] and "the user said no before" or IsListed(killer) and "already on the Grudge List"
+            or not grudges.CanAdd(killer) and "cannot be added" or nil
+        if reason then return deps.log.Trace("question about the killer: not asked, %s", reason) end
         askedDeaths[death.id], asked[id] = true, killer
         notice.Show(Content(id, death.id, killer, blow.spellName, function(isYes)
             Close(id)
@@ -64,21 +66,11 @@ function ns.CreateGrudgePrompt(deps)
         end))
     end
 
-    local function Example(answer)
-        return Content("example", "example", { displayKey = "Skarn-Bloodeye", name = "Skarn", realm = "Bloodeye", class = "ROGUE", level = 60 }, "Ambush", answer)
-    end
-
-    --- Shows the question about a made-up killer. Nothing is saved.
-    function prompt.RunDemo()
-        notice.Show(Example(function(isYes)
-            Close("example")
-            deps.log.Print(L("This was an example. %s", isYes and L("The killer would be on your Grudge List now.") or L("You wouldn't be asked about them again.")))
-        end))
-    end
-
     notice = deps.notices.Create({
         group = "action", label = L("Killer for the Grudge List"), frameName = "KillerFrame", sound = "invitation", soundSetting = "popupSound",
-        isCalm = true, Sample = function() return Example() end,
+        isCalm = true, Sample = function()
+            return Content("example", "example", { displayKey = "Skarn-Bloodeye", name = "Skarn", realm = "Bloodeye", class = "ROGUE", level = 60 }, "Ambush")
+        end,
     })
 
     local E = ns.Events

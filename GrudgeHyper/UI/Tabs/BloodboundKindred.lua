@@ -20,23 +20,20 @@ local EMPTY = {
 function ns.CreateBloodboundKindred(deps)
     local widgets, kindred, clock, calendar = deps.widgets, deps.kindred, deps.clock, deps.calendar
     local section = {}
-    local page, list, count, empty, warnings, noWarnings, example, tryWarning
+    local page, list, count, empty, warnings, noWarnings
     local chosenKin, menu -- key of the player the user clicked, and the menu of a right click
     local clicked, selected -- warning the user clicked, and the one shown as selected: that one, or the newest
 
     -- Every action needs a click in the menu. The user writes the whisper.
     local function OpenMenu(entry)
-        local isDemo = kindred.Status() == "demo"
         local function Act(action, failure)
             return function()
-                if isDemo then
-                    deps.log.Print(L("|cff9c907a(Demo)|r With a real player, the game would now contact %s.", entry.name))
-                elseif action(entry.name) == false and failure then
+                if action(entry.name) == false and failure then
                     deps.log.Print(failure)
                 end
             end
         end
-        local canInvite = deps.pact.IsDemo() == isDemo and deps.pact.CanInvite() and not deps.pact.IsTaken(entry.key)
+        local canInvite = deps.pact.CanInvite() and not deps.pact.IsTaken(entry.key)
         menu.Open({
             { label = "|cffffc864" .. entry.name .. "|r", isOff = true },
             { label = L("Invite to Group"), run = Act(deps.groupActions.Invite, L("The game didn't send the invitation. Try inviting them by hand.")) },
@@ -44,7 +41,7 @@ function ns.CreateBloodboundKindred(deps)
                 run = function() deps.pactInvite.Invite(entry.name, entry.class) end },
             { label = L("Whisper"), run = Act(deps.groupActions.OpenWhisper, L("The chat couldn't be opened.")) },
             { label = entry.profile and L("View GrudgeHyper Profile") or L("|cff8a8172No profile received|r"), isOff = entry.profile == nil,
-                run = function() deps.profilePanel.Show(entry.profile, isDemo) end },
+                run = function() deps.profilePanel.Show(entry.profile) end },
         })
     end
 
@@ -73,11 +70,7 @@ function ns.CreateBloodboundKindred(deps)
 
         widgets.CreateWrappedText(page, "GameFontDisableSmall", 418, -366, 400)
             :SetText(L("Click a warning to see the place on the map. New ones are marked there for 5 minutes, and a right click removes the marker."))
-        example = widgets.CreateButton(page, 150, L("Show an Example"), function() kindred.ToggleDemo() end)
-        example:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -366)
-        tryWarning = widgets.CreateButton(page, 150, L("Try a Warning"), kindred.RunDemoWarning)
-        tryWarning:SetPoint("LEFT", example, "RIGHT", 10, 0)
-        widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -393, 400)
+        widgets.CreateWrappedText(page, "GameFontDisableSmall", 2, -366, 400)
             :SetText(L("Right-click a player to invite, whisper or inspect them."))
         return page
     end
@@ -130,13 +123,10 @@ function ns.CreateBloodboundKindred(deps)
         selected = chosen and chosen.id or nil
         warnings.Set(received, FillWarning(calendar.Now()))
         noWarnings:SetShown(#received == 0)
-        example:SetText(status == "demo" and L("Close Example") or L("Show an Example"))
-        tryWarning:SetShown(status == "demo")
     end
 
     function section.StatusLine()
         local status, reason = kindred.Status()
-        if status == "demo" then return L("This is an example. Nothing here is saved or sent.") end
         if status == "off" then return L("Kindred is off.") end
         if status == "paused" then return L("Kindred is paused: %s.", reason) end
         return L("Players leave the list an hour after you last saw them.")

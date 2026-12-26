@@ -10,7 +10,6 @@ local ROWS, ROW_HEIGHT, ROW_STEP = 5, 36, 38
 local ROLES = { F = L("Founder"), C = L("Co-founder"), M = L("Member") }
 local KINDRED = { -- word, light, explanation
     ready = { L("|cffa3e635Kindred On|r"), "open", L("You and players near you warn each other about killers.") },
-    demo = { L("|cffa3e635Kindred On|r"), "open", L("This is an example.") },
     resting = { L("|cffffc864Resting|r"), "closed", L("Nobody is added while you are in a city or an inn.") },
     paused = { L("|cffff6655Paused|r"), "closed", L("Paused: %s.") },
     off = { L("|cffff6655Kindred Off|r"), "closed", L("Nobody warns you, and you warn nobody. Turn it on on the Kindred page.") },
@@ -22,7 +21,7 @@ local NO_PACT = L("|cff8a8172No pact yet|r")
 function ns.CreateBloodboundOverview(deps, nav)
     local widgets, summary, calendar = deps.widgets, deps.bloodboundSummary, deps.calendar
     local section = {}
-    local scroll, cards, example
+    local scroll, cards
     local hero, tips = {}, {}
     local targetRows, eventRows, ownFacts = {}, {}, nil
     local noTargets, noEvents
@@ -53,8 +52,6 @@ function ns.CreateBloodboundOverview(deps, nav)
         Parts.CreateTitle(widgets, frame, L("BLOODBOUND"), L("Nobody bleeds alone."), FillHelp)
         hero.role, hero.caption, hero.detail = Parts.CreateStanding(widgets, frame)
         hero.friends = Parts.CreateFootnote(widgets, frame, Icons.BLOODBOUND_CARDS.members, L("Who Stands With You"), Tip("friends"))
-        example = widgets.CreateButton(frame, 150, L("Show an Example"), summary.ToggleDemo)
-        example:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 16)
     end
 
     local function BuildCards(page)
@@ -118,8 +115,6 @@ function ns.CreateBloodboundOverview(deps, nav)
         hero.friends:SetText(L("|cffa3e635%d|r Kindred nearby", kindred.count) .. ", "
             .. L.Count(pact and pact.online - 1 or 0, "|cffcfa6ff%d|r pact member online", "|cffcfa6ff%d|r pact members online"))
         tips.friends = { L("Players near you who warn you, and members of your pact who are online, not counting you.") }
-        example:SetShown(not pact or summary.IsDemo())
-        example:SetText(summary.IsDemo() and L("Close Example") or L("Show an Example"))
     end
 
     local function ShowCards(kindred, pact)
@@ -192,7 +187,7 @@ function ns.CreateBloodboundOverview(deps, nav)
     end
 
     function section.StatusLine()
-        return summary.IsDemo() and L("This is an example. Nothing here is saved or sent.") or L("Kindred are found nearby. A pact is chosen.")
+        return L("Kindred are found nearby. A pact is chosen.")
     end
 
     function section.SetShown(isShown) scroll:SetShown(isShown) end

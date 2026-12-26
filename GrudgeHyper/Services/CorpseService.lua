@@ -9,20 +9,19 @@ local SOUND_SECONDS = 60   -- an enemy who was reported within this time makes n
 local MAX_SECONDS = 1800   -- a corpse is watched this long at most
 local MAX_SHOWN = 3
 
---- deps: units, identity, worldMap, environment, settings, sounds, clock, bus
+--- deps: units, identity, worldMap, environment, settings, sounds, clock, bus, log
 function ns.CreateCorpseService(deps)
     local units, identity, worldMap = deps.units, deps.identity, deps.worldMap
     local settings, clock, bus = deps.settings, deps.clock, deps.bus
     local current -- { at, position, isGhost, isDismissed, seen = { canonical name -> { name, by, at } } }
-    local demo
     local corpse = {}
 
     local function Changed() bus.Publish(ns.Events.CORPSE_CHANGED) end
 
     --- What the window shows, the newest first: { name, by, age }. by is nil for the user's own sightings.
     function corpse.Sightings()
-        local state, list = demo or current, {}
-        if not state or not demo and (not state.isGhost or state.isDismissed or settings.Get("corpseWarning") ~= true) then return list end
+        local state, list = current, {}
+        if not state or not state.isGhost or state.isDismissed or settings.Get("corpseWarning") ~= true then return list end
         for _, sighting in pairs(state.seen) do
             local age = clock.Now() - sighting.at
             if age < FRESH_SECONDS then list[#list + 1] = { name = sighting.name, by = sighting.by, age = age } end
@@ -37,7 +36,11 @@ function ns.CreateCorpseService(deps)
 
     -- by: another player, or nil when the user saw the enemy
     local function Add(name, position, by)
-        if not current or not worldMap.IsNear(current.position, position, NEAR_YARDS) then return end
+        if not current then return end
+        if not worldMap.IsNear(current.position, position, NEAR_YARDS) then
+            return deps.log.Detail("corpse: %s was seen, but not near it", deps.log.Name(name))
+        end
+        deps.log.Detail("corpse: %s was seen near it by %s", deps.log.Name(name), by and deps.log.Name(by) or "the user")
         local key, now = identity.Canonical(name), clock.Now()
         local old = current.seen[key]
         current.seen[key] = { name = name, by = by, at = now }
@@ -50,15 +53,14 @@ function ns.CreateCorpseService(deps)
 
     --- Called at the moment of death, before the user can release their spirit.
     function corpse.OnPlayerDead()
-        demo = nil
         local position = not deps.environment.IsPaused() and worldMap.OwnPosition() or nil
         current = position and { at = clock.Now(), position = position, seen = {} } or nil
+        deps.log.Trace("corpse: %s", current and "watching it" or "not watched, the game gives no position here")
         Changed()
     end
 
     --- Every few seconds: whether the user is a ghost, or alive again.
     function corpse.Tick()
-        if demo then return Changed() end
         if not current then return end
         if units.IsSelfDead() == false or clock.Now() - current.at >= MAX_SECONDS then
             current = nil
@@ -71,22 +73,6 @@ function ns.CreateCorpseService(deps)
     --- Closes the window until the next death.
     function corpse.Dismiss()
         if current then current.isDismissed = true end
-        demo = nil
-        Changed()
-    end
-
-    --- Example for a few seconds.
-    function corpse.RunDemo()
-        local now = clock.Now()
-        local example = { seen = {
-            { name = "Skarn Bloodeye", by = "Mira Dawnfield", at = now - 20 }, { name = "Vexa Gravewhisper", at = now - 45 },
-        } }
-        demo = example
-        clock.After(15, function()
-            if demo ~= example then return end
-            demo = nil
-            Changed()
-        end)
         Changed()
     end
 
@@ -104,7 +90,7 @@ function ns.CreateCorpseService(deps)
         Add(call.enemy, call.sighting.position, call.sighting.by)
     end)
     bus.Subscribe(E.DATA_RESET, function()
-        current, demo = nil, nil
+        current = nil
         Changed()
     end)
     bus.Subscribe(E.SETTING_CHANGED, function(setting) if setting == "corpseWarning" then Changed() end end)

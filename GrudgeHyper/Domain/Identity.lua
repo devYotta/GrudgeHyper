@@ -6,15 +6,18 @@
 -- one side has no realm" - but only when that match is unique.
 local _, ns = ...
 
-local PATTERN_CHARS = "([%(%)%.%%%+%-%*%?%[%]%^%$])"
+local MAX_CLEANED = 3000
 
-local function EscapePattern(text)
-    return (text:gsub(PATTERN_CHARS, "%%%1"))
+-- The name without "-realm" at its end, or nil when it does not end like that.
+local function WithoutRealm(name, realm)
+    local length = #name - #realm - 1
+    return length > 0 and name:sub(length + 1) == "-" .. realm and name:sub(1, length) or nil
 end
 
 --- deps.toString(value): returns a plain string, or nil for nil / secret / non-text values.
 function ns.CreateIdentity(deps)
     local toString = deps.toString
+    local cleaned, cleanedCount = {}, 0 -- text -> cleaned text, because the same names are asked for again and again
     local identity = {}
 
     function identity.Trim(text)
@@ -28,7 +31,16 @@ function ns.CreateIdentity(deps)
         if not s then
             return ""
         end
-        return (s:gsub("[%c]", ""):gsub("%s+", " ")):match("^%s*(.-)%s*$") or ""
+        local known = cleaned[s]
+        if known then
+            return known
+        end
+        if cleanedCount >= MAX_CLEANED then
+            cleaned, cleanedCount = {}, 0
+        end
+        known = (s:gsub("[%c]", ""):gsub("%s+", " ")):match("^%s*(.-)%s*$") or ""
+        cleaned[s], cleanedCount = known, cleanedCount + 1
+        return known
     end
 
     --- fullKey, shortName, realm ("" when unknown). Explicit name/realm win over parsing rawKey.
@@ -40,7 +52,7 @@ function ns.CreateIdentity(deps)
             name = key
         end
         if realm ~= "" and name ~= "" then
-            local short = name:match("^(.+)%-" .. EscapePattern(realm) .. "$") or name
+            local short = WithoutRealm(name, realm) or name
             return short .. "-" .. realm, short, realm
         end
         local parsedName, parsedRealm = key:match("^([^%-]+)%-(.+)$")
@@ -94,8 +106,9 @@ function ns.CreateIdentity(deps)
 
     --- The single lookup used for grudges, tallies and encounters. Returns entry, storageKey or nil.
     --- Order: exact key, then canonical scan, then a UNIQUE loose match. hasCompetitor(canonical)
-    --- vetoes the loose step when the name is known on another realm.
-    function identity.FindEntry(map, canonical, hasCompetitor)
+    --- vetoes the loose step when the name is known on another realm. keys: the storage keys worth looking at, for a
+    --- long list (NameIndex); without it every entry is read.
+    function identity.FindEntry(map, canonical, hasCompetitor, keys)
         if type(map) ~= "table" or canonical == "" then
             return nil, nil
         end
@@ -103,7 +116,9 @@ function ns.CreateIdentity(deps)
             return map[canonical], canonical
         end
         local found, foundKey, matches = nil, nil, 0
-        for key, entry in pairs(map) do
+        for position, value in pairs(keys or map) do
+            local key = keys and value or position
+            local entry = map[key]
             if type(entry) == "table" then
                 local other = identity.EntryCanonical(key, entry)
                 if other == canonical then
@@ -124,7 +139,7 @@ function ns.CreateIdentity(deps)
         local name = identity.Clean(rawName)
         local realm = identity.Clean(rawRealm)
         if name ~= "" then
-            if realm == "" or name:match("%-" .. EscapePattern(realm) .. "$") then
+            if realm == "" or name == "-" .. realm or WithoutRealm(name, realm) then
                 return name
             end
             return name .. "-" .. realm

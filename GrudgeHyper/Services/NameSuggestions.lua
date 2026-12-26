@@ -55,9 +55,7 @@ function ns.CreateNameSuggestions(deps)
             known[key] = true
             list[#list + 1] = { name = name, class = class, source = source }
         end
-        if deps.kindred.Status() ~= "demo" or deps.pact.IsDemo() then
-            for _, entry in ipairs(deps.kindred.List()) do Add(entry.name, L("Kindred"), entry.class) end
-        end
+        for _, entry in ipairs(deps.kindred.List()) do Add(entry.name, L("Kindred"), entry.class) end
         for _, name in ipairs(recent) do Add(name, L("Whisper")) end
         if text ~= "" then
             for _, name in ipairs(FromGame(text)) do Add(name, "") end

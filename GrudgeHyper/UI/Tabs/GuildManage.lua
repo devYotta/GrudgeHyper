@@ -10,7 +10,6 @@ local TOP = -48 -- below the leaderboard's own buttons
 local LEFT_WIDTH, RIGHT_X = 280, 296
 local HALF_WIDTH, SECOND_X = 258, 570
 -- What can be unusual about a kill, see ModerationService.Review
-local DEMO_RANKS = { L("Officer"), L("Veteran"), L("Member") }
 local REASONS = { nobody = L("Nobody saw it"), pair = L("%d times the same two"), late = L("Came in later") }
 
 --- deps: widgets, dialogs, moderation, rewards, summaries, guildRepo, guildRoster, calendar, view. nav: { ShowPage(pageId) }
@@ -256,7 +255,7 @@ function ns.CreateGuildManage(deps, nav)
             options = function()
                 local options = {}
                 for rank = 1, GuildBoard.MAX_OFFICER_RANK do
-                    local name = repo.IsDemo() and DEMO_RANKS[rank] or not repo.IsDemo() and roster.RankName(rank)
+                    local name = roster.RankName(rank)
                     if name then options[#options + 1] = { value = rank, label = name } end
                 end
                 return options
@@ -438,7 +437,7 @@ function ns.CreateGuildManage(deps, nav)
         local nextMonth = calendar.MonthAfter(calendar.Month(calendar.Now()))
         local amounts = board.Plan(nextMonth) or rewards.Plan(calendar.Month(calendar.Now())) or { 0, 0, 0 }
         -- The boxes only change with the saved amounts, so a refresh does not undo what is being typed.
-        local key = nextMonth .. table.concat(amounts, "/") .. tostring(repo.IsDemo())
+        local key = nextMonth .. table.concat(amounts, "/")
         if key ~= shownPlan then
             shownPlan = key
             for place, box in ipairs(plan.boxes) do box:SetText(tostring(amounts[place])) end
@@ -453,7 +452,7 @@ function ns.CreateGuildManage(deps, nav)
         end
         recruiting.check:SetChecked(board.IsRecruiting())
         local rank, name = moderation.OfficerRank()
-        officers.rank.SetLabel(repo.IsDemo() and DEMO_RANKS[rank] or name or L("Rank %s", rank + 1))
+        officers.rank.SetLabel(name or L("Rank %s", rank + 1))
     end
 
     local function ShowApproval()
@@ -498,7 +497,7 @@ function ns.CreateGuildManage(deps, nav)
     function reportsPage.SetShown(isShown) reportsPage.frame:SetShown(isShown) end
     function settingsPage.SetShown(isShown) settingsPage.frame:SetShown(isShown) end
 
-    --- Another guild, or the demo: start again.
+    --- Another guild: start again.
     function manage.Reset()
         month, selected, kill, shownPlan, view.guildPlayer = nil, nil, nil, nil, nil
     end

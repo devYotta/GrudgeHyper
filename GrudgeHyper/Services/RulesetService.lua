@@ -75,7 +75,7 @@ function ns.CreateRulesetService(deps)
     end
 
     function rulesets.RegisterCharacter()
-        if not database.IsOpen() then
+        if not database.IsOpen() or not units.KnowsOwnName() then
             return
         end
         local class, level, faction = units.Metadata("player")

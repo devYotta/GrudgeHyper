@@ -16,7 +16,6 @@ function ns.CreateGuildRepository(deps)
     local opened = setmetatable({}, { __mode = "k" }) -- stores checked this session
     local summary                                      -- { store, month, total, days, size }: see Records
     local board, boardStore
-    local demo
     local repo = {}
 
     --- Scores are kept for two months, rewards for a year, and bans until they are lifted.
@@ -89,11 +88,9 @@ function ns.CreateGuildRepository(deps)
         store.ownReports = ReadReports(store.ownReports, function(report) return type(report.received) == "table" end)
     end
 
-    function repo.IsDemo() return demo ~= nil end
-
     --- Name of the user's guild, or nil.
     function repo.GuildName()
-        return demo and "Demo Guild" or units.Guild("player")
+        return units.Guild("player")
     end
 
     --- Saved data of the user's guild, or nil without a guild or open saved data:
@@ -105,7 +102,6 @@ function ns.CreateGuildRepository(deps)
     --- denied (event ID -> time: its supposed author never sent it),
     --- rallies (the history, see Services/RallyHistory.lua) }
     function repo.Store()
-        if demo then return demo end
         local server, guild = servers.Active(), units.Guild("player")
         if not server or not guild then return nil end
         server.guilds = type(server.guilds) == "table" and server.guilds or {}
@@ -238,16 +234,6 @@ function ns.CreateGuildRepository(deps)
             if math.floor(event.time / DAY) == day and repo.IsKept(event) then events[#events + 1] = event end
         end
         return events
-    end
-
-    --- Whether the user is the guild master in the demo.
-    function repo.IsDemoMaster() return demo ~= nil and demo.isMaster end
-
-    --- Example events and reports that are never saved or sent. Nil returns to the real data.
-    function repo.SetDemo(events, reports, isMaster, rallies)
-        demo = events and { events = events, late = {}, denied = {}, heard = {}, known = {}, online = {}, since = 0, seen = {}, asked = {}, reports = reports, ownReports = {}, calls = {}, calledAt = {}, rallies = rallies or {},
-            standings = {}, isMaster = isMaster == true } or nil
-        board = nil
     end
 
     return repo

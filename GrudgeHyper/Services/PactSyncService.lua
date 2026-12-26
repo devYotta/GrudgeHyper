@@ -37,7 +37,7 @@ function ns.CreatePactSyncService(deps)
     local SendGreeting          -- completed below
 
     local function Changed(what) bus.Publish(ns.Events.PACT_CHANGED, what) end
-    local function Say(text) log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text) end
+    local function Say(text) log.Print(text) end
     sync.Say = Say
 
     -- Questions ------------------------------------------------------------------------------------
@@ -62,7 +62,6 @@ function ns.CreatePactSyncService(deps)
 
     function sync.IsOnline(key)
         if key == repo.OwnKey() then return true end
-        if repo.IsDemo() then return repo.Pact() ~= nil and ns.PactDemo.IsOnline(repo.Pact(), key, calendar.Now()) end
         return heard[key] ~= nil and clock.Now() - heard[key] < ONLINE_SECONDS
     end
 
@@ -79,11 +78,11 @@ function ns.CreatePactSyncService(deps)
 
     --- Whispers one message to a player. Returns whether it was accepted.
     function sync.Send(name, kind, ...)
-        if repo.IsDemo() then return true end
         local text, key = WireFormat.Encode(PREFIX .. kind, ...), repo.Canonical(name)
         return text ~= nil and messages.Whisper(name, text, function(status)
             if status == "offline" and heard[key] then
                 heard[key] = nil
+                log.Trace("pact: %s is offline", log.Name(name))
                 Changed("online")
             end
             if status == "offline" then onOffline(key) end
@@ -94,7 +93,6 @@ function ns.CreatePactSyncService(deps)
 
     --- To every member who is online. False when nothing can be sent right now.
     function sync.Broadcast(kind, ...)
-        if repo.IsDemo() then return true end
         if messages.BlockReason() or not repo.Pact() then return false end
         for _, member in ipairs(sync.Members()) do
             if member.key ~= repo.OwnKey() and sync.IsOnline(member.key) then sync.Send(member.name, kind, ...) end
@@ -107,16 +105,19 @@ function ns.CreatePactSyncService(deps)
         local key, pact = repo.Canonical(name), repo.Pact()
         local isNew = not sync.IsOnline(key)
         heard[key] = clock.Now()
-        if pact and pact.records[key] and not repo.IsDemo() then pact.lastSeen[key] = calendar.Now() end
+        if isNew then log.Trace("pact: %s is online", log.Name(name)) end
+        if pact and pact.records[key] then pact.lastSeen[key] = calendar.Now() end
         if isNew then Changed("online") end
     end
 
     --- fn(fields, member) for a message of another member.
     function sync.Handle(kind, fn)
         messages.Handle(PREFIX .. kind, function(fields, sender, channel)
-            if channel ~= "WHISPER" or repo.IsDemo() then return end
+            if channel ~= "WHISPER" then return end
             local member = sync.Member(repo.Canonical(sender))
-            if not member or member.key == repo.OwnKey() or not sync.Own() then return end
+            if not member or member.key == repo.OwnKey() or not sync.Own() then
+                return log.Trace("pact: %s of %s ignored, %s", kind, log.Name(sender), repo.Pact() and "not a member as far as the user knows" or "the user has no pact")
+            end
             sync.Hear(sender)
             fn(fields, member)
         end)
@@ -125,7 +126,7 @@ function ns.CreatePactSyncService(deps)
     --- fn(fields, sender) for a message of anybody.
     function sync.HandleAnybody(kind, fn)
         messages.Handle(PREFIX .. kind, function(fields, sender, channel)
-            if channel == "WHISPER" and not repo.IsDemo() and ns.GuildBoard.ReadName(sender)
+            if channel == "WHISPER" and ns.GuildBoard.ReadName(sender)
                 and repo.Canonical(sender) ~= repo.OwnKey() then
                 fn(fields, sender)
             end
@@ -143,7 +144,7 @@ function ns.CreatePactSyncService(deps)
     --- Whether something counts that a member passed on: at once from the founder, or once two members said it.
     function sync.IsConfirmed(text, member) return member.role == "F" or IsAgreed(text, member) end
 
-    messages.AddAcquaintance(function(name) return not repo.IsDemo() and sync.Member(repo.Canonical(name)) ~= nil end)
+    messages.AddAcquaintance(function(name) return sync.Member(repo.Canonical(name)) ~= nil end)
 
     -- The pact ends ----------------------------------------------------------------------------------
 
@@ -156,6 +157,7 @@ function ns.CreatePactSyncService(deps)
     local function Finish(how, text)
         local pact = repo.Pact()
         if not pact then return end
+        log.Trace("pact: ended for the user (%s), members=%d", how, #sync.Members())
         repo.Remember(pact.id, how)
         repo.Save(nil)
         Forget()
@@ -186,15 +188,12 @@ function ns.CreatePactSyncService(deps)
                 count, hasLeader = count + 1, hasLeader or sync.IsLeader(other)
             end
         end
+        log.Trace("pact: %s says that it is over, agreeing=%d, a leader among them=%s", log.Name(member.name), count, hasLeader)
         if count >= 2 and hasLeader then Finish("over", L("Your pact is disbanded.")) end
     end
 
     --- The user agrees that the pact ends.
     function sync.ClaimEnd()
-        if repo.IsDemo() then
-            Finish("over", L("Your pact is disbanded."))
-            return
-        end
         local pact = repo.Pact()
         if pact and sync.Broadcast("END", pact.id) then Claim(sync.Own()) end
     end
@@ -209,7 +208,7 @@ function ns.CreatePactSyncService(deps)
     --- Sends records to one player; without a list, all of them and the pact's name, which comes first.
     function sync.SendRecords(name, list)
         local pact = repo.Pact()
-        if not pact or repo.IsDemo() then return end
+        if not pact then return end
         if not list then SendName(name) end
         list = list or PactBoard.Kept(pact.records, calendar.Now())
         local packs, current = {}, {}
@@ -249,6 +248,7 @@ function ns.CreatePactSyncService(deps)
         local pact, before, isNew = repo.Pact(), sync.Members(), false
         for _, record in ipairs(list) do
             if PactBoard.Wins(record, pact.records[record.key]) then
+                log.Trace("pact: record of %s changed, role %s -> %s (small letters: left)", log.Name(record.name), pact.records[record.key] and pact.records[record.key].role or "none", record.role)
                 pact.records[record.key], isNew = record, true
                 if not PactBoard.IsActive(record) then pact.targets[record.key] = nil end
             end
@@ -380,6 +380,8 @@ function ns.CreatePactSyncService(deps)
                 local others = ns.Util.CountOf(#sync.Members() - 1, "other player")
                 Say(name and L("You're now in the pact |cffcfa6ff%s|r with %s.", name, others) or L("You're now in a pact with %s.", others))
                 sync.Greet(true)
+            else
+                log.Trace("pact: joining failed, the user is in the list=%s, records=%d", own ~= nil, #list)
             end
             return
         end
@@ -395,6 +397,7 @@ function ns.CreatePactSyncService(deps)
                 if isRemoval and member.role == "F" then removals[#removals + 1] = clock.Now() end
             end
         end
+        log.Trace("pact: received %d records of %s, taken over=%d, needs a second member=%s", #list, log.Name(sender), #accepted, needsConsent)
         Merge(accepted)
     end
 
@@ -420,7 +423,6 @@ function ns.CreatePactSyncService(deps)
     -- Greetings ---------------------------------------------------------------------------------------
 
     function SendGreeting(member, isAnswerWanted)
-        if repo.IsDemo() then return end
         local pact, now = repo.Pact(), calendar.Now()
         local stats, versions = ownStats(), { heldVersions(member.key) }
         sync.Send(member.name, "HI", pact.id, PactBoard.RecordDigest(pact.records, now, pact.name), targetDigest(), isAnswerWanted and 1 or 0,
@@ -451,7 +453,7 @@ function ns.CreatePactSyncService(deps)
 
     --- Greets members. isStart: after logging in, nobody knows yet who is online. Later only those who are.
     function sync.Greet(isStart)
-        if not repo.Pact() or repo.IsDemo() or messages.BlockReason() then return false end
+        if not repo.Pact() or messages.BlockReason() then return false end
         greetedAt = clock.Now()
         local unknown, seen = {}, repo.Pact().lastSeen
         for _, member in ipairs(sync.Members()) do
@@ -506,6 +508,7 @@ function ns.CreatePactSyncService(deps)
             recent = { at = now, count = 0 }
             asked[what] = recent
         end
+        log.Trace("pact: %s of %s differ from the user's, asking for them=%s", what == "R" and "members" or "targets", log.Name(member.name), recent.count < MAX_ASKED)
         if recent.count < MAX_ASKED then
             recent.count = recent.count + 1
             sync.Send(member.name, "GET", what)
@@ -521,6 +524,7 @@ function ns.CreatePactSyncService(deps)
             if told[key] and now - told[key] < OUTSIDER_SECONDS then return end
             told[key] = now
             local how = repo.HowItEnded(id) or pact and "left"
+            log.Trace("pact: greeting of %s is for a pact the user is not in, known end=%s", log.Name(sender), how)
             if how == "over" then
                 sync.Send(sender, "END", id)
             elseif how then
@@ -532,6 +536,7 @@ function ns.CreatePactSyncService(deps)
         end
         local member = sync.Member(key)
         if not member then
+            log.Trace("pact: greeting of %s, who is no member as far as the user knows", log.Name(sender))
             -- Somebody who was removed while they were away.
             if pact.records[key] and not (told[key] and now - told[key] < OUTSIDER_SECONDS) then
                 told[key] = now
@@ -590,7 +595,7 @@ function ns.CreatePactSyncService(deps)
     --- Every minute.
     function sync.Tick()
         local pact = repo.Pact()
-        if not pact or repo.IsDemo() or not Judge() then return end
+        if not pact or not Judge() then return end
         local silence = clock.Now() - greetedAt
         if not greeted or silence >= ONLINE_SECONDS then
             -- After logging in or a long time in a dungeon, nobody knows any more who is online.
@@ -616,7 +621,6 @@ function ns.CreatePactSyncService(deps)
     end
 
     bus.Subscribe(ns.Events.DATA_RESET, function()
-        repo.SetDemo(false)
         Forget()
         heard = {}
         Changed("ended")

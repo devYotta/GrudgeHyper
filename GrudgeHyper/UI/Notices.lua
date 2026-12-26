@@ -17,10 +17,11 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local GLOW_RGB = { 1.00, 0.80, 0.34 }
 local GLOW_RINGS = { 0.95, 0.45, 0.18 } -- strength of the rings around a glowing button, from the inside out
 
---- deps: widgets, noticeGroups, settings, units, sounds, clock
+--- deps: widgets, noticeGroups, settings, units, sounds, clock, log
 function ns.CreateNotices(deps)
     local widgets, groups, settings, clock = deps.widgets, deps.noticeGroups, deps.settings, deps.clock
     local WIDTH, HEIGHT = groups.WIDTH, groups.HEIGHT
+    local log = deps.log
     local notices = {}
 
     -- Parts ----------------------------------------------------------------------------------------
@@ -78,7 +79,7 @@ function ns.CreateNotices(deps)
         button.icon:SetSize(BUTTON_HEIGHT - 8, BUTTON_HEIGHT - 8)
         button.icon:SetPoint("RIGHT", button.text, "LEFT", -4, 0)
         button.glow = CreateGlow(button)
-        button:SetScript("OnClick", function() onClick(button.action) end)
+        widgets.OnClick(button, function() onClick(button.action) end)
         widgets.AddTooltip(button, "ANCHOR_BOTTOM", function(_, tooltip)
             if not button.action or not button.action.tip then return end
             tooltip:SetText(button.action.label, 1.00, 0.78, 0.39)
@@ -97,7 +98,7 @@ function ns.CreateNotices(deps)
         local cross = widgets.CreateText(close, "GameFontHighlight", "CENTER", close, "CENTER", 0, 1, 16)
         cross:SetJustifyH("CENTER")
         cross:SetText("x")
-        close:SetScript("OnClick", onClick)
+        widgets.OnClick(close, onClick)
         widgets.AddTooltip(close, "ANCHOR_BOTTOM", function(_, tooltip) tooltip:SetText(close.label, 1.00, 0.78, 0.39) end)
         close:HookScript("OnEnter", function() close:SetAlpha(1) end)
         close:HookScript("OnLeave", function() close:SetAlpha(0.6) end)
@@ -316,7 +317,10 @@ function ns.CreateNotices(deps)
                 if content.seconds then
                     -- The user can keep it open by holding the mouse over it.
                     if spec.isPassive or not card:IsMouseOver() then remaining = remaining - delta end
-                    if remaining <= 0 then return End(content.onExpire) end
+                    if remaining <= 0 then
+                        if not spec.isPassive then log.Trace("alert %s: closed by itself, not answered", spec.frameName) end
+                        return End(content.onExpire)
+                    end
                     card:SetAlpha(math.min(1, remaining / FADE_SECONDS))
                     DrawTime(card, remaining, content.seconds)
                 end
@@ -362,6 +366,7 @@ function ns.CreateNotices(deps)
                 end
                 local isNew = content.key ~= shownKey
                 if isNew and MustWait() then
+                    log.State("alert " .. frameName, "alert %s: waits for the end of the fight (%s)", spec.frameName, content.logTitle)
                     PutAway()
                     groups.Leave(item)
                     if isPausing then return end
@@ -381,10 +386,15 @@ function ns.CreateNotices(deps)
                 longest = math.max(longest, content.total or content.left or 0)
                 DrawTime(card, content.left or content.seconds and remaining, content.seconds or longest)
                 item.isForced = content.isFirst == true
-                if not groups.Enter(item) then return PutAway() end -- the group is full
+                if not groups.Enter(item) then -- the group is full
+                    log.State("alert " .. frameName, "alert %s: waits for a free place (%s)", spec.frameName, content.logTitle)
+                    return PutAway()
+                end
                 shownKey = content.key
                 card:Show()
                 if not isNew then return end
+                log.State("alert " .. frameName, nil)
+                log.Trace("alert %s: shown, %s, sound=%s", spec.frameName, content.logTitle, content.isSilent and "none" or spec.soundSetting and settings.Get(spec.soundSetting))
                 card.appear:Stop()
                 card.appear:Play()
                 card.breathe:Stop()
@@ -394,6 +404,9 @@ function ns.CreateNotices(deps)
             item.Admit = Draw
 
             function view.Show(newContent)
+                -- For the log, while it is still known where the text came from.
+                local isSame = content ~= nil and content.key == newContent.key
+                newContent.logTitle = isSame and content.logTitle or log.Text(newContent.title)
                 content = newContent
                 Draw()
             end

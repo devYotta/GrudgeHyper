@@ -42,11 +42,6 @@ function ns.CreateGuildCalendar(deps)
         return clock.Date("!%Y-%m", time)
     end
 
-    --- First second of the month.
-    function calendar.MonthStart(time)
-        return time - time % 86400 - (tonumber(clock.Date("!%d", time)) - 1) * 86400
-    end
-
     --- "2026-01" -> "2025-12"
     function calendar.MonthBefore(month)
         local year, number = month:match("^(%d+)%-(%d+)$")

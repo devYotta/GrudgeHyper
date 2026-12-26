@@ -1,12 +1,12 @@
 -- GrudgeHyper Data/PlayerRepository.lua
 -- The three stores keyed by player identity - grudges, kill/death tallies and recent encounters -
--- behind one shared lookup rule (identity.FindEntry).
+-- behind one shared lookup rule (identity.FindEntry). Every change goes through here, which keeps the name index right.
 local _, ns = ...
 
---- deps: database, servers, identity, settings, clock
+--- deps: database, servers, identity, nameIndex, settings, clock
 function ns.CreatePlayerRepository(deps)
     local database, servers, identity = deps.database, deps.servers, deps.identity
-    local settings, clock = deps.settings, deps.clock
+    local nameIndex, settings, clock = deps.nameIndex, deps.settings, deps.clock
     local players = {}
 
     function players.Grudges()
@@ -25,6 +25,18 @@ function ns.CreatePlayerRepository(deps)
         return server and server.playerTallies or {}
     end
 
+    --- Confirmed deaths by one player, given by canonical key.
+    function players.DeathCount(canonical)
+        local tallies, count = Tallies(), 0
+        for _, key in ipairs(nameIndex.Keys(tallies, (identity.SplitCanonical(canonical)))) do
+            local tally = tallies[key]
+            if type(tally) == "table" and identity.Canonical(key, tally.name, tally.realm) == canonical then
+                count = math.max(count, tonumber(tally.deaths) or 0)
+            end
+        end
+        return count
+    end
+
     -- True when the same name is already known on a DIFFERENT realm.
     local function HasCompetitor(canonical)
         local name, realm = identity.SplitCanonical(canonical)
@@ -32,7 +44,8 @@ function ns.CreatePlayerRepository(deps)
             return false
         end
         for _, source in ipairs({ players.Grudges(), Tallies(), players.Encounters() }) do
-            for key, entry in pairs(source) do
+            for _, key in ipairs(nameIndex.Keys(source, name)) do
+                local entry = source[key]
                 if type(entry) == "table" then
                     local other = identity.EntryCanonical(key, entry)
                     local otherName, otherRealm = identity.SplitCanonical(other)
@@ -45,28 +58,37 @@ function ns.CreatePlayerRepository(deps)
         return false
     end
 
+    local function Find(list, canonical)
+        local name = identity.SplitCanonical(canonical)
+        return identity.FindEntry(list, canonical, HasCompetitor, list[canonical] == nil and nameIndex.Keys(list, name) or nil)
+    end
+
     function players.FindGrudge(rawKey, name, realm)
-        return identity.FindEntry(players.Grudges(), identity.Canonical(rawKey, name, realm), HasCompetitor)
+        return Find(players.Grudges(), identity.Canonical(rawKey, name, realm))
     end
 
     function players.FindEncounter(rawKey, name, realm)
-        return identity.FindEntry(players.Encounters(), identity.Canonical(rawKey, name, realm), HasCompetitor)
+        return Find(players.Encounters(), identity.Canonical(rawKey, name, realm))
     end
 
     local function FindTally(rawKey)
-        return identity.FindEntry(Tallies(), identity.Canonical(rawKey), HasCompetitor)
+        return Find(Tallies(), identity.Canonical(rawKey))
     end
 
     function players.SaveGrudge(canonical, entry, previousKey)
         local grudges = players.Grudges()
         if previousKey and previousKey ~= canonical then
             grudges[previousKey] = nil
+            nameIndex.Remove(grudges, previousKey)
         end
         grudges[canonical] = entry
+        nameIndex.Update(grudges, canonical, entry)
     end
 
     function players.DeleteGrudge(storageKey)
-        players.Grudges()[storageKey] = nil
+        local grudges = players.Grudges()
+        grudges[storageKey] = nil
+        nameIndex.Remove(grudges, storageKey)
     end
 
     --- Plain copy { kills, deaths, ... }; zeros when the player is unknown.
@@ -98,7 +120,9 @@ function ns.CreatePlayerRepository(deps)
         if realm ~= "" then tally.realm = realm end
         tally[field] = (tonumber(tally[field]) or 0) + 1
         tally[field == "kills" and "lastKillAt" or "lastDeathAt"] = timestamp
-        Tallies()[storageKey or canonical] = tally
+        local tallies = Tallies()
+        tallies[storageKey or canonical] = tally
+        nameIndex.Update(tallies, storageKey or canonical, tally)
     end
 
     --- All tallies of the active ruleset, for read-only iteration.
@@ -121,6 +145,11 @@ function ns.CreatePlayerRepository(deps)
         return counts
     end
 
+    local function DropEncounter(encounters, key)
+        encounters[key] = nil
+        nameIndex.Remove(encounters, key)
+    end
+
     -- Keeps the most recently seen players when the list exceeds its cap.
     local function EnforceEncounterCap()
         local encounters, list = players.Encounters(), {}
@@ -128,7 +157,7 @@ function ns.CreatePlayerRepository(deps)
             if type(entry) == "table" then
                 list[#list + 1] = { key = key, lastSeen = tonumber(entry.lastSeen) or 0 }
             else
-                encounters[key] = nil
+                DropEncounter(encounters, key)
             end
         end
         local cap = settings.Number("maxManualHistory")
@@ -137,13 +166,16 @@ function ns.CreatePlayerRepository(deps)
         end
         table.sort(list, function(a, b) return a.lastSeen > b.lastSeen end)
         for i = cap + 1, #list do
-            encounters[list[i].key] = nil
+            DropEncounter(encounters, list[i].key)
         end
     end
 
     function players.SaveEncounter(storageKey, entry)
-        players.Encounters()[storageKey] = entry
-        EnforceEncounterCap()
+        local encounters = players.Encounters()
+        local isNew = encounters[storageKey] == nil
+        encounters[storageKey] = entry
+        nameIndex.Update(encounters, storageKey, entry)
+        if isNew then EnforceEncounterCap() end
     end
 
     --- Enemies seen within `seconds` as { key, entry }: those the user targeted or hovered, the latest first, then at most
@@ -180,7 +212,7 @@ function ns.CreatePlayerRepository(deps)
         local retention = settings.Number("historyRetentionSeconds")
         for key, entry in pairs(encounters) do
             if type(entry) ~= "table" or now - (tonumber(entry.lastSeen) or 0) > retention then
-                encounters[key] = nil
+                DropEncounter(encounters, key)
             end
         end
         EnforceEncounterCap()

@@ -26,9 +26,9 @@ ns.ALERT_SOUNDS = {
 }
 local QUIET_SECONDS = 2.5 -- a polite sound stays silent this long after another one
 
---- deps: safeApi, clock, settings
+--- deps: safeApi, clock, settings, log
 function ns.CreateSoundPlayer(deps)
-    local api, clock, settings = deps.safeApi, deps.clock, deps.settings
+    local api, clock, settings, log = deps.safeApi, deps.clock, deps.settings, deps.log
     local activeHandle, stopTimer, voiceHandle
     local lastAt -- time of the last sound
     local sounds = {}
@@ -65,6 +65,7 @@ function ns.CreateSoundPlayer(deps)
         if asset and type(PlaySoundFile) == "function" then
             local ok, willPlay, handle = api.Call(PlaySoundFile, asset, "SFX")
             voiceHandle = ok and willPlay and handle or nil
+            log.Detail("voice line: %s", voiceHandle and "playing" or "the game did not play it")
         end
     end
 
@@ -77,6 +78,7 @@ function ns.CreateSoundPlayer(deps)
         if not ok or not willPlay then
             ok, willPlay, handle = api.Call(PlaySound, soundId)
         end
+        log.Trace("sound of the game %d: %s", soundId, ok and willPlay and "playing" or "the game did not play it")
         if ok and willPlay and handle then
             activeHandle = handle
             stopTimer = clock.After(ns.DEFAULTS.maxAlertSoundSeconds, sounds.Stop)
@@ -89,6 +91,7 @@ function ns.CreateSoundPlayer(deps)
         if preset.asset and type(PlaySoundFile) == "function" then
             local ok, willPlay, handle = api.Call(PlaySoundFile, ns.Assets[preset.asset], "SFX")
             activeHandle = ok and willPlay and handle or nil
+            log.Trace("sound %s: %s", preset.asset, activeHandle ~= nil and "playing" or "the game did not play it, sound may be off or the file missing")
             if activeHandle ~= nil then return end
         end
         if preset.fallbackId then PlayKit(preset) end
@@ -99,7 +102,7 @@ function ns.CreateSoundPlayer(deps)
 
     --- Plays the sound of an alert, a key of ns.ALERT_SOUNDS. isPolite: not while another sound may still be heard.
     function sounds.Alert(id, isPolite)
-        if isPolite and lastAt and clock.Now() - lastAt < QUIET_SECONDS then return end
+        if isPolite and lastAt and clock.Now() - lastAt < QUIET_SECONDS then return log.Detail("sound %s: left out, another one just played", id) end
         PlayAny(ns.ALERT_SOUNDS[id])
     end
 

@@ -133,9 +133,9 @@ function ns.CreateProfilePanel(deps)
         Open(profile, function() return profiles.Ask(unit, true) end)
     end
 
-    --- A profile that is known already. isExample: nobody is asked for a newer one.
-    function panel.Show(profile, isExample)
-        Open(profile, not isExample and function() return profiles.AskPlayer(profile.displayName) end or nil)
+    --- A profile that is known already.
+    function panel.Show(profile)
+        Open(profile, function() return profiles.AskPlayer(profile.displayName) end)
     end
 
     --- /ghyper profile: the target's profile, otherwise the user's own.

@@ -63,7 +63,7 @@ function ns.CreateGuildHistoryService(deps)
     function history.SetAuthority(kind, fn, check) authority[kind], checks[kind] = fn, check end
 
     --- Number of old events that need more members to confirm them.
-    function history.Waiting() return repo.IsDemo() and 0 or ns.Util.Count(waiting) end
+    function history.Waiting() return ns.Util.Count(waiting) end
 
     -- Proof ----------------------------------------------------------------------------------------
 
@@ -85,6 +85,7 @@ function ns.CreateGuildHistoryService(deps)
 
     local function Accept(event)
         if repo.Add(event, true) ~= "new" then return end
+        log.Trace("guild history: got a missing event, %s of %s", event.kind, log.Name(event.author))
         for id, entry in pairs(waiting) do
             if entry.event.id == event.id then waiting[id] = nil end
         end
@@ -99,7 +100,7 @@ function ns.CreateGuildHistoryService(deps)
         denials = denials + 1
         isChanged = repo.Deny(event.id) or isChanged
         sync.Broadcast("NOTMINE", event.time, event.number)
-        log.Trace("guild event %s has the user's name, but the user never sent it", event.id)
+        log.Trace("guild history: an event %s has the user's name, but the user never sent it", event.kind)
     end
 
     -- One member has this event.
@@ -348,6 +349,7 @@ function ns.CreateGuildHistoryService(deps)
             -- Waits longer after every attempt. A match resets the wait.
             lastPullAt, pull.after, pull.pause = now, now + pull.pause, math.min(MAX_PULL_PAUSE, pull.pause * 2)
             claims[member.key] = { total = id, count = count, got = 0, days = {}, size = 0 }
+            log.Trace("guild history: asking %s for what is missing", log.Name(member.name))
             clock.After(2 + math.random() * 6, function() sync.Whisper(member, "PULL") end)
         end
     end)

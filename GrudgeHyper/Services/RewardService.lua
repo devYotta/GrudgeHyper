@@ -30,7 +30,7 @@ function ns.CreateRewardService(deps)
     local function ThisMonth() return calendar.Month(calendar.Now()) end
 
     local function Say(text)
-        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
+        log.Print(text)
     end
 
     sync.SetLiveCheck("PLAN", function(event) return not moderation.IsMaster(event.authorKey) and "rank" or nil end)
@@ -50,7 +50,6 @@ function ns.CreateRewardService(deps)
 
     --- Guild members whose addon was ever heard and who are still in the guild, the user included.
     function rewards.AddonMembers()
-        if repo.IsDemo() then return 18 end
         local store, ownKey, count = repo.Store(), OwnKey(), 1
         for key in pairs(store and store.seen or {}) do
             if key ~= ownKey and roster.IsMember(key) ~= false then count = count + 1 end
@@ -60,7 +59,6 @@ function ns.CreateRewardService(deps)
 
     --- Guild members whose addon was heard in the last 30 days, the user included.
     function rewards.ActiveMembers()
-        if repo.IsDemo() then return 12 end
         local store, now, ownKey, count = repo.Store(), calendar.Now(), OwnKey(), 1
         for key, heardAt in pairs(store and store.seen or {}) do
             if key ~= ownKey and now - heardAt <= ACTIVE_SECONDS and roster.IsMember(key) ~= false then count = count + 1 end
@@ -89,7 +87,7 @@ function ns.CreateRewardService(deps)
         local winners, ownKey = {}, OwnKey()
         for _, score in ipairs(repo.Board().Ranking(month)) do
             if #winners < 3 and score.key ~= ownKey and score.points >= MIN_POINTS
-                and (repo.IsDemo() or roster.IsMember(score.key) ~= false) then
+                and roster.IsMember(score.key) ~= false then
                 winners[#winners + 1] = score
             end
         end
@@ -141,7 +139,7 @@ function ns.CreateRewardService(deps)
     --- The same, but only when it is time to ask (again).
     function rewards.QuestionDue()
         local question, store = rewards.Question(), repo.Store()
-        if not question or not (repo.IsDemo() or sync.IsSharing()) then return nil end
+        if not question or not sync.IsSharing() then return nil end
         return calendar.Now() - (store.asked[question.month] or 0) >= ASK_AGAIN_SECONDS and question or nil
     end
 
@@ -213,7 +211,7 @@ function ns.CreateRewardService(deps)
 
     --- Every minute.
     function rewards.Tick()
-        if repo.IsDemo() or not sync.IsSharing() or not repo.Store() or not moderation.IsMaster() then return end
+        if not sync.IsSharing() or not repo.Store() or not moderation.IsMaster() then return end
         local pending, now = rewards.ToApprove(), calendar.Now()
         if pending then
             Remind(pending.month, L("The guild results for %s are waiting for your approval. You find them in the Guild Vendetta tab under Manage.",

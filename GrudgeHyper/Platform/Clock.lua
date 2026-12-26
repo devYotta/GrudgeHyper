@@ -4,6 +4,19 @@ local _, ns = ...
 
 function ns.CreateClock()
     local clock = {}
+    local onError
+
+    -- An error in a timer is reported like every other one.
+    local function Run(fn)
+        local ok, err = ns.Try(fn)
+        if not ok then
+            if not onError then error(err, 0) end
+            onError(err)
+        end
+    end
+
+    --- fn(err) gets the errors of all timers.
+    function clock.OnError(fn) onError = fn end
 
     function clock.Now()
         return time()
@@ -39,7 +52,7 @@ function ns.CreateClock()
         local cancelled = false
         C_Timer.After(delay, function()
             if not cancelled then
-                fn()
+                Run(fn)
             end
         end)
         return { Cancel = function() cancelled = true end }
@@ -49,7 +62,7 @@ function ns.CreateClock()
         if type(C_Timer) ~= "table" or type(C_Timer.NewTicker) ~= "function" then
             return nil
         end
-        return C_Timer.NewTicker(seconds, fn)
+        return C_Timer.NewTicker(seconds, function() Run(fn) end)
     end
 
     return clock

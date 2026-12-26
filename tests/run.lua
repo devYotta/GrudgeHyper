@@ -5,6 +5,7 @@ local ROOT = TEST_ROOT or "."
 local Mock = assert(loadfile(ROOT .. "/tests/wow_mock.lua"))()
 -- Returns a fresh copy of what CamelGrudge 1.8.0 produced for the same session.
 local LoadExpected = assert(loadfile(ROOT .. "/tests/expected_1.8.0.lua"))
+local Samples = assert(loadfile(ROOT .. "/tests/samples.lua"))()
 local lines, passed, failed, number = {}, 0, 0, 0
 local shared = true -- the first tests use one session together, so one host runs them all
 
@@ -63,7 +64,7 @@ local function Start(world, addonName)
 end
 
 -- Services the tests ask directly: factory -> field of the world.
-local CAPTURED = { CreateNoticeGroups = "groups", CreateNotices = "notices", CreateToast = "toast", CreateKindredWindow = "kindredWindow", CreateSoundPlayer = "soundPlayer", CreateWantedService = "wanted", CreatePactRecord = "pactRecord", CreatePactRallies = "pactRallies", CreateGuildRallies = "guildRallies", CreateNameSuggestions = "suggestions", CreateGuildSyncService = "sync", CreateGuildHistoryService = "history", CreateGuildRepository = "repo", CreateGuildCalendar = "calendar", CreateAssistService = "assist", CreateModerationService = "moderation", CreateRewardService = "rewards", CreateGuildSummaryService = "summaries", CreateGuildOverviewService = "overview", CreateVengeanceRepository = "vengeanceRepo", CreateKindredService = "kindred", CreatePactService = "pact", CreatePactSyncService = "pactSync", CreatePactTargetService = "pactTargets", CreatePactRepository = "pactRepo", CreatePactRally = "pactRally" }
+local CAPTURED = { CreateLogRecorder = "recorder", CreateLogger = "log", CreateNoticeGroups = "groups", CreateNotices = "notices", CreateToast = "toast", CreatePlayerRepository = "players", CreateIdentity = "identity", CreateUnitInspector = "inspector", CreateWorldMap = "worldMap", CreateKindredWindow = "kindredWindow", CreateSoundPlayer = "soundPlayer", CreateWantedService = "wanted", CreatePactRecord = "pactRecord", CreatePactRallies = "pactRallies", CreateGuildRallies = "guildRallies", CreateNameSuggestions = "suggestions", CreateGuildSyncService = "sync", CreateGuildHistoryService = "history", CreateGuildRepository = "repo", CreateGuildCalendar = "calendar", CreateAssistService = "assist", CreateModerationService = "moderation", CreateRewardService = "rewards", CreateGuildSummaryService = "summaries", CreateGuildOverviewService = "overview", CreateVengeanceRepository = "vengeanceRepo", CreateKindredService = "kindred", CreatePactService = "pact", CreatePactSyncService = "pactSync", CreatePactTargetService = "pactTargets", CreatePactRepository = "pactRepo", CreatePactRally = "pactRally" }
 
 --- The new addon in a fresh world. world.ns is its private namespace.
 local function New(configure)
@@ -80,6 +81,43 @@ local function New(configure)
     end
     world:Load(ROOT .. "/GrudgeHyper", NEW_FILES, "GrudgeHyper", world.ns)
     return Start(world, "GrudgeHyper")
+end
+
+-- A message of another player.
+local function Hear(world, sender, channel, ...)
+    world:Fire("CHAT_MSG_ADDON", "GrudgeHyper", table.concat({ "1", ... }, "\t"), channel, sender, "", 0, 0, "", 0)
+end
+-- Gives a world a guild with history, a pact, met guilds and kills. isMaster: the user leads the guild. Three guildmates are
+-- online with the same data, and record what the user sends.
+local ONLINE = { "Mira Dawnfield", "Torvald Ironhand", "Corin Blackwell" }
+local function Fill(world, isMaster)
+    local own, server, board = Samples.OwnName(world), world.env.GrudgeHyperDB.servers[world.env.GrudgeHyperDB.lastServer], world.ns.GuildBoard
+    world.units.player.guild = "Blood Oath"; world.roster = Samples.Roster(own, isMaster)
+    world:Advance(16) -- a new roster is read after 15 seconds
+    world.env.GrudgeHyperDB.config.shareGuild = true
+    Samples.Fill(world, server, isMaster)
+    local function Greet()
+        for _, name in ipairs(ONLINE) do local total = world.repo.Summary(); Hear(world, name, "GUILD", "HI", 0, total.count, board.Digest(total), board.RULES_VERSION, "=") end
+    end
+    world.send = function(text, channel)
+        local at, number = text:match("^1\tEV\t(%d+)\t(%d+)\t")
+        world.env.C_Timer.After(0.5, function()
+            if channel == "GUILD" then world:Fire("CHAT_MSG_ADDON", "GrudgeHyper", text, channel, own, "", 0, 0, "", 0) end
+            if at then for _, name in ipairs(ONLINE) do Hear(world, name, "GUILD", "OK", own, at, number) end elseif text:find("^1\tHI\t") then Greet() end
+        end)
+        return 0
+    end
+    Greet(); world:Advance(2)
+end
+local function Filled(isMaster, configure)
+    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 }; if configure then configure(w) end end)
+    Fill(world, isMaster)
+    return world
+end
+
+-- For services that a test creates without the rest of the addon.
+local function SilentLog()
+    return setmetatable({}, { __index = function(_, name) return function(value) return (name == "Name" or name == "Text") and tostring(value) or nil end end })
 end
 
 local function DB(world) return world.env.GrudgeHyperDB end
@@ -515,7 +553,7 @@ end)
 Test("dropdown: one field with caption, value and arrow; opens, closes and reports the choice", function()
     local world = New()
     local parent, chosen = world.env.CreateFrame("Frame", nil, world.env.UIParent), nil
-    local widgets = world.ns.CreateWidgets()
+    local widgets = world.ns.CreateWidgets({ log = SilentLog() })
     local field = widgets.CreateDropdown(parent, {
         width = 120, menuWidth = 200, caption = "Pick:", label = "One", current = function() return chosen or 1 end,
         options = function() return { { value = 1, label = "One" }, { value = 2, label = "Two" } } end,
@@ -562,10 +600,10 @@ Test("ruleset: follows the server of the character", function()
 end)
 
 Test("config: checkboxes for settings are only in the settings", function()
-    local world = New(); world:Slash("/ghyper", "guild demo")
+    local world = Filled(); world:Slash("/ghyper", "guild")
     local function Boxes() local n = 0; for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() then n = n + 1 end end return n end
     Click(world, "Rally"); Equal(Boxes(), 0, "guild rally")
-    for _, command in ipairs({ "kindred", "pact demo", "pact rally" }) do world:Slash("/ghyper", command); Equal(Boxes(), 0, command) end
+    for _, command in ipairs({ "kindred", "pact", "pact rally" }) do world:Slash("/ghyper", command); Equal(Boxes(), 0, command) end
     NoErrors(world)
 end)
 
@@ -608,7 +646,7 @@ end)
 
 Test("dossiers: the hover picture of the large buttons stays behind the text and only shows on usable ones", function()
     local world = New(function(w) w.HasFile = function() return true end end)
-    local group = world.ns.VengeanceUI.CreateButtonGroup(world.ns.CreateWidgets(), world.env.UIParent, 440,
+    local group = world.ns.VengeanceUI.CreateButtonGroup(world.ns.CreateWidgets({ log = SilentLog() }), world.env.UIParent, 440,
         { { label = "Test", icon = world.ns.Assets.GL_PARDON, onClick = function() end, tip = function() return "Tip" end } }, function() end)
     local button, parts = group.buttons[1], {}
     for _, widget in ipairs(world.widgets) do if widget.parent == button and widget.texture == world.ns.Assets.BT_ACTION_HOVER then parts[#parts + 1] = widget end end
@@ -625,7 +663,7 @@ Test("dossiers of rivals: note, pact target and nomination, like on the Grudge L
         local _, why = Hovered(world, "Guild Hunt"); True(why ~= "" and not why:find("a nomination is final", 1, true), why)
         _, why = Hovered(world, "Pact Target"); True(why:find("You need a pact", 1, true), why)
         True(not world:Button("Pact Target"):Click()); True(not world:Button("Guild Hunt"):Click())
-        world:Slash("/ghyper", "guild demo"); world:Slash("/ghyper", "bloodbound demo"); Bookmark(world, "vengeance"); Click(world, page); world:Advance(1)
+        Fill(world); Bookmark(world, "vengeance"); Click(world, page); world:Advance(1)
         for _, id in ipairs(world:VisibleText(Frame(world))) do CheckWording(id, page) end
         Click(world, "Guild Hunt"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1); Bookmark(world, "vengeance"); Click(world, page)
         True(not world:Button("Guild Hunt"):Click(), "nominated"); _, why = Hovered(world, "Guild Hunt"); True(why:find("one nomination at a time", 1, true), why)
@@ -1152,14 +1190,12 @@ Test("kill recaps: the fight is read after combat, with helpers, attackers and p
     world.enemyDamage = nil; vex.dead = true; world:Advance(400); local timers = #world.timers; world:Advance(60); True(#world.timers <= timers, "stops"); NoErrors(world)
 end)
 
-Test("kill recaps: the example shows a fight and saves nothing", function()
-    local world = New()
-    world:Slash("/ghyper", "kills demo")
-    for _, text in ipairs({ "Skarn-Bloodeye", "Mira-Dawnfield", "HELPED YOU", "This is an example.", "Close Example" }) do True(Shows(world, text), "not shown: " .. text) end
-    for _, text in ipairs(world:VisibleText(Frame(world))) do CheckWording(text, "example") end
-    True(not world:Button("Grudge All"):Click(), "example players can't be added"); True(not world:Button("Add to Grudge"))
+Test("kill recaps: a page with fights of every kind", function()
+    local world = Filled(); world:Slash("/ghyper", "kills")
+    for _, text in ipairs({ "Skarn-Bloodeye", "Mira-Dawnfield", "HELPED YOU" }) do True(Shows(world, text), "not shown: " .. text) end
+    for _, text in ipairs(world:VisibleText(Frame(world))) do CheckWording(text, "kills") end
     Click(world, "Damage Log"); Click(world, "Uzgar-Splitskull"); True(Shows(world, "There are no damage details for this kill.")); world:HoverAll(Frame(world))
-    Click(world, "Close Example"); world:Advance(1); True(Shows(world, "No PvP kills yet")); Equal(#(Server(world).kills or {}), 0); Equal(Count(Server(world).grudgeList or {}), 0); NoErrors(world)
+    Click(world, "Skarn-Bloodeye"); Click(world, "Grudge All"); True(Server(world).grudgeList["skarn-bloodeye"]); NoErrors(world)
 end)
 
 Test("killer question: only for a confirmed killer who is not on the list", function()
@@ -1188,9 +1224,7 @@ Test("killer question: only for a confirmed killer who is not on the list", func
     DiesTo("Late"); True(not Card(), "unknown"); Target(world, Enemy("Late")); True(Card(), "known now"); Click(world, "Deny")
     DiesTo("Older"); world:Advance(400); Target(world, Enemy("Older")); True(not Card(), "too old")
     DB(world).config.grudgePrompt = false; Target(world, Enemy("Quiet")); DiesTo("Quiet"); True(not Card(), "turned off")
-    -- The example saves nothing.
-    local before = Count(Server(world).grudgeList); world:Slash("/ghyper", "killer"); True(Card()); Click(world, "Accept"); True(ChatHas(world, "This was an example."))
-    Equal(Count(Server(world).grudgeList), before); NoErrors(world)
+    NoErrors(world)
 end)
 
 Test("last seen grudges: the five seen last, however long ago", function()
@@ -1696,7 +1730,7 @@ Test("messages: five at once, then one per second; throttled ones are repeated; 
     local world = New()
     local ns = world.ns
     local messages = ns.CreateAddonMessages({ safeApi = ns.CreateSafeApi(), identity = ns.CreateIdentity({ toString = tostring }),
-        environment = { PauseReason = function() return nil end }, clock = ns.CreateClock(), log = { Trace = function() end } })
+        environment = { PauseReason = function() return nil end }, clock = ns.CreateClock(), log = SilentLog() })
     local codes, results = {}, {}
     local function Result(status) results[#results + 1] = status end
     world.send = function() return table.remove(codes, 1) or 0 end
@@ -1806,7 +1840,7 @@ Test("guild rules: limits, weeks, months, level gap and own targets", function()
     board = Replay(); Equal(board.ignored[own], nil); Equal(board.PointsOf(own), 0, "nominated earlier this month"); Equal(board.Used("ann", start + reset + 3), 1, "new week")
     -- A new month: new scores, and the killed enemy is back in the game.
     local january = 10 * DAY
-    Equal(calendar.Month(start + january), "2026-01"); Equal(calendar.MonthBefore("2026-01"), "2025-12"); Equal(calendar.MonthStart(start + january), 1767225600)
+    Equal(calendar.Month(start + january), "2026-01"); Equal(calendar.MonthBefore("2026-01"), "2025-12"); Equal(Samples.MonthStart(start + january), 1767225600)
     Add("NOMINATE", "Cid", january, "Foe A", "ROGUE", 60); local kill = Add("KILL", "Ann", january + 5, "Foe A", 60, 60, "Duskwood", "", "dan;cid;eve")
     local joined, late, self = Add("JOINED", "Dan", january + 50, kill, 60), Add("JOINED", "Eve", january + 500, kill, 60), Add("JOINED", "Ann", january + 6, kill, 60)
     Add("JOINED", "Cid", january + 51, kill, 60); local outsider = Add("JOINED", "Fay", january + 52, kill, 60)
@@ -1990,7 +2024,7 @@ end)
 Test("messages: urgent ones first, silent players are asked less often, few answers to strangers", function()
     local world = New(); local ns = world.ns
     local messages = ns.CreateAddonMessages({ safeApi = ns.CreateSafeApi(), identity = ns.CreateIdentity({ toString = tostring }), environment = { PauseReason = function() return nil end },
-        clock = ns.CreateClock(), log = { Trace = function() end }, questions = ns.CreateQuestionLimit({ identity = ns.CreateIdentity({ toString = tostring }), clock = ns.CreateClock() }) })
+        clock = ns.CreateClock(), log = SilentLog(), questions = ns.CreateQuestionLimit({ identity = ns.CreateIdentity({ toString = tostring }), clock = ns.CreateClock() }) })
     world.send = function() return 0 end; world.outbox = {}
     for i = 1, 20 do messages.Whisper("A B", "1\tRE\t" .. i) end; messages.Guild("1\tCALL\tx"); world:Advance(2)
     True(world.outbox[6].text:find("CALL", 1, true), "overtakes the others")
@@ -2022,18 +2056,17 @@ Test("guild: sharing off sends nothing; other guilds, broken saved data", functi
     world:Slash("/ghyper", "guild"); Click(world, "The Hunt"); True(Shows(world, "New Foe")); Equal(Count(Server(world).guilds["Blood Oath"].events), 1); NoErrors(world)
 end)
 
-Test("guild demo: works alone, saves and sends nothing", function()
+Test("guild tab: overview, The Hunt and leaderboard of a guild with history", function()
     for _, at in ipairs({ 1766150000, 1767225700, 1772323300 }) do -- also minutes after a month began
-        local world = New(function(w) w.now = at; w.units.player.realm = "Dawn" end)
-        world:Slash("/ghyper", "guild demo"); world:Advance(1)
-        for _, text in ipairs({ "Hunt Open", "MOST VENGEANCE POINTS", "GUILD VENDETTA", "Torvald Ironhand", "3,480", "Last Hour", "This is an example." }) do True(Shows(world, text), text) end
+        local world = Filled(false, function(w) w.now = at end)
+        world:Slash("/ghyper", "guild"); world:Advance(1)
+        for _, text in ipairs({ "Hunt Open", "MOST VENGEANCE POINTS", "GUILD VENDETTA", "Torvald Ironhand", "3,480", "Last Hour" }) do True(Shows(world, text), text) end
         local _, rules = Hovered(world, "|cfff0d394How Guild Points Work|r"); True(rules:find("+10 for killing a player from The Hunt", 1, true), rules)
         local _, page = Hovered(world, "Leaderboard"); True(page:find("race for guild points", 1, true), page)
         for _, entry in ipairs(world.overview.Top(10)) do True(entry.unlocked <= #world.ns.VengeanceRules.ACHIEVEMENTS, entry.name) end
         world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "overview") end
         Click(world, "The Hunt"); True(not Shows(world, "Hunt Open"), "only on the overview")
-        for _, text in ipairs({ "Vexa Gravewhisper", "Nominated by Corin Blackwell", "This is an example.", "Empty Slot", "YOUR NOMINATIONS THIS WEEK" }) do True(Shows(world, text), text) end
-        local sent = #world.outbox
+        for _, text in ipairs({ "Vexa Gravewhisper", "Nominated by Corin Blackwell", "Empty Slot", "YOUR NOMINATIONS THIS WEEK" }) do True(Shows(world, text), text) end
         Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills")); True(Shows(world, "Kills Helped")); True(not Shows(world, "Penalties")); Click(world, "Month:"); world:Advance(1)
         world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "leaderboard") end
         Click(world, "The Hunt"); local foe = Enemy("Practice"); Target(world, foe); True(not world:Button("Nominate Your Target")); world:Slash("/ghyper", "nominate"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1)
@@ -2042,8 +2075,6 @@ Test("guild demo: works alone, saves and sends nothing", function()
         Target(world, Enemy("Vexa", { realm = "Gravewhisper" })); True(world.env.GrudgeHyperTargetBadge.heading:GetText() == "THE HUNT")
         world:HoverAll(Frame(world))
         for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "guild tab") end
-        Click(world, "Close Example"); world:Advance(1); True(not Shows(world, "Vexa"))
-        Equal(Server(world).guilds, nil); Equal(#world.outbox, sent)
         for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
         NoErrors(world)
     end
@@ -2266,7 +2297,7 @@ end)
 
 Test("assistance: map pins follow the map and keep their size", function()
     local world = New(function(w)
-        w.units.player.guild = "Blood Oath"; w.place = { 10, 0.4, 0.5 }
+        w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 }
         local canvas = w.env.CreateFrame("Frame"); canvas:SetSize(1000, 500); canvas.GetEffectiveScale = function() return w.zoom or 1 end
         w.canvas, w.map = canvas, 10
         w.env.WorldMapFrame = { GetCanvas = function() return canvas end, GetMapID = function() return w.map end }
@@ -2276,12 +2307,13 @@ Test("assistance: map pins follow the map and keep their size", function()
         for _, overlay in ipairs(world.canvas.children) do for _, pin in ipairs(overlay.children) do if pin.shown then pins[#pins + 1] = pin end end end
         return pins
     end
-    world:Slash("/ghyper", "assist demo"); world:Advance(1); Equal(#Pins(), 1, "without a click"); for _, child in ipairs(Pins()[1].children) do True(child.kind ~= "FontString", "no text on the map") end
+    Fill(world); local at = math.floor(world.now); Hear(world, "Mira Dawnfield", "GUILD", "CALL", at, "Skarn Bloodeye", "HUNTER", 62, 1, "Duskwood", world.ns.AssistCall.PositionFields({ mapId = 10, x = 420, y = 520 }))
+    world:Advance(1); Equal(#Pins(), 1, "without a click"); for _, child in ipairs(Pins()[1].children) do True(child.kind ~= "FontString", "no text on the map") end
     local tip = world.env.GameTooltip; Pins()[1]:Run("OnEnter"); local before = TooltipText(world); True(before:find("[12][90]:%d%d left, right%-click to remove"), before); world:Advance(3); True(TooltipText(world) ~= before, "counts down"); Pins()[1]:Run("OnLeave"); before = TooltipText(world); world:Advance(3); Equal(TooltipText(world), before); True(not tip:IsShown()); Equal(Pins()[1]:GetWidth(), 22)
     -- Quick rings first, a calm one every 3.2 seconds later, quick ones again when the map is opened again.
     local function Rings() local on = 0; for _ = 1, 16 do for _, frame in ipairs(world.updated) do if frame.scripts.OnUpdate and frame:IsVisible() then frame.scripts.OnUpdate(frame, 0.2) end end; if Pins()[1].ring:IsShown() then on = on + 1 end end return on end
     local overlay = Pins()[1].parent; overlay:Hide(); overlay:Show(); Rings(); world:Advance(3); local calm = Rings(); True(calm >= 5 and calm <= 9, "calm: " .. calm); overlay:Hide(); overlay:Show(); world:Advance(1); local quick = Rings(); True(quick >= 12, "quick: " .. quick)
-    Click(world, "I'm Coming"); world:HoverAll(world.canvas); world:Advance(25); Equal(#Pins(), 2, "sighting"); world:HoverAll(world.canvas)
+    Click(world, "I'm Coming"); world:HoverAll(world.canvas); world:Advance(25); Hear(world, "Mira Dawnfield", "GUILD", "SEEN", "mira-dawnfield:" .. at, world.ns.AssistCall.PositionFields({ mapId = 10, x = 430, y = 500 })); world:Advance(1); Equal(#Pins(), 2, "sighting"); world:HoverAll(world.canvas)
     local x, scale; Pins()[1].SetPoint = function(_, _, _, _, value) x = value end; Pins()[1].SetScale = function(_, value) scale = value end
     world.zoom = 2; world:Advance(1); Equal(scale, 0.5); Equal(x, 840, "0.42 of 1000, in the pin's own scale")
     world.zoom = 1; world.map = 11; world:Advance(1); Equal(#Pins(), 0, "another map")
@@ -2294,24 +2326,16 @@ Test("assistance: map pins follow the map and keep their size", function()
     Pins()[1]:Run("OnMouseUp", "LeftButton"); Equal(#Pins(), 2); Pins()[1]:Run("OnMouseUp", "RightButton"); Equal(#Pins(), 1, "removed"); world:Advance(2); Equal(#Pins(), 1); world:Advance(1300); Equal(#Pins(), 0, "over"); NoErrors(world)
 end)
 
-Test("assistance demo: both sides alone, nothing is sent", function()
-    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end)
-    local sent = #world.outbox
-    local function Window() return world.env.GrudgeHyperAssistFrame end
-    local function Check() for _, label in ipairs(world:VisibleText(Window())) do CheckWording(label, "window") end end
-    world:Slash("/ghyper", "assist demo"); True(Window():IsVisible()); Check(); Click(world, "I'm Coming"); Check(); Click(world, "Ask to Join"); True(ChatHas(world, "the game would now contact Mira Dawnfield."))
-    Equal(#world.asked, 0); True(not world:Button("Set Marker"))
-    world:Slash("/ghyper", "assist"); world:Advance(2); world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "calls page") end
+Test("assistance: the history of rallies, and the texts of the card on both sides", function()
+    local world = Filled(); world:Slash("/ghyper", "assist")
     PickView(world, "Rally History"); for _, text in ipairs({ "Uzgar Splitskull", "Korzul Mudfist", "You |cffc4b28evs|r Skarn Bloodeye" }) do True(Shows(world, text), text) end
-    True(not Shows(world, "Mira Dawnfield |cffc4b28evs|r Skarn Bloodeye"), "still active"); world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "history") end; PickView(world, "Active Rallies")
-    Click(world, "Stop Helping"); world:Advance(1)
-    world:Slash("/ghyper", "assist death"); True(Window():IsVisible()); Click(world, "Rally Now"); world:Advance(6); True(ChatHas(world, "Torvald Ironhand is coming to help you.")); Check()
-    Click(world, "Invite Torvald"); Equal(#world.invited, 0); world:Advance(60); True(ChatHas(world, "Torvald Ironhand killed Skarn Bloodeye. Your rally is over.")); True(not Window().shown)
-    world:Slash("/ghyper", "assist death"); Click(world, "Hide"); True(not Window().shown)
-    world:Slash("/ghyper", "assist demo"); world:Slash("/ghyper", "guild demo"); world:Advance(30); Equal(#world.assist.Calls(), 0, "demo is over"); True(not Window().shown)
-    Equal(#world.outbox, sent); Equal(Server(world).guilds, nil)
-    for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
-    NoErrors(world)
+    world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "history") end; NoErrors(world)
+    local net = AssistNet(); local hero, jaina = net.worlds[1], net.worlds[2]
+    local function Check(i, where) True(net.Window(i), where); for _, label in ipairs(net.worlds[i]:VisibleText(net.worlds[i].env.GrudgeHyperAssistFrame)) do CheckWording(label, where) end end
+    net.KillPlayer(1, Enemy("Gank")); Check(1, "offer"); Click(hero, "Rally Now"); net.Step(3); Check(1, "caller"); Check(2, "asked")
+    Click(jaina, "I'm Coming"); net.Step(3); Check(2, "helper"); Check(1, "helped")
+    jaina:Slash("/ghyper", "assist"); jaina:Advance(1); jaina:HoverAll(Frame(jaina)); for _, label in ipairs(jaina:VisibleText(Frame(jaina))) do CheckWording(label, "calls page") end
+    net.Finish()
 end)
 
 -- Hero is the guild master, Jaina an officer.
@@ -2354,7 +2378,7 @@ Test("rewards: from the plan to the paid answer", function()
     for i = 1, 5 do Equal(net.worlds[i].rewards.PlanText(net.worlds[i].rewards.Plan(month)), "1st 50g, 2nd 30g, 3rd 10g"); Equal(net.worlds[i].rewards.Plan(net.Month(i)), nil) end
     True(ChatHas(thrall, "Guild rewards for " .. hero.ns.Theme.MonthName(month) .. ": 1st 50g, 2nd 30g, 3rd 10g.")); True(Shows(hero, "Saved: 1st 50g"))
     -- The month runs. The guild master is ranked, but cannot win. Rexxar has too few points.
-    net.Jump(hero.calendar.MonthStart(hero.now + 32 * 86400) - hero.now + 5 * 86400); Equal(net.Month(1), month)
+    net.Jump(Samples.MonthStart(hero.now + 32 * 86400) - hero.now + 5 * 86400); Equal(net.Month(1), month)
     net.Give("Hero Dawn", 6); net.Give("Jaina Frost", 5); net.Give("Thrall Stone", 4); net.Give("Rexxar Wild", 1)
     Equal(hero.rewards.ToApprove(), nil, "not over")
     hero.rewards.SetPlan(0, 0, 0); net.Step(8); Equal(thrall.rewards.PlanText(thrall.rewards.Plan(month)), "1st 50g, 2nd 30g, 3rd 10g", "the running month stays")
@@ -2467,7 +2491,7 @@ Test("rewards and moderation: broken saved data", function()
     local good = { by = "Cairne Hoof", month = month, playerKey = "thrall-stone", player = "Thrall Stone", reason = 1, at = 5 }
     local saved = { events = { x = { kind = "PLAN", author = "Hero Dawn", authorKey = "hero-dawn", time = math.floor(hero.now), number = 1, month = "nonsense" }, y = { kind = "BAN" } }, seen = 5, asked = "x", ownReports = { a = 1, b = { reason = 1 } },
         reports = { good = good, a = 1, b = {}, c = { reason = 77 }, d = { by = 5, month = month, playerKey = "x", player = "x", reason = 1, at = 1 }, e = { by = "x", month = "2020-01", playerKey = "x", player = "x", reason = 1, at = 1 } } }
-    Server(hero).guilds["Blood Oath"] = saved; hero.repo.SetDemo(nil); hero:Slash("/ghyper", "guild"); Click(hero, "Leaderboard"); Click(hero, "Reports"); hero:Advance(70)
+    Server(hero).guilds["Blood Oath"] = saved; hero:Slash("/ghyper", "guild"); Click(hero, "Leaderboard"); Click(hero, "Reports"); hero:Advance(70)
     Equal(hero.ns.Util.Count(saved.reports), 1); Equal(#hero.moderation.Reports(month)["thrall-stone"], 1); Equal(next(saved.ownReports), nil); Equal(next(saved.events), nil); Equal(type(saved.seen), "table"); Equal(type(saved.asked), "table"); True(store ~= saved)
     net.Finish()
 end)
@@ -2498,15 +2522,12 @@ Test("guild overview: the guild's own tabard replaces the crest, mirrored into a
         hero.env.GetGuildTabardFiles = broken; Bookmark(hero, "vengeance"); Bookmark(hero, "guild"); hero:Advance(1)
         Equal(#Pieces(hero), 0); True(Crest(hero), "crest without a whole tabard")
     end
-    hero.env.GetGuildTabardFiles = function() return 9001, 9002, 9003, 9004, 9005, 9006 end
-    local world = New(function(w) w.env.GetGuildTabardFiles = hero.env.GetGuildTabardFiles end); world:Slash("/ghyper", "guild demo"); world:Advance(1)
-    Equal(#Pieces(world), 0, "the example guild has no tabard"); True(Crest(world))
-    NoErrors(hero); NoErrors(world)
+    NoErrors(hero)
 end)
 
 Test("guild pages: Rewards and Manage open from the leaderboard and lead back to it", function()
-    local world = New(); world:Slash("/ghyper", "guild master"); world:Advance(1)
-    True(Shows(world, "PLAYERS"), "the example opens on Reports"); True(world:Button("Rewards")); True(world:Button("Reports"))
+    local world = Filled(true); world:Slash("/ghyper", "guild"); Click(world, "Leaderboard"); Click(world, "Reports")
+    True(Shows(world, "PLAYERS")); True(world:Button("Rewards")); True(world:Button("Reports"))
     Click(world, "Rewards"); True(Shows(world, "MONTHLY REWARDS")); True(not Shows(world, "PLAYERS"))
     local _, tip = Hovered(world, "Leaderboard"); True(tip:find("race for guild points", 1, true), tip)
     Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills")); True(not Shows(world, "MONTHLY REWARDS"))
@@ -2514,23 +2535,22 @@ Test("guild pages: Rewards and Manage open from the leaderboard and lead back to
         Click(world, page); True(not world:Button("Rewards"), page); True(not world:Button("Reports"), page)
     end
     Click(world, "Leaderboard"); Click(world, "Reports"); True(Shows(world, "PLAYERS")); Click(world, "Overview"); Click(world, "Leaderboard"); True(Shows(world, "Hunt Kills"))
-    world:Slash("/ghyper", "guild demo"); world:Advance(1); world:Slash("/ghyper", "guild demo"); world:Advance(1)
-    Click(world, "Leaderboard"); True(world:Button("Rewards")); True(not world:Button("Reports"), "only officers and the guild master")
+    NoErrors(world); world = Filled(); world:Slash("/ghyper", "guild"); Click(world, "Leaderboard"); True(world:Button("Rewards")); True(not world:Button("Reports"), "only officers and the guild master")
     NoErrors(world)
 end)
 
-Test("rewards demo: winner's and guild master's side alone, nothing is sent", function()
+Test("rewards and reports: the winner's and the guild master's side", function()
     for _, at in ipairs({ 1766150000, 1767225700, 1772323300 }) do
-        local world = New(function(w) w.now = at; w.units.player.realm = "Dawn" end); local sent = #world.outbox
+        local function At(w) w.now = at end; local world = Filled(false, At)
         local function Check() world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "guild tab") end end
         local function Confirm() local dialog = world.env.GrudgeHyperConfirmDialog; for _, label in ipairs(world:VisibleText(dialog)) do CheckWording(label, "dialog") end; dialog.accept:Click(); world:Advance(1) end
-        world:Slash("/ghyper", "guild demo"); world:Advance(1); local window = world.env.GrudgeHyperRewardFrame; True(window:IsVisible())
+        world:Slash("/ghyper", "guild"); world:Fire("PLAYER_ENTERING_WORLD"); world:Advance(15); local window = world.env.GrudgeHyperRewardFrame; True(window:IsVisible())
         for _, label in ipairs(world:VisibleText(window)) do CheckWording(label, "window") end
         Equal(Seal(world, "Leaderboard"), "1"); Click(world, "Leaderboard"); Equal(Seal(world, "Rewards"), "1"); Click(world, "Rewards"); Check(); Equal(#world.rewards.History(), 3); True(Shows(world, "You finished 2nd in")); True(not world:Button("Reports")); True(Shows(world, "1st 60g, 2nd 30g, 3rd 10g"))
         Click(world, "Yes, I Was Paid"); world:Advance(1); True(ChatHas(world, "Enjoy your reward!")); True(not window.shown); Equal(world.rewards.Question(), nil)
         Click(world, "Leaderboard"); Click(world, "Month:"); Click(world, world.ns.Theme.MonthName(world.calendar.MonthBefore(world.calendar.Month(at)))); Click(world, "Selene Ashwood"); Click(world, "Report:"); Click(world, "Something else"); Confirm(); True(ChatHas(world, "You reported Selene Ashwood."))
         -- The same guild, as its master.
-        world:Slash("/ghyper", "guild master"); world:Advance(1); Equal(Seal(world, "Leaderboard"), "2"); Equal(Seal(world, "Reports"), "1"); Equal(Seal(world, "Settings"), "1"); Check(); Click(world, "Mira Dawnfield"); Click(world, "Ban Player"); True(not world.env.GrudgeHyperChoiceDialog.accept:Click(), "no reports, so a reason first")
+        NoErrors(world); world = Filled(true, At); world:Slash("/ghyper", "guild"); world:Advance(1); Equal(Seal(world, "Leaderboard"), "2"); Click(world, "Leaderboard"); Equal(Seal(world, "Reports"), "1"); Click(world, "Reports"); Equal(Seal(world, "Settings"), "1"); Check(); Click(world, "Mira Dawnfield"); Click(world, "Ban Player"); True(not world.env.GrudgeHyperChoiceDialog.accept:Click(), "no reports, so a reason first")
         world.env.GrudgeHyperChoiceDialog:Hide(); Click(world, "Torvald Ironhand"); Check(); True(Shows(world, "2 open reports")); True(Shows(world, "2 reports"))
         True(Shows(world, "By Corin Blackwell, ")); True(Shows(world, "By Selene Ashwood, ")); True(Shows(world, "Kills arranged with the enemy"))
         Click(world, "Uzgar Splitskull"); Click(world, "Cancel Kill"); Confirm(); True(Shows(world, "Canceled")); Click(world, "Ban Player"); for _, label in ipairs(world:VisibleText(world.env.GrudgeHyperChoiceDialog)) do CheckWording(label, "ban dialog") end
@@ -2538,7 +2558,7 @@ Test("rewards demo: winner's and guild master's side alone, nothing is sent", fu
         Click(world, "Dismiss Reports"); world:Advance(1); Equal(Seal(world, "Reports"), nil); Equal(Seal(world, "Leaderboard"), "1")
         Click(world, "Settings"); Check(); Click(world, "Approve "); Confirm(); Equal(world.rewards.History()[1].name, "Mira Dawnfield"); Equal(world.rewards.History()[2].name, "Corin Blackwell"); Equal(world.rewards.History()[3].name, "Selene Ashwood"); True(Shows(world, "Nothing to approve"))
         world.env.GrudgeHyperRewardBox1:SetText("abc"); world.env.GrudgeHyperRewardBox2:SetText("25"); Click(world, "Save Rewards"); world:Advance(1); True(ChatHas(world, ": 2nd 25g, 3rd 10g."))
-        Click(world, "Rewards"); Check(); Click(world, "Close Example"); world:Advance(1); True(not world.repo.IsDemo()); Equal(#world.outbox, sent); Equal(Server(world).guilds, nil)
+        Click(world, "Rewards"); Check();
         for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
         NoErrors(world)
     end
@@ -2640,17 +2660,14 @@ Test("met guilds: looking around asks everybody nearby once", function()
     for _, world in ipairs(net.worlds) do NoErrors(world); for _, message in ipairs(world.chat) do CheckWording(message, "chat") end end
 end)
 
-Test("met guilds: finished calls are counted by every member, and the demo", function()
+Test("met guilds: finished calls are counted by every member, and the page with guilds", function()
     local net = AssistNet(); local foe = Enemy("Gank"); net.Call(foe); Click(net.worlds[2], "I'm Coming"); net.Step(3); net.Kill(2, foe); net.Step(15)
     for i = 1, 5 do local own = net.worlds[i].summaries.Own(); Equal(own.finished, 1); Equal(own.avenged, 1); Equal(own.active, 5) end
     net.Step(600); net.Call(Enemy("Other")); Click(net.worlds[1], "Cancel Call"); net.Step(5); Equal(net.worlds[3].summaries.Own().finished, 1, "canceled")
     net.Step(600); net.Call(Enemy("Third")); net.Step(1215); Equal(net.worlds[3].summaries.Own().finished, 2); Equal(net.worlds[3].summaries.Own().avenged, 1)
     net.Finish()
-    local world = New(function(w) w.units.player.realm = "Dawn" end); local sent = #world.outbox
-    world:Slash("/ghyper", "guild demo"); Click(world, "Guild Scout"); world:Advance(1); True(Shows(world, "Silver Vanguard"))
+    local world = Filled(); world:Slash("/ghyper", "guild"); Click(world, "Guild Scout"); world:Advance(1); True(Shows(world, "Silver Vanguard"))
     for _, name in ipairs({ "Silver Vanguard", "Ashen Covenant", "Northgate Wardens", "Last Light" }) do Click(world, name); world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "guilds page") end end
-    Click(world, "Silver Vanguard"); Click(world, "Whisper"); Equal(#world.whispers, 0); Click(world, "Look for Guilds Nearby"); True(ChatHas(world, "In a real list"))
-    Click(world, "Close Example"); world:Advance(1); True(Shows(world, "Find a Guild")); Equal(#world.outbox, sent); Equal(Server(world).encounteredGuilds and next(Server(world).encounteredGuilds), nil)
     for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
     NoErrors(world)
 end)
@@ -2806,7 +2823,7 @@ Test("edit mode: four groups with examples, dragged, saved, put back and heard",
     local cover = Hovered(world, "Needs Your Answer"); groups.Anchor("action").place = { 505, 700 }; cover:Run("OnDragStop"); Equal((groups.Place("action")), 0, "snaps to the middle")
     cover:Click("RightButton"); Equal(select(2, groups.Place("action")), -150, "put back"); Equal(DB(world).noticePlaces.action, nil); Equal(DB(world).noticePlaces.warning.x, -200)
     -- An alert that comes meanwhile is shown at the end.
-    world:Slash("/ghyper", "corpse"); Click(world, "Done"); True(Frame(world):IsVisible(), "back to the settings"); True(Listed(world, "CorpseFrame"):find("Skarn", 1, true)); Equal(Listed(world, "AssistFrame"), ""); True(not env.GrudgeHyperKillBanner:IsVisible())
+    world.toast.Show("Came meanwhile", "text"); Click(world, "Done"); True(Frame(world):IsVisible(), "back to the settings"); True(Listed(world, "Toast"):find("Came meanwhile", 1, true)); Equal(Listed(world, "AssistFrame"), ""); True(not env.GrudgeHyperKillBanner:IsVisible())
     world:Slash("/ghyper", "edit"); Click(world, "Reset All"); Equal(next(DB(world).noticePlaces), nil); env.GrudgeHyperEditMode:Hide(); Equal(Listed(world, "KindredFrame"), "", "Escape")
     DB(world).noticePlaces = { action = "x", banner = { x = "a" } }; Equal(select(2, groups.Place("action")), -150); Equal(select(2, groups.Place("banner")), -46); DB(world).noticePlaces = 5; groups.Place("banner")
     NoErrors(world)
@@ -2842,8 +2859,8 @@ Test("notifications: warnings below each other, achievements and banners one by 
     world:Advance(4); Equal(Popups(), "Title 3"); world:Advance(5); Equal(Popups(), "Title 4"); world:Advance(5); Equal(Popups(), "")
     for i = 1, 14 do world.toast.Show("Title " .. i, "text") end; Equal(env.GrudgeHyperToast11, nil, "not more than ten"); world:Advance(42); Equal(Popups(), "Title 10"); world:Advance(6); Equal(Popups(), "")
     -- Each banner is shown to its end before the next one.
-    world:Slash("/ghyper", "alerts"); local banner, seen = env.GrudgeHyperKillBanner, {}
-    for _ = 1, 100 do world:Advance(0.25); local title = banner:IsVisible() and banner.titleText:GetText(); if title and seen[#seen] ~= title then seen[#seen + 1] = title end; if title then seen[title] = (seen[title] or 0) + 1 end end
+    for _, name in ipairs({ "Ann", "Bob", "Cid" }) do Target(world, Enemy(name)); world:Slash("/grudge", "x"); HonorKill(world, name .. "-Razor") end; local banner, seen = env.GrudgeHyperKillBanner, {}
+    for _ = 1, 100 do world:Advance(0.25); local title = banner:IsVisible() and table.concat(world:VisibleText(banner), " "):match("(%a+)[ %-]Razor"); if title and seen[#seen] ~= title then seen[#seen + 1] = title end; if title then seen[title] = (seen[title] or 0) + 1 end end
     Equal(#seen, 3, table.concat(seen, ",")); for _, title in ipairs(seen) do True(seen[title] >= 12, title .. " " .. seen[title]) end; True(not banner:IsVisible()); world = New(); env = world.env
     local function Warn(caller, enemy) world.kindredWindow.Show({ caller = caller, enemy = enemy, class = "ROGUE", level = 60, others = 0, zone = "Duskwood", at = world.now }) end
     Warn("Mira Dawn", "Foe One"); world:Advance(2); Warn("Sel Ash", "Foe Two"); True(Listed(world, "KindredFrame"):find("Foe One", 1, true)); True(Listed(world, "KindredFrame2"):find("Foe Two", 1, true))
@@ -2851,11 +2868,12 @@ Test("notifications: warnings below each other, achievements and banners one by 
     world:Advance(25); Equal(Listed(world, "KindredFrame"), ""); Equal(Listed(world, "KindredFrame2"), ""); NoErrors(world)
 end)
 
-Test("notifications: many at once with one command, the offer to rally never waits", function()
-    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end); world:Slash("/ghyper", "alerts")
-    for _, name in ipairs({ "AssistFrame", "PactFrame", "RewardFrame", "AssistFrame2", "KindredFrame", "KindredFrame2", "NearbyFrame", "Toast", "KillBanner" }) do True(Listed(world, name) ~= "", name) end
-    Equal(Listed(world, "KillerFrame"), "", "a fifth answer waits"); True(Listed(world, "ActionNotices"):find("+1 more", 1, true)); Equal(Listed(world, "Toast2"), ""); Click(world, "Decline"); True(Listed(world, "KillerFrame") ~= "", "has room now")
-    Equal(#world.outbox, 0); world:Advance(70); NoErrors(world); world = New()
+Test("notifications: many different ones at once, the offer to rally never waits", function()
+    local world = Filled(); world:Fire("PLAYER_ENTERING_WORLD"); world:Advance(15); True(Listed(world, "RewardFrame") ~= "", "RewardFrame"); local at = math.floor(world.now)
+    for i, name in ipairs({ "Mira Dawnfield", "Torvald Ironhand", "Selene Ashwood", "Corin Blackwell" }) do Hear(world, name, "GUILD", "CALL", at, "Foe Number" .. ("abcd"):sub(i, i), "ROGUE", 60, 0, "Duskwood", world.ns.AssistCall.PositionFields({ mapId = 10, x = 400, y = 500 })) end; world:Advance(1)
+    for _, name in ipairs({ "AssistFrame", "AssistFrame2", "AssistFrame3" }) do True(Listed(world, name) ~= "", name) end
+    Equal(Listed(world, "AssistFrame4"), "", "a fifth answer waits"); True(Listed(world, "ActionNotices"):find("+1 more", 1, true)); Click(world, "Hide"); world:Advance(2); True(not Listed(world, "ActionNotices"):find("more", 1, true), "has room now")
+    NoErrors(world); world = New()
     local notice = world.notices.Create({ group = "action", label = "Test", frameName = "TestFrame", Sample = function() end }); local function Show(id, isFirst) notice.Show({ id = id, key = id, rgb = { 1, 1, 1 }, title = "Card " .. id, isFirst = isFirst }) end
     for i = 1, 5 do Show(i) end; True(Listed(world, "TestFrame4"):find("Card 4", 1, true)); Equal(Listed(world, "TestFrame5"), "", "waits"); True(Listed(world, "ActionNotices"):find("+1 more", 1, true)); Show(6, true); True(Listed(world, "TestFrame6"):find("Card 6", 1, true))
     notice.Hide(1); Equal(Listed(world, "TestFrame5"), "", "still full"); notice.Hide(6); True(Listed(world, "TestFrame5"):find("Card 5", 1, true), "gets its turn"); Equal(notice.Count(), 4); NoErrors(world)
@@ -2876,9 +2894,9 @@ end)
 
 Test("notifications: quiet in combat, stand-in sounds, mouse holds a card open", function()
     local world = New(); world.combat = true
-    world:Slash("/ghyper", "pact invitation"); True(not (world.env.GrudgeHyperPactFrame and world.env.GrudgeHyperPactFrame:IsVisible()), "waits"); Equal(#world.sounds, 0)
+    Hear(world, "Mira Dawnfield", "WHISPER", "PACTINV", "1-1", "M", 5, "PRIEST"); True(not (world.env.GrudgeHyperPactFrame and world.env.GrudgeHyperPactFrame:IsVisible()), "waits"); Equal(#world.sounds, 0)
     world.combat = false; world:Advance(3); True(world.env.GrudgeHyperPactFrame:IsVisible()); Equal(world.sounds[#world.sounds], "PactInvitation.ogg"); Click(world, "Decline")
-    world.combat = true; world:Slash("/ghyper", "kindred death"); world:Advance(1); local card = world.env.GrudgeHyperKindredFrame; True(card:IsVisible(), "urgent")
+    world.combat = true; world.kindredWindow.Show({ caller = "Mira Dawn", enemy = "Foe One", class = "ROGUE", level = 60, others = 0, zone = "Duskwood", at = world.now }); world:Advance(1); local card = world.env.GrudgeHyperKindredFrame; True(card:IsVisible(), "urgent")
     world.over = card; world:Advance(40); True(card:IsVisible(), "held open"); world.over = nil; world:Advance(21); True(not card:IsVisible())
     world.combat = false; world.env.PlaySoundFile = function() return false end; world.sounds = {}
     for id, sound in pairs(world.ns.ALERT_SOUNDS) do if sound.fallbackId then world.soundPlayer.Alert(id); Equal(world.sounds[#world.sounds], sound.kitKey == "PVP_ENTERQUEUE" and 8458 or sound.fallbackId) end end
@@ -2912,7 +2930,7 @@ Test("corpse: own sightings, reports of Kindred, distance and coming back to lif
     ann:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tKINSAW\tSly Shade\t10\t400\t500", "WHISPER", "Some Stranger", "", 0, 0, "", 0); Equal(Listed(ann, "CorpseFrame"), "")
     ann:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tKINSAW\tSly Shade\t10\t400\t500", "WHISPER", "Bob Frost", "", 0, 0, "", 0); True(Listed(ann, "CorpseFrame"):find("Sly Shade", 1, true))
     for _, widget in ipairs(ann.env.GrudgeHyperCorpseFrame.children) do if widget.label == "Close" then widget:Click() end end
-    net.Step(6); Equal(Listed(ann, "CorpseFrame"), "", "closed"); ann:Slash("/ghyper", "corpse"); True(Listed(ann, "CorpseFrame"):find("Skarn", 1, true)); net.Step(17); Equal(Listed(ann, "CorpseFrame"), "")
+    net.Step(6); Equal(Listed(ann, "CorpseFrame"), "", "closed");
     net.Finish()
 end)
 
@@ -2986,29 +3004,23 @@ Test("kindred: full list, strangers and nonsense", function()
     net.Finish()
 end)
 
-Test("kindred demo: works alone, saves and sends nothing", function()
+Test("kindred page: empty, filled and after a warning", function()
     local canvas
-    local world = New(function(w)
-        w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 }; w.map = 10
-        canvas = w.env.CreateFrame("Frame"); canvas:SetSize(1000, 600)
-        w.env.WorldMapFrame = { GetCanvas = function() return canvas end, GetMapID = function() return w.map end }
-    end)
-    local sent = #world.outbox
+    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end); local sent = #world.outbox
     world:Slash("/ghyper", "kindred"); world:Advance(1)
     for _, text in ipairs({ "KINDRED NEARBY", "0 of 15", "Nobody yet.", "No warnings yet." }) do True(Shows(world, text), text) end
-    Click(world, "Show an Example"); world:Advance(1)
-    for _, text in ipairs({ "Mira Dawnfield", "5 of 15", "was killed", "Vexa Gravewhisper", "Skarn Bloodeye", "This is an example." }) do True(Shows(world, text) or text == "Vexa Gravewhisper", text) end
-    Click(world, "Try a Warning"); world:Advance(1); local window = world.env.GrudgeHyperKindredFrame; True(window:IsVisible()); True(ChatHas(world, "(Demo)|r |cffff6655Kindred warning:|r"))
-    local text = table.concat(world:VisibleText(window), " / "); True(text:find("Mira Dawnfield Was Killed", 1, true) and text:find("Vexa Gravewhisper", 1, true), text)
-    local _, pin = Hovered(world, "Mira Dawnfield died here"); True(pin and pin:find("Killed by", 1, true), tostring(pin))
-    Click(world, "Dismiss"); True(not window:IsVisible()); world:Slash("/ghyper", "kindred death"); world:Advance(1); True(window:IsVisible())
-    world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "kindred") end
-    for _, label in ipairs(world:VisibleText(window)) do CheckWording(label, "window") end
-    Click(world, "Pact"); True(Shows(world, "WHAT A PACT IS")); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "pact") end; Click(world, "Kindred")
-    Click(world, "Close Example"); world:Advance(1); True(Shows(world, "Nobody yet.")); Equal(#world.outbox, sent)
-    for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
+    Click(world, "Pact"); True(Shows(world, "WHAT A PACT IS")); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, "pact") end
     world:Slash("/ghyper", "net offline"); world:Advance(3); Equal(#world.outbox, sent + 1); Equal(world.outbox[#world.outbox].target, "Nobody Nowhere"); True(ChatHas(world, "The game answered: "))
     NoErrors(world)
+    local net = KinNet(); local bob = net.worlds[2]; canvas = bob.env.CreateFrame("Frame"); canvas:SetSize(1000, 600)
+    bob.env.WorldMapFrame = { GetCanvas = function() return canvas end, GetMapID = function() return 10 end }
+    net.See(1, 2); net.Step(12); net.Die(1, GANK); local window = bob.env.GrudgeHyperKindredFrame; True(window:IsVisible())
+    local text = table.concat(bob:VisibleText(window), " / "); True(text:find("Ann Dawn Was Killed", 1, true) and text:find("Gank Razor", 1, true), text); CheckWording(text, "window")
+    bob:Slash("/ghyper", "kindred"); bob:Advance(1); for _, shown in ipairs({ "Ann Dawn", "1 of 15", "was killed" }) do True(Shows(bob, shown), shown) end
+    local _, pin = Hovered(bob, "Ann Dawn died here"); True(pin and pin:find("Killed by", 1, true), tostring(pin))
+    bob:HoverAll(Frame(bob)); for _, label in ipairs(bob:VisibleText(Frame(bob))) do CheckWording(label, "kindred") end
+    Click(bob, "Dismiss"); True(not window:IsVisible()); for _, message in ipairs(bob.chat) do CheckWording(message, "chat") end
+    net.Finish()
 end)
 
 -- Pacts: everybody is on map 10, nobody has a guild, and Kindred is off so that only pact messages count.
@@ -3228,31 +3240,23 @@ Test("pact: nonsense and strangers change nothing", function()
     net.Relog(1); net.Step(60); Equal(net.Roster(1), before); net.Same(1, 2, 3); NoErrors(net.worlds[1]); net.Finish()
 end)
 
-Test("pact demo: every page works alone, saves and sends nothing", function()
-    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end); DB(world).config.shareKindred = false
-    local sent = #world.outbox
+Test("pact pages: targets, slots and members", function()
+    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end)
     local function Read(where) world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, where) end end
-    world:Slash("/ghyper", "pact"); Read("start"); Click(world, "Show an Example"); world:Advance(1)
-    for _, text in ipairs({ "Vexa Gravewhisper", "Received by 6 of 6", "Received by 4 of 6", "Skarn Bloodeye", "Nominated by Mira Dawnfield", "Uzgar Splitskull", "9h left", "This is an example." }) do True(Shows(world, text), text) end
+    world:Slash("/ghyper", "pact"); Read("start"); Fill(world); world:Slash("/ghyper", "pact"); world:Advance(1)
+    for _, text in ipairs({ "Vexa Gravewhisper", "Received by 6 of 6", "Received by 4 of 6", "Skarn Bloodeye", "Nominated by Mira Dawnfield", "Uzgar Splitskull", "8h left" }) do True(Shows(world, text), text) end
     Read("targets"); Target(world, Enemy("Practice")); world:Slash("/grudge", "x"); Click(world, "Empty Slot")
     True(Shows(world, "YOUR GRUDGES"), "a slot opens the Grudge List"); True(not world:Button("Name Target"), "the targeted player is not taken")
-    Click(world, "Practice"); Click(world, "Pact Target"); Pick(world, "Kills low levels"); Click(world, "Name Target"); world:Advance(8); True(Shows(world, "Practice")); True(Shows(world, "Received by 4 of 6")); Equal(world.env.GrudgeHyperTargetBadge.heading:GetText(), "PACT TARGET")
+    Click(world, "Practice"); Click(world, "Pact Target"); Pick(world, "Kills low levels"); Click(world, "Name Target"); world:Advance(1); True(Shows(world, "Practice")); Equal(world.env.GrudgeHyperTargetBadge.heading:GetText(), "PACT TARGET")
     local slot = Hovered(world, "Vexa Gravewhisper"); True(not slot.remove:IsShown()); world.over = slot; slot:Run("OnEnter"); True(slot.remove:IsShown(), "X on hover"); world.over = nil; slot:Run("OnLeave"); True(not slot.remove:IsShown())
     Click(world, "Vexa Gravewhisper"); Click(world, "Continue"); Pick(world, "Attacks with a group"); Click(world, "Save"); Equal(world.pactTargets.Find("Vexa Gravewhisper").reason, "Attacks with a group")
-    world:Slash("/ghyper", "pact sighting"); True(ChatHas(world, "Pact sighting:")); world:Advance(1); Equal(#world.pactTargets.Pins(), 1)
     HonorKill(world, "Practice-Razor"); world:Advance(1); Equal(world.env.GrudgeHyperKillBanner.titleText:GetText(), "PACT TARGET SLAIN"); True(ChatHas(world, "You killed Practice Razor"))
     Click(world, "Members"); Read("members"); for _, text in ipairs({ "Selene Ashwood", "Co-founder", "7 of 15 places taken" }) do True(Shows(world, text), text) end
     Click(world, "Selene Ashwood"); Click(world, "Make Co-founder"); Pick(world, "Torvald Ironhand"); Click(world, "Promote"); world:Advance(1); Equal(world.pact.Member("selene-ashwood").role, "C"); Equal(world.pact.Member("torvald-ironhand").role, "M")
     Click(world, "Selene Ashwood"); Click(world, "Remove"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1); True(not world.pact.Member("selene-ashwood"))
-    -- Invited players join with a class, whether it was known or only the name was typed.
-    world.pact.Invite("Nina Frostleaf", "DRUID"); world.pact.Invite("Oren Typed"); world:Advance(6); Equal(world.pact.Member("nina-frostleaf").class, "DRUID"); True(world.ns.Icons.ApplyClass(world.env.UIParent:CreateTexture(), world.pact.Member("oren-typed").class), "class icon")
-    world:Slash("/ghyper", "pact rally demo"); world:Advance(1); Read("rally"); True(Shows(world, "Mira Dawnfield")); Click(world, "I'm Coming"); world:Advance(2)
-    world:Slash("/ghyper", "pact death"); world:Advance(1); True(world.env.GrudgeHyperAssistFrame:IsVisible()); Click(world, "Rally Now"); world:Advance(70); True(ChatHas(world, "Torvald Ironhand killed"))
-    world:Slash("/ghyper", "pact found"); True(Shows(world, "Asked...")); world:Advance(6); True(Shows(world, "Members")); Equal(#world.pact.Members(), 3)
-    Click(world, "Members"); Click(world, "Disband Pact"); world.env.GrudgeHyperConfirmDialog.accept:Click(); world:Advance(1); True(not world.pact.Has()); Click(world, "Close Example")
-    world:Slash("/ghyper", "pact invitation"); True(world.env.GrudgeHyperPactFrame:IsVisible()); for _, label in ipairs(world:VisibleText(world.env.GrudgeHyperPactFrame)) do CheckWording(label, "invitation") end; Click(world, "Accept"); True(not world.env.GrudgeHyperPactFrame:IsVisible())
+    Click(world, "Members"); Click(world, "Disband Pact"); world.env.GrudgeHyperConfirmDialog.accept:Click(); True(ChatHas(world, "No co-founder is online."))
     for _, message in ipairs(world.chat) do CheckWording(message, "chat") end
-    Equal(#world.outbox, sent); Equal(Server(world).pacts, nil); NoErrors(world)
+    NoErrors(world)
 end)
 
 Test("pact name: only members learn it", function()
@@ -3311,17 +3315,32 @@ Test("kindred: menu, profiles and the place of a death", function()
     for _, world in ipairs(net.worlds) do NoErrors(world) end
 end)
 
-Test("bloodbound overview: empty, example, real pact", function()
+Test("bloodbound overview: empty, with history, a new pact", function()
     local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end); local sent = #world.outbox
     local function Read(where) world:HoverAll(Frame(world)); for _, label in ipairs(world:VisibleText(Frame(world))) do CheckWording(label, where) end end
     world:Slash("/ghyper", "bloodbound"); world:Advance(1)
     for _, text in ipairs({ "BLOODBOUND", "NO PACT YET", "No pact yet", "Quiet so far.", "|cffa3e6350|r Kindred nearby, |cffcfa6ff0|r pact members online" }) do True(Shows(world, text), text) end
-    Read("empty"); Click(world, "Show an Example"); world:Advance(1)
-    for _, text in ipairs({ "Founder", "7 members", "5/7", "Vexa Gravewhisper", "Uzgar Splitskull", "was killed", "The Last Lantern", "2 of 5 used", "2 in 30 days", "2 of 3 answered (67%)", "4 of 6 members have all your targets", "This is an example." }) do True(Shows(world, text), text) end
-    Read("example"); local card = Hovered(world, "Pact Targets"); True(card); card:Run("OnMouseUp", "LeftButton"); world:Advance(1); True(Shows(world, "ON COOLDOWN"))
-    Click(world, "Overview"); world:Advance(1); Click(world, "Close Example"); world:Advance(1); True(Shows(world, "NO PACT YET")); Equal(#world.outbox, sent); NoErrors(world)
+    Read("empty"); Equal(#world.outbox, sent); Fill(world); world:Slash("/ghyper", "bloodbound"); world:Advance(1)
+    for _, text in ipairs({ "Founder", "7 members", "1/7", "Vexa Gravewhisper", "Uzgar Splitskull", "The Last Lantern", "2 of 5 used", "2 in 30 days", "2 of 3 answered (67%)", "4 of 6 members have all your targets" }) do True(Shows(world, text), text) end
+    Read("pact"); local card = Hovered(world, "Pact Targets"); True(card); card:Run("OnMouseUp", "LeftButton"); world:Advance(1); True(Shows(world, "ON COOLDOWN")); NoErrors(world)
     local net = PactNet(); net.Found(); net.Name(1, "Gank Razor", ""); net.Step(5); local ann = net.worlds[1]; ann:Slash("/ghyper", "bloodbound"); ann:Advance(1)
-    True(Shows(ann, "3/3")); True(Shows(ann, "Everybody has your targets")); True(not ann:Button("Show an Example")); HonorKill(net.worlds[2], "Gank-Razor"); net.Step(5); True(Shows(ann, "Bob Frost killed Gank Razor")); True(Shows(ann, "Kindred Off")); net.Finish()
+    True(Shows(ann, "3/3")); True(Shows(ann, "Everybody has your targets")); HonorKill(net.worlds[2], "Gank-Razor"); net.Step(5); True(Shows(ann, "Bob Frost killed Gank Razor")); True(Shows(ann, "Kindred Off")); net.Finish()
+end)
+
+Test("no examples: made-up guilds, pacts and rallies are gone, the previews of the settings save nothing", function()
+    local world = New(function(w) w.units.player.realm = "Dawn"; w.place = { 10, 0.4, 0.5 } end); local sent = #world.outbox
+    for _, command in ipairs({ "guild demo", "guild master", "assist demo", "assist death", "kills demo", "kindred demo", "kindred death", "bloodbound demo", "pact demo", "pact rally demo", "pact death",
+        "pact found", "pact invitation", "pact sighting", "alerts", "corpse", "killer" }) do
+        world:Slash("/ghyper", command); world:Advance(2)
+        for _, name in ipairs({ "AssistFrame", "PactFrame", "RewardFrame", "KillerFrame", "Toast", "KindredFrame", "NearbyFrame", "CorpseFrame" }) do Equal(Listed(world, name), "", command) end
+    end
+    True(not world.pact.Has())
+    for _, command in ipairs({ "", "guild", "assist", "kills", "deaths", "bloodbound", "kindred", "pact", "pact rally" }) do
+        world:Slash("/ghyper", command); if Frame(world):IsVisible() then for _, text in ipairs(world:VisibleText(Frame(world))) do True(not text:lower():find("example", 1, true), command .. ": " .. text) end end
+    end
+    local before = Count(Server(world).grudgeList or {})
+    for _, command in ipairs({ "banner", "badge", "nearby", "edit" }) do world:Slash("/ghyper", command); world:Advance(1) end; Click(world, "Done")
+    Equal(Count(Server(world).grudgeList or {}), before); Equal(#(Server(world).kills or {}), 0); Equal(Server(world).guilds, nil); Equal(Server(world).pacts, nil); Equal(#world.outbox, sent); NoErrors(world)
 end)
 
 -- Translations --------------------------------------------------------------------------------------
@@ -3400,15 +3419,19 @@ for id, forms in pairs(LANGUAGES) do
         end
         for english in pairs(texts) do True(source[english], "not used any more: " .. english) end
     end)
-    Test("language " .. id .. ": pages, examples and notices", function()
+    Test("language " .. id .. ": pages, previews and notices", function()
         local world = InLanguage(id); local L = world.ns.L; Equal(world.ns.language, id)
         local function Open(label) Click(world, L(label)); world:Advance(1); world:HoverAll(Frame(world)) end
         Die(world, { { sourceName = "Gank-Razor", amount = 900, spellName = "Ambush" } }); HonorKill(world, "Gank-Razor"); world:Advance(5)
         world:Slash("/ghyper", "vh"); for _, page in ipairs({ "Blood Debts", "Hall of Nemeses", "Achievements", "Chronicle", "Overview" }) do Open(page) end
         world:Slash("/ghyper", "history"); for _, page in ipairs({ "Death Recaps", "Kill Recaps", "Encounters" }) do Open(page) end
-        for _, command in ipairs({ "guild demo", "guild master", "pact demo", "bloodbound demo", "kindred demo", "kills demo", "assist demo", "alerts", "nearby", "corpse", "killer", "banner", "badge", "edit", "help", "stats", "vp", "language" }) do
-            world:Slash("/ghyper", command); world:Advance(3)
+        for _, command in ipairs({ "nearby", "banner", "badge", "edit", "help", "stats", "vp", "language" }) do world:Slash("/ghyper", command); world:Advance(3) end
+        for _, isMaster in ipairs({ false, true }) do
+            Fill(world, isMaster); world:Slash("/ghyper", "guild"); for _, page in ipairs({ "The Hunt", "Rally", "Guild Scout", "Overview", "Leaderboard" }) do Open(page) end
+            if isMaster then Open("Reports"); Open("Settings") else Open("Rewards") end
         end
+        for _, command in ipairs({ "bloodbound", "kindred", "pact", "pact rally", "kills" }) do world:Slash("/ghyper", command); world:Advance(1); world:HoverAll(Frame(world)) end
+        world:Slash("/ghyper", "pact"); Open("Members")
         True(ChatHas(world, L("Commands:")), "help is translated"); True(L("Commands:") ~= "Commands:")
         Bookmark(world, "config"); for _, page in ipairs({ "Notifications", "Saved Data", "About", "General" }) do Open(page) end
         NoErrors(world)
@@ -3436,6 +3459,274 @@ Test("language choice: follows the game, the user decides, asks before the reloa
     world.env.ReloadUI = function() reloads = reloads + 1; Equal(DB(world).config.language, "ruRU", "saved first"); True(world:Button("Reload Now"), "the dialog is still open") end; Click(world, "Reload Now")
     Equal(reloads, 1); Equal(DB(world).config.language, "ruRU")
     local body = world.env.GrudgeHyperConfirmDialog.body; True(not body:GetText():find("Type /reload", 1, true)); world:Advance(2); True(body:GetText():find("Type /reload", 1, true), "the game did not reload"); NoErrors(world)
+end)
+
+-- Log Recorder ---------------------------------------------------------------------------------------
+
+local function StartRecording(world, note)
+    world:Slash("/ghyper", "record"); world.env.GrudgeHyperRecorderNote:SetText(note or ""); Click(world, "Start Recording")
+end
+local function Has(text, part) True(text:find(part, 1, true), "not in the log: " .. part) end
+local function HasNot(text, part) True(not text:find(part, 1, true), "should not be in the log: " .. part) end
+
+Test("log recorder: from the first click to the copied text, without names, notes and IDs", function()
+    local world = New()
+    world:Slash("/ghyper", ""); Bookmark(world, "config"); Click(world, "About"); Click(world, "Log Recorder")
+    local window, note = world.env.GrudgeHyperRecorderFrame, world.env.GrudgeHyperRecorderNote
+    True(window:IsVisible()); note:SetText("Kills are not counted"); Click(world, "Start Recording"); True(not window:IsVisible())
+    local bar = world.env.GrudgeHyperRecorderBar; True(bar:IsVisible()); Equal(world.recorder.Status(), "recording")
+    Target(world, Enemy("Stabby")); Die(world, { { sourceName = "Stabby-Razor", spellName = "Ambush", amount = 900 }, { sourceName = "Dire Wolf", amount = 100 } })
+    HonorKill(world, "Stabby Razor"); world:Fire("CHAT_MSG_COMBAT_HOSTILE_DEATH", "You have slain Stabby Razor!")
+    world:Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "Secretperson falls and you are glad")
+    world:Slash("/grudge", "my private words"); world:Slash("/ghyper", "my mistyped secret"); world:Advance(65)
+    local shown = table.concat(world:VisibleText(bar), " "); Has(shown, "1:0"); Has(shown, "of 2000 lines")
+    Click(world, "Stop"); True(not bar:IsVisible()); True(window:IsVisible()); Has(table.concat(world:VisibleText(window), " "), "Your Recording")
+    local edit = world.env.GrudgeHyperRecorderText; local text = edit:GetText(); Equal(text, world.recorder.Text())
+    Has(text, "GrudgeHyper " .. world.ns.VERSION); Has(text, "Testing: Kills are not counted"); Has(text, "Who is who:")
+    Has(text, "Enemy 1: first name and surname, on the Grudge List"); Has(text, "situation at the start"); Has(text, "situation at the end")
+    Has(text, "death recorded: candidates=1 recapConfirmed=1"); Has(text, "recap source of 2 words"); Has(text, "kill recorded: stored as Enemy 1")
+    Has(text, "duplicate of the kill of Enemy 1"); Has(text, "honor message without a victim: ? ? ? ? ? ?"); Has(text, "game's own text: %s dies")
+    Has(text, 'chat: Enemy 1 is now on your Grudge List: "<text>"'); Has(text, "command: /ghyper <unknown>"); Has(text, "guild rally: not offered after this death: not in a guild or pact")
+    for _, secret in ipairs({ "Stabby", "Razor", "Hero", "Secretperson", "private", "mistyped", "Dire", "Player-1", "\1", "\2", "|c" }) do HasNot(text, secret) end
+    edit.shownText = "changed"; edit:Run("OnTextChanged", true); Equal(edit:GetText(), text, "only for copying"); Click(world, "Select All")
+    for _, label in ipairs(world:VisibleText(window)) do CheckWording(label, "log recorder") end
+    Click(world, "Record Again"); True(world.env.GrudgeHyperRecorderNote:IsVisible()); Equal(world.recorder.Status(), "done", "the old one stays until the next begins")
+    world:Slash("/ghyper", "record"); Click(world, "Delete"); Equal(world.recorder.Status(), "off"); Equal(DB(world).recording, nil); True(note:IsVisible())
+    Click(world, "Copy Recent Log"); Has(edit:GetText(), "Recent log"); Has(edit:GetText(), "kill recorded: stored as Enemy 1"); HasNot(edit:GetText(), "Stabby"); Click(world, "Back"); True(note:IsVisible())
+    -- The user's own chat still tells the names.
+    Has(table.concat(world.log.Lines(), "\n"), "stored as Stabby"); world:Slash("/ghyper", "log"); for _, message in ipairs(world.chat) do HasNot(message, "\1") end
+    NoErrors(world)
+end)
+
+Test("log recorder: limits, reload, end by itself, deleted after a day", function()
+    local world = New(); StartRecording(world); local saved = DB(world).recording
+    for i = 1, 2100 do world.log.Trace("line %d", i) end
+    Equal(#saved.lines, 2000); True(saved.lines[2000]:find("line 2100", 1, true)); True(saved.dropped > 100); Equal(#world.log.Recent(), 300)
+    for _ = 1, 5 do world.log.Trace("again") end; Equal(#saved.lines, 2000); True(saved.lines[2000]:find("again (x5)", 1, true)); True(saved.lines[1999]:find("line 2100", 1, true), "one line for repeats")
+    world.recorder.Stop(); world:Slash("/ghyper", "record"); local text = world.recorder.Text(); Has(text, "older ones dropped")
+    local edit, parts = world.env.GrudgeHyperRecorderText, {}
+    True(#text > 40000); parts[1] = edit:GetText(); True(#parts[1] <= 40000); True(parts[1]:find("\n$"), "whole lines")
+    while world.env.GrudgeHyperRecorderFrame.pager.next:Click() do parts[#parts + 1] = edit:GetText() end
+    Equal(table.concat(parts), text, "all pages together")
+
+    local function Relog(old, seconds) return New(function(w) w.now, w.env.GrudgeHyperDB = old.now + (seconds or 0), DB(old) end) end
+    world = New(); StartRecording(world, "reload"); world:Advance(60); world = Relog(world, 20)
+    Equal(world.recorder.Status(), "recording"); True(world.env.GrudgeHyperRecorderBar:IsVisible()); world.log.Trace("after the reload"); Has(world.recorder.Text(), "the interface was loaded again"); Has(world.recorder.Text(), "after the reload")
+    world:Advance(1690); Equal(world.recorder.Status(), "recording"); world:Advance(40); Equal(world.recorder.Status(), "done"); True(ChatHas(world, "stopped after 30 minutes"))
+    True(not world.env.GrudgeHyperRecorderBar:IsVisible()); local count = #DB(world).recording.lines; world.log.Trace("too late"); Equal(#DB(world).recording.lines, count)
+    world = Relog(world, 80000); Equal(world.recorder.Status(), "done"); world = Relog(world, 7000); Equal(world.recorder.Status(), "off"); Equal(DB(world).recording, nil)
+    world = New(); StartRecording(world); world = Relog(world, 4000); Equal(world.recorder.Status(), "done", "forgotten"); Has(world.recorder.Text(), "30:00 minutes")
+    world = New(); StartRecording(world); world = Relog(world, 90000 + 1800); Equal(world.recorder.Status(), "off")
+    for _, broken in ipairs({ 5, {}, { lines = {} }, { startedAt = 5 } }) do
+        world = New(function(w) w.env.GrudgeHyperDB = { schema = 2, recording = broken } end); Equal(world.recorder.Status(), "off"); world:Slash("/ghyper", "record"); NoErrors(world)
+    end
+    world = New(); StartRecording(world); world:Slash("/ghyper", "purgeall confirm"); Equal(world.recorder.Status(), "off"); True(not world.env.GrudgeHyperRecorderBar:IsVisible())
+    world.log.Trace("nowhere"); NoErrors(world)
+end)
+
+Test("log recorder: errors of timers and buttons, blocked actions, sounds the game doesn't play", function()
+    local world = New(function(w)
+        w.env.debugstack = function() return "File.lua:12: in function A\n  File.lua:20: in function B\n" end
+        -- The client's version passes values on.
+        w.env.xpcall = function(fn, handler, ...) local values, count = { ... }, select("#", ...); return xpcall(function() return fn(unpack(values, 1, count)) end, handler) end
+    end); StartRecording(world)
+    local clock = world.ns.CreateClock(); clock.OnError(function(err) world.log.ReportError("Timer", err) end)
+    clock.After(1, function() error("timer broke for Stabby Razor") end); world:Advance(2)
+    local widgets = world.ns.CreateWidgets({ log = world.log }); widgets.CreateButton(world.env.UIParent, 50, world.ns.L("Stop"), function() error("button broke") end):Click()
+    Equal(#world.errors, 2, "error addons still see them"); True(world.errors[1]:find("timer broke", 1, true))
+    world:Fire("ADDON_ACTION_FORBIDDEN", "GrudgeHyper", "Reload()"); world:Fire("ADDON_ACTION_BLOCKED", "OtherAddon", "Something()")
+    world.env.PlaySoundFile = function() return false end; world.soundPlayer.Play()
+    Target(world, Enemy("Stabby")); Target(world, Enemy("Vexa", { realm = "Grave" })); world:Slash("/ghyper", "nearby"); for i = 1, 2 do world.toast.Show("Title " .. i, "text", nil, "achievement") end; world:Advance(3); world.recorder.Stop()
+    local text = world.recorder.Text()
+    Has(text, "ERROR Timer: "); Has(text, "timer broke for Enemy 1"); Has(text, "click: Stop"); Has(text, "ERROR Button: "); Has(text, "at File.lua:12: in function A < File.lua:20")
+    Has(text, "ADDON_ACTION_FORBIDDEN: the game refused Reload()"); HasNot(text, "Something()"); Has(text, "sound SOUND_MARKED_1: the game did not play it"); HasNot(text, "Stabby"); HasNot(text, "Vexa")
+    Has(text, "waits for a free place"); Has(text, "alert NearbyFrame: shown")
+end)
+
+Test("log recorder: names in every spelling and alphabet, and English lines in every language", function()
+    local ns = New().ns; local identity = ns.CreateIdentity({ toString = ns.CreateSafeApi().ToString })
+    local mask = ns.CreateNameMask({ identity = identity, ownName = "Hero Dawn", known = { identity.Canonical("Vexa Grave"), identity.Canonical("Жан Мороз"), identity.Canonical("Élodie Noir"), "ab" },
+        isEnemy = function(key) return key:find("vexa", 1, true) ~= nil end, relations = function() return { "known" } end })
+    local function Mark(name) return ns.NameMask.Mark(name) end
+    Equal(mask.Apply(Mark("Vexa Grave") .. " and " .. Mark("Vexa-Grave") .. ", " .. Mark("Vexa") .. ", " .. Mark("Hero Dawn")), "Enemy 1 and Enemy 1, Enemy 1 (first name only), You")
+    Equal(mask.Apply(Mark("Bob Frost") .. " " .. Mark("Bob Stone")), "Player 1 Player 2")
+    Equal(mask.Apply("error: Vexa Grave, Vexa-Grave, Жан Мороз! Élodie-Noir; Hero"), "error: Enemy 1, Enemy 1, Player 3! Player 4; You (first name only)"); Equal(mask.Apply("grave ab hero in vexation"), "grave ab hero in vexation")
+    Equal(mask.Apply("Player-1234-00AB12CD |cffffffffx|r"), "<player ID> /cffffffffx/r")
+    Has(table.concat(mask.Legend(), "\n"), "Player 3: first name and surname, with letters outside of English, known")
+    for _, language in ipairs({ "deDE", "frFR", "esES", "ptBR", "ruRU", "koKR" }) do
+        local world = New(function(w) w.env.GetLocale = function() return language end end); world.recorder.Start("")
+        Target(world, Enemy("Stabby")); Die(world, { { sourceName = "Stabby-Razor", spellName = "Ambush", amount = 900 } }); world:Slash("/grudge", "Geheimnis"); world.pvp.battleground = true; world:Fire("PVP_MATCH_ACTIVE")
+        world.recorder.Stop(); local text = world.recorder.Text()
+        Has(text, "Language: " .. language); Has(text, 'chat: Enemy 1 is now on your Grudge List: "<text>"'); Has(text, "PAUSED - battleground or arena"); Has(text, "chat: Death logged. 1 suspect, 1 named by the death recap. Lifetime deaths: 1.")
+        Has(text, "alert KillerFrame: shown, Add to Your Grudge List?"); HasNot(text, "Stabby"); HasNot(text, "Geheimnis"); True(not text:find("[\128-\255]"), language .. " in the log"); NoErrors(world)
+    end
+end)
+
+Test("log recorder: both sides of a rally, and why a call was ignored", function()
+    local net = AssistNet(); local hero, jaina = net.worlds[1], net.worlds[2]
+    for _, world in ipairs(net.worlds) do world.recorder.Start("") end
+    net.Call(Enemy("Gank")); Click(jaina, "I'm Coming"); net.Step(3); hero.assist.Cancel(); net.Step(3)
+    local own, other = hero.recorder.Text(), jaina.recorder.Text()
+    Has(own, "guild rally: offered after this death: killer=Enemy 1"); Has(own, "guild rally: You calls for help against Enemy 1 in Duskwood"); Has(own, "players who should receive it=4"); Has(own, "sent CALL to the guild")
+    Has(other, "received CALL from Player"); Has(other, "alert AssistFrame: shown, Player"); Has(other, "sound SOUND_RALLY: playing"); Has(other, "sent HELP to the guild"); Has(other, "canceled, own part=helping")
+    local store = net.Store(2); store.calledAt["hero-dawn"] = jaina.now - 60
+    hero.assist.DismissOffer(); net.Store(1).calledAt = {}; net.KillPlayer(1, Enemy("Gank")); hero.assist.CallForHelp(); net.Step(3)
+    Has(jaina.recorder.Text(), "was ignored: the last one of this player was"); jaina:Fire("CHAT_MSG_ADDON", "GrudgeHyper", "1\tNEWKIND\tsecretfield", "GUILD", "Hero Dawn", "", 0, 0, "", 0)
+    Has(jaina.recorder.Text(), "received NEWKIND from Player"); Has(jaina.recorder.Text(), "ignored, unknown kind"); HasNot(jaina.recorder.Text(), "secretfield")
+    for _, world in ipairs(net.worlds) do
+        local text = world.recorder.Text(); for _, name in ipairs({ "Hero", "Jaina", "Gank", "Razor", "Dawn" }) do HasNot(text, name) end
+        NoErrors(world)
+    end
+end)
+
+-- Speed, patch 1.60.2, zones and races ------------------------------------------------------------------
+
+-- A world of a player with this many saved records.
+local function Veteran(deathCount, grudgeCount, tallyCount)
+    local world = New(); local server, now = Server(world), world.env.time()
+    for i = 1, deathCount do
+        local recap, players = {}, {}
+        for k = 1, 5 do recap[k] = { sourceName = "Foe" .. (i + k) % 60 .. " Surname", spellName = "Hit", amount = k } end
+        for k = 1, 2 do local name = "Foe" .. (i + k) % 60; players[k] = { key = name:lower() .. "-surname", displayKey = name .. "-Surname", name = name, realm = "Surname", class = "ROGUE", recapConfirmed = true, sources = {}, lastSeen = now - i } end
+        server.deaths[i] = { id = "d" .. i, timestamp = now - 1000 - i, players = players, recapEvents = recap, vhProcessed = true, zone = "Duskwood" }
+    end
+    for i = 1, tallyCount do local key = "foe" .. i .. "-surname"; server.playerTallies[key] = { key = key, name = "Foe" .. i, realm = "Surname", kills = 1, deaths = 1 } end
+    for i = 1, grudgeCount do local key = "foe" .. i .. "-surname"; server.grudgeList[key] = { key = key, name = "Foe" .. i, realm = "Surname", notes = {}, addedAt = now } end
+    return world
+end
+
+-- Counts function calls instead of seconds, so the result is the same on every computer.
+local function Calls(fn)
+    local count = 0
+    debug.sethook(function() count = count + 1 end, "c"); fn(); debug.sethook()
+    return count
+end
+
+Test("speed: long lists cost hardly more than short ones", function()
+    local function Measure(...)
+        local world, cost = Veteran(...), {}
+        local function Meet(i) world.units.nameplate1 = Enemy("Plate" .. i, { realm = "Seen" }); world:Fire("NAME_PLATE_UNIT_ADDED", "nameplate1") end
+        Meet(1); world:Slash("/ghyper", ""); Bookmark(world, "vengeance"); Bookmark(world, "history"); Bookmark(world, "config") -- the first time prepares the lists
+        cost.enemy = Calls(function() Meet(2) end)
+        cost.mouseover = Calls(function() world.units.mouseover = world.units.nameplate1; world:Fire("UPDATE_MOUSEOVER_UNIT"); world:Advance(1) end)
+        cost.kill = Calls(function() HonorKill(world, "Plate2 Seen") end); world:Advance(20)
+        cost.death = Calls(function() Die(world, { { sourceName = "Plate2 Seen", spellName = "Hit", amount = 3 } }) end)
+        cost.history = Calls(function() Bookmark(world, "history") end)
+        NoErrors(world)
+        return cost
+    end
+    local short, long = Measure(20, 10, 40), Measure(200, 100, 400)
+    for what, calls in pairs(short) do True(long[what] < (what == "history" and 3 or 2) * calls, -- the page also goes once through the Grudge List
+         string.format("%s: %d calls with short lists, %d with long ones", what, calls, long[what])) end
+end)
+
+Test("names: the index finds the same players as reading the whole list", function()
+    local world = New(); local players, identity = world.players, world.identity
+    math.randomseed(7)
+    local function Name() return "Foe" .. math.random(6), ({ "", "Dark", "Razor", "Bloom" })[math.random(4)] end
+    local function Compare(round)
+        for i = 1, 6 do
+            for _, surname in ipairs({ "", "Dark", "Razor", "Bloom", "Other" }) do
+                local canonical = identity.Canonical(nil, "Foe" .. i, surname)
+                local function HasOther(own) -- the rule of the repository, read from all three lists
+                    local name, realm = identity.SplitCanonical(own)
+                    for _, list in ipairs({ players.Grudges(), players.AllTallies(), players.Encounters() }) do
+                        for key, entry in pairs(list) do
+                            local other = identity.EntryCanonical(key, entry); local otherName, otherRealm = identity.SplitCanonical(other)
+                            if realm ~= "" and otherName == name and otherRealm ~= "" and other ~= own then return true end
+                        end
+                    end
+                    return false
+                end
+                for field, list in pairs({ FindGrudge = players.Grudges(), FindEncounter = players.Encounters() }) do
+                    local _, expected = identity.FindEntry(list, canonical, HasOther); local _, found = players[field](canonical)
+                    Equal(found, expected, "round " .. round .. " " .. field .. " " .. canonical)
+                end
+                Equal(players.DeathCount(canonical), players.DeathCounts()[canonical] or 0, "deaths by " .. canonical)
+            end
+        end
+    end
+    for round = 1, 60 do
+        local name, surname = Name(); local key = identity.Canonical(nil, name, surname); local what = math.random(5)
+        if what == 1 then
+            local entry, old = players.FindGrudge(key); entry = entry or {}; entry.key, entry.name, entry.realm = key, name, surname; players.SaveGrudge(key, entry, old)
+        elseif what == 2 then
+            local _, old = players.FindGrudge(key); if old then players.DeleteGrudge(old) end
+        elseif what == 3 then
+            players.CountTally("deaths", key, name, surname, world.env.time())
+        elseif what == 4 then
+            local entry, old = players.FindEncounter(key); entry = entry or {}; old = old or key; entry.key, entry.displayKey, entry.name, entry.lastSeen = old, key, name, world.env.time()
+            if surname ~= "" or not entry.realm then entry.realm = surname end
+            players.SaveEncounter(old, entry)
+        elseif round % 20 == 0 then
+            players.ClearEncounters()
+        end
+        Compare(round)
+    end
+end)
+
+Test("patch 1.60.2: a hidden own name does not become another character", function()
+    local world = New(function(w) w.units.player.realm = "Dawn" end)
+    local open = world.env.UnitNameUnmodified
+    Equal(world.inspector.OwnFullName(), "Hero Dawn")
+    for _, hidden in ipairs({ function() return Mock.Secret(), Mock.Secret() end, function() return "Hero", Mock.Secret() end, function() end }) do
+        world.env.UnitNameUnmodified = hidden
+        Equal(world.inspector.OwnFullName(), "Hero Dawn"); HonorKill(world, "Rogue" .. #Server(world).kills .. " Dark"); world:Advance(20)
+    end
+    for _, kill in ipairs(Server(world).kills) do Equal(kill.characterFullName, "Hero Dawn-PVP") end
+    Equal(#Server(world).kills, 3); Equal(Count(Server(world).characters), 1); world.env.UnitNameUnmodified = open; NoErrors(world)
+    -- Never readable: nothing is filed under a made-up character.
+    local other = New(function(w) w.units.player.name = Mock.Secret() end)
+    True(not other.inspector.KnowsOwnName()); Equal(Count(Server(other).characters), 0); NoErrors(other)
+end)
+
+-- The Barrens is map 10 with the cave 11 in it, Duskwood is map 20. Continents have no zone.
+local function Maps(barrens, duskwood)
+    return { [10] = { mapType = 3, parentMapID = 1, name = barrens }, [11] = { mapType = 5, parentMapID = 10, name = "Cave" }, [20] = { mapType = 3, parentMapID = 1, name = duskwood }, [1] = { mapType = 2, parentMapID = 0, name = "Continent" } }
+end
+local function Travel(world, mapId, zone, maps)
+    world.maps, world.env.C_Map.GetMapInfo = maps, function(id) return maps[id] end
+    world.zone, world.place = zone, { mapId }; world:Fire("ZONE_CHANGED_NEW_AREA")
+end
+
+Test("zones: the map decides, not the name in one language", function()
+    local world = New(); local worldMap, Same = world.worldMap, world.ns.AssistCall.IsSameZone
+    local maps = Maps("The Barrens", "Duskwood")
+    for mapId, zoneId in pairs({ [10] = 10, [11] = 10, [20] = 20 }) do Travel(world, mapId, "X", maps); Equal(worldMap.CurrentZoneId(), zoneId) end
+    Travel(world, 1, "X", maps); Equal(worldMap.CurrentZoneId(), nil); Travel(world, 99, "X", maps); Equal(worldMap.CurrentZoneId(), nil)
+    Equal(worldMap.Name(10), "The Barrens"); Equal(worldMap.Name(99), nil); Equal(worldMap.Name(nil), nil)
+    True(Same({ zone = "The Barrens", zoneId = 10 }, "Brachland", 10)); True(not Same({ zone = "The Barrens", zoneId = 10 }, "The Barrens", 20))
+    True(Same({ zone = "The Barrens" }, "The Barrens", 10), "an earlier version sends the name only"); True(not Same({ zone = "The Barrens" }, "Brachland", 10)); True(not Same({ zone = "" }, "", nil))
+end)
+
+Test("zones: Kindred and rallies work between two languages", function()
+    -- Ann never saw Bob, so her warning only tells the zone.
+    for _, case in ipairs({ { map = 10, zone = "Brachland", isShown = true }, { map = 11, zone = "Brachland", isShown = true }, { map = 20, zone = "Dämmerwald" } }) do
+        local net = KinNet(); local ann, bob = net.worlds[1], net.worlds[2]; ann.roster = { "Ann Dawn" }
+        ann.zone = "The Barrens"; Travel(ann, 10, "The Barrens", Maps("The Barrens", "Duskwood")); Travel(bob, case.map, case.zone, Maps("Brachland", "Dämmerwald"))
+        net.See(2, 1); net.Step(12); net.See(2, nil); net.Die(1, GANK); Equal(net.Sent(1, "WARN"), 1)
+        for _, message in ipairs(ann.outbox) do if message.text:find("WARN", 1, true) then True(message.text:find("The Barrens\t0\t0\t0\t10", 1, true), message.text) end end
+        Equal(ChatHas(bob, "was killed by") and ChatHas(bob, "in Brachland."), case.isShown == true)
+        NoErrors(ann); NoErrors(bob)
+    end
+    local net = AssistNet(); local hero, jaina, thrall = net.worlds[1], net.worlds[2], net.worlds[3]
+    Travel(hero, 10, "The Barrens", Maps("The Barrens", "Duskwood")); Travel(jaina, 10, "Brachland", Maps("Brachland", "Dämmerwald")); Travel(thrall, 20, "Dämmerwald", Maps("Brachland", "Dämmerwald"))
+    net.Call(Enemy("Gank"))
+    True(ChatHas(jaina, "Hero Dawn needs help against Gank Razor in Brachland.")); True(ChatHas(thrall, "in Brachland."))
+    Equal(jaina.assist.IsOnSameMap(jaina.assist.Calls()[1]), true); Equal(thrall.assist.IsOnSameMap(thrall.assist.Calls()[1]), false)
+    for _, world in ipairs(net.worlds) do NoErrors(world) end
+end)
+
+Test("races: a Skyborne of the user's faction is no suspect", function()
+    local function DieTo(prepare)
+        local world = New(); local foe = { name = "Sky", realm = "Bloom", class = "DRUID", race = "Skyborne", guid = "Player-1-Sky" }
+        world.byGUID[foe.guid] = foe; prepare(world, foe)
+        Die(world, { { sourceName = "Sky Bloom", sourceGUID = foe.guid, spellName = "Wrath", amount = 500 } }); NoErrors(world)
+        return #Server(world).deaths[1].players
+    end
+    local function Seen(faction) return function(world, foe) world.units.nameplate7 = foe; foe.faction = faction end end
+    Equal(DieTo(Seen("Alliance")), 0, "in view, own faction"); Equal(DieTo(Seen("Horde")), 1, "in view, enemy"); Equal(DieTo(function() end), 1, "not in view: most likely an enemy")
+    Equal(DieTo(function(world, foe) world.units.party1 = foe; foe.faction = "Alliance"; world.env.UnitTokenFromGUID = nil end), 0, "group member")
 end)
 
 Say(string.format("%d passed, %d failed", passed, failed))

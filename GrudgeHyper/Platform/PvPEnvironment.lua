@@ -38,8 +38,8 @@ function ns.CreatePvPEnvironment(deps)
             end
         end
         if type(C_PvP) == "table" then
-            if api.QueryBool(C_PvP.IsBattleground) then return "battleground" end
-            if api.QueryBool(C_PvP.IsArena) then return "arena" end
+            if api.QueryBool(C_PvP.IsBattleground) then return L("battleground or arena") end
+            if api.QueryBool(C_PvP.IsArena) then return L("battleground or arena") end
             if api.QueryBool(C_PvP.IsMatchActive) then return L("PvP match in progress") end
         end
         if RestrictionActive("PvPMatch") then

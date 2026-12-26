@@ -19,6 +19,8 @@ end
 -- What somebody waits for: rallies, warnings, sightings and kills. These go first.
 local URGENT = Set("CALL", "HELP", "LEAVE", "FULL", "SEEN", "DONE", "WARN", "KINSAW", "EV", "OK", "NOTMINE",
     "PACTCALL", "PACTHELP", "PACTLEAVE", "PACTFULL", "PACTSEEN", "PACTDONE", "PACTSAW", "PACTKILL", "PACTDIED", "PACTINV", "PACTYES")
+-- Only their numbers go into the log: they tell whether two players have the same data. Other messages may hold a place.
+local NUMBERS_LOGGED = Set("HI", "PACTHI", "PACTVER", "PACTACK", "KIN")
 -- A new one makes the waiting one to the same receiver useless.
 local REPLACED = Set("HI", "PACTHI")
 
@@ -70,6 +72,15 @@ function ns.CreateAddonMessages(deps)
         return environment.PauseReason()
     end
 
+    local function Receiver(item) return item.target and log.Name(item.target) or "the guild" end
+
+    local function Numbers(kind, fields)
+        if not NUMBERS_LOGGED[kind] then return "" end
+        local list = {}
+        for i, field in ipairs(fields) do list[i] = (field == "=" or field:find("^[%d:%-]*$") or ns.Version.Read(field)) and field or "<text>" end
+        return " [" .. table.concat(list, " ") .. "]"
+    end
+
     -- Hands one message to the game. Returns a text from RESULTS.
     local function Send(item)
         local ok, result = api.Call(C_ChatInfo.SendAddonMessage, PREFIX, item.text, item.channel, item.target)
@@ -94,6 +105,7 @@ function ns.CreateAddonMessages(deps)
         local wait = 1
         if messages.Waiting() > 0 and messages.BlockReason() then
             local dropped = { urgent, queue }
+            log.Trace("%d waiting messages dropped: %s", #urgent + #queue, log.Text(messages.BlockReason()))
             urgent, queue = {}, {}
             for _, list in ipairs(dropped) do
                 for _, item in ipairs(list) do Finish(item, "paused") end
@@ -109,7 +121,11 @@ function ns.CreateAddonMessages(deps)
                 table.insert(list, 1, item)
                 tokens, wait = 0, RETRY_SECONDS
             else
-                if status ~= "sent" then log.Trace("addon message not sent: %s", status) end
+                if status == "sent" then
+                    log.Detail("sent %s to %s", item.kind, Receiver(item))
+                else
+                    log.Trace("message %s to %s not sent: %s (attempt %d)", item.kind, Receiver(item), status, item.attempts)
+                end
                 Finish(item, status)
             end
         end
@@ -130,7 +146,10 @@ function ns.CreateAddonMessages(deps)
     end
 
     local function Enqueue(item)
-        if not item.text or messages.BlockReason() then
+        local reason = messages.BlockReason()
+        log.State("messages", "messages to other players: %s", reason and "blocked, " .. log.Text(reason) or "possible")
+        if not item.text or reason then
+            if not item.text then log.Trace("message to %s is too long or has unusable fields: not sent", Receiver(item)) end
             return false
         end
         item.kind = item.text:match("^%d+\t(%u+)")
@@ -138,6 +157,7 @@ function ns.CreateAddonMessages(deps)
         if REPLACED[item.kind] and Replace(item) then return true end
         if messages.Waiting() >= MAX_WAITING - (isUrgent and 0 or KEPT_FREE) then
             stats.refused = stats.refused + 1
+            log.Trace("message %s to %s refused: %d messages are waiting", item.kind, Receiver(item), messages.Waiting())
             return false
         end
         table.insert(isUrgent and urgent or queue, item)
@@ -198,17 +218,22 @@ function ns.CreateAddonMessages(deps)
         local text, sender = api.ToString(rawText), identity.Clean(rawSender)
         if not text or sender == "" then
             stats.unreadable = stats.unreadable + 1
+            log.State("unreadable", "received a message, but the game hides its %s", text and "sender" or "text")
             return
         end
         stats.received = stats.received + 1
         local kind, fields = ns.WireFormat.Decode(text)
         local channel = api.ToString(rawChannel)
-        if not kind or not handlers[kind] or not WithinLimit(sender, channel) then
+        local reason = not kind and "not understood, maybe another version" or not handlers[kind] and "unknown kind, maybe a newer version"
+            or not WithinLimit(sender, channel) and "too many messages" or nil
+        if reason then
             stats.rejected = stats.rejected + 1
+            log.Trace("received %s from %s: ignored, %s", kind and kind:sub(1, 12) or "?", log.Name(sender), reason)
             return
         end
+        log.Detail("received %s from %s by %s%s", kind, log.Name(sender), channel, Numbers(kind, fields))
         deps.questions.Heard(sender)
-        local ok, err = pcall(handlers[kind], fields, sender, channel)
+        local ok, err = ns.Try(handlers[kind], fields, sender, channel)
         if not ok then log.ReportError("Message " .. kind, err) end
     end
 

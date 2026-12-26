@@ -51,8 +51,8 @@ local ABOUT_FACTS = {
     { L("Commands"), L("/ghyper opens this window. %s \"note\" puts your target on the Grudge List. /ghyper help lists the rest.") },
 }
 
---- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, nearbyWindow, nameplateIcons, noticeEditor, maintenance,
----       languageChoice, vengeance, log
+--- deps: widgets, dialogs, view, settings, servers, rulesets, sounds, killBanner, badges, nearbyWindow, nameplateIcons, noticeEditor, recorderWindow,
+---       maintenance, languageChoice, vengeance, log
 function ns.CreateConfigTab(deps)
     local widgets, dialogs, view, settings, servers = deps.widgets, deps.dialogs, deps.view, deps.settings, deps.servers
     local Shared = ns.VengeanceUI
@@ -204,6 +204,12 @@ function ns.CreateConfigTab(deps)
         widgets.CreateWrappedText(child, "GameFontHighlight", 14, -124, ABOUT_WIDTH - 28):SetText(ABOUT[2])
 
         local y = -196
+        Shared.CreateHeading(widgets, child, 10, y, ABOUT_WIDTH - 20, L("Something Isn't Working?"))
+        widgets.CreateWrappedText(child, "GameFontHighlight", 14, y - 34, ABOUT_WIDTH - 230)
+            :SetText(L("Record what GrudgeHyper does while it happens, then copy the text for whoever helps you."))
+        widgets.CreateButton(child, 180, L("Log Recorder"), function() deps.recorderWindow.Open() end, 26)
+            :SetPoint("TOPRIGHT", child, "TOPLEFT", ABOUT_WIDTH - 16, y - 34)
+        y = y - 84
         Shared.CreateHeading(widgets, child, 10, y, ABOUT_WIDTH - 20, L("What You Find in Each Tab"))
         y = y - 34
         for _, guide in ipairs(TAB_GUIDE) do
@@ -289,8 +295,8 @@ function ns.CreateConfigTab(deps)
                     text = L("While you are a ghost: enemies seen near your corpse, by you, your Kindred or your rally.") },
                 { kind = "button", label = L("Try it out"), text = L("Shows examples, also above every nameplate on screen."), button = L("Preview"),
                     onClick = function()
-                        deps.nearbyWindow.RunDemo()
-                        if deps.nameplateIcons.RunDemo() == 0 then deps.log.Print(L("No nameplates on screen right now, so you only see the window.")) end
+                        deps.nearbyWindow.Preview()
+                        if deps.nameplateIcons.Preview() == 0 then deps.log.Print(L("No nameplates on screen right now, so you only see the window.")) end
                     end },
             } },
             { id = "badge", label = L("Target Badge"), rows = {

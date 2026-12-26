@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: GrudgeHyper
 ## Notes: Remembers who killed you in world PvP, and keeps score until you get even. Grudge List, death recaps, Blood Debts and ranks for WoW Forever.
 ## Notes-deDE: Merkt sich, wer dich im Welt-PvP getötet hat, und zählt mit, bis ihr quitt seid. Groll-Liste, Todesübersichten, Blutschulden und Ränge für WoW Forever.
@@ -47,12 +47,13 @@ Platform\GroupActions.lua
 # 3. Domain: pure rules
 Domain\Util.lua
 Domain\Identity.lua
+Domain\NameIndex.lua
+Domain\NameMask.lua
 Domain\Rulesets.lua
 Domain\Titles.lua
 Domain\KillRules.lua
 Domain\RecapSummary.lua
 Domain\KillSummary.lua
-Domain\KillDemo.lua
 Domain\DeathAttribution.lua
 Domain\VengeanceRules.lua
 Domain\ChronicleText.lua
@@ -63,11 +64,9 @@ Domain\Profile.lua
 Domain\Version.lua
 Domain\GuildBoard.lua
 Domain\GuildSummary.lua
-Domain\GuildDemo.lua
 Domain\AssistCall.lua
 Domain\DeathWarning.lua
 Domain\PactBoard.lua
-Domain\PactDemo.lua
 
 # 4. Data: SavedVariables, schema, repositories
 Data\Defaults.lua
@@ -121,6 +120,8 @@ Services\NameSuggestions.lua
 Services\BloodboundSummary.lua
 Services\MaintenanceService.lua
 Services\DiagnosticsService.lua
+Services\LogSnapshot.lua
+Services\LogRecorder.lua
 
 # 6. Presentation
 UI\Assets.lua
@@ -130,6 +131,7 @@ UI\Dropdown.lua
 UI\Widgets.lua
 UI\Dialogs.lua
 UI\LanguageChoice.lua
+UI\LogRecorderWindow.lua
 UI\ViewState.lua
 UI\RefreshScheduler.lua
 UI\TargetBadgeView.lua

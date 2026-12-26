@@ -58,7 +58,7 @@ function ns.CreateEncounterService(deps)
         end
         local pauseReason = environment.PauseReason()
         if pauseReason then
-            return Skip("target not logged: logging paused (%s)", pauseReason)
+            return Skip("target not logged: logging paused (%s)", log.Text(pauseReason))
         end
         if not units.IsPlayer(unit) then
             return nil
@@ -69,7 +69,7 @@ function ns.CreateEncounterService(deps)
         end
         local grudged = players.FindGrudge(key, name, realm) ~= nil
         if not grudged and not units.IsOpposingPlayer(unit) then
-            return Skip("target %s not logged: not an opposing player (run /ghyper probe)", key)
+            return Skip("target not logged: a player, but not recognized as an enemy (faction=%s, war with them=%s)", units.IsOwnFaction(unit) and "own" or "other or unknown", units.IsOpposingPlayer(unit))
         end
 
         local now = clock.Now()
@@ -97,8 +97,9 @@ function ns.CreateEncounterService(deps)
         CacheGUID(unit, key)
 
         if unit == "target" then
-            log.Trace("target logged as death candidate: %s (on Grudge List=%s)", key, grudged)
+            log.Trace("target logged as death candidate: %s (on Grudge List=%s, source=%s)", log.Name(key), grudged, source)
         end
+        if unit ~= "target" then log.Detail("enemy seen: %s (%s, on Grudge List=%s)", log.Name(key), source, grudged) end
         bus.Publish(ns.Events.ENCOUNTERS_CHANGED, entry)
         return entry
     end

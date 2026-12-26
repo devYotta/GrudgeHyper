@@ -44,8 +44,6 @@ function ns.CreatePactStart(deps)
         invite:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 16, 16)
         cancel = widgets.CreateButton(pane, 110, L("Cancel"), function() pact.CancelFounding() end)
         cancel:SetPoint("LEFT", invite, "RIGHT", 10, 0)
-        widgets.CreateButton(page, 150, L("Show an Example"), pact.ToggleDemo):SetPoint("TOPLEFT", page, "TOPLEFT", 0, -342)
-        widgets.CreateButton(page, 170, L("Try Founding a Pact"), pact.RunDemoFounding):SetPoint("TOPLEFT", page, "TOPLEFT", 160, -342)
         return page
     end
 

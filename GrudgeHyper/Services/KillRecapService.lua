@@ -12,7 +12,7 @@ function ns.CreateKillRecapService(deps)
     local meter, players, identity, units = deps.meter, deps.players, deps.identity, deps.units
     local clock, bus, log = deps.clock, deps.bus, deps.log
     local waiting = {} -- { kill, canonical, sessions, reads, since }
-    local isPlanned, demo = false, nil
+    local isPlanned = false
     local recaps = {}
 
     -- Enemies seen shortly before the kill, those the user targeted or hovered first.
@@ -77,12 +77,14 @@ function ns.CreateKillRecapService(deps)
             local fight = meter.Fight(sessionId, item.kill.victimGuid, item.canonical, units.GUID("player"))
             if fight then
                 item.kill.fight = { seconds = fight.seconds, dealt = AddUp(fight.dealt), taken = AddUp(fight.taken) }
-                log.Trace("kill recap: fight with '%s' read from session %s", item.kill.victim, sessionId)
+                log.Trace("kill recap: fight with %s read, attempt=%d, seconds=%s", log.Name(item.kill.victim), item.reads, fight.seconds)
                 bus.Publish(ns.Events.KILL_DETAILED, item.kill)
                 return true
             end
         end
-        if #item.sessions == 0 then item.sessions = nil end
+        local count = #item.sessions
+        if count == 0 then item.sessions = nil end
+        if item.reads >= MAX_READS then log.Trace("kill recap: no damage found for %s, fights in the damage meter=%d", log.Name(item.kill.victim), count) end
         return item.reads >= MAX_READS
     end
 
@@ -102,24 +104,17 @@ function ns.CreateKillRecapService(deps)
         kill.place = deps.worldMap.OwnPosition()
         kill.ownLevel = units.OwnLevel()
         kill.players = Nearby(canonical, now)
-        if not meter.KnowsEnemies() or not clock.HasTimers() then return end
+        if not meter.KnowsEnemies() or not clock.HasTimers() then return log.Trace("kill recap: the game's damage meter does not know enemies") end
         waiting[#waiting + 1] = { kill = kill, canonical = canonical, reads = 0, since = now }
         if not isPlanned then isPlanned = clock.After(CHECK_SECONDS, Check) ~= nil end
     end
 
-    --- The recorded kills, oldest first, or the example.
-    function recaps.List() return demo or deps.journal.Kills() end
-    function recaps.IsDemo() return demo ~= nil end
-
-    --- Shows or hides made-up kills. Nothing of them is saved.
-    function recaps.ToggleDemo()
-        demo = not demo and ns.KillDemo.Create(clock.Now(), units.OwnFullName()) or nil
-        bus.Publish(ns.Events.KILL_DETAILED)
-    end
+    --- The recorded kills, oldest first.
+    function recaps.List() return deps.journal.Kills() end
 
     local E = ns.Events
     bus.Subscribe(E.KILL_RECORDED, OnKill)
-    bus.SubscribeMany({ E.LOGS_CLEARED, E.DATA_RESET, E.RULESET_CHANGED }, function() waiting, demo = {}, nil end, 60)
+    bus.SubscribeMany({ E.LOGS_CLEARED, E.DATA_RESET, E.RULESET_CHANGED }, function() waiting = {} end, 60)
 
     return recaps
 end

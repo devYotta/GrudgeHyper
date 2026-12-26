@@ -8,7 +8,7 @@ SetFrameLevel SetFrameStrata SetJustifyH SetJustifyV SetMaxLetters SetMovable Se
 SetStatusBarColor SetStatusBarTexture SetTexCoord SetTextColor SetTextInsets SetValueStep SetVertexColor SetWordWrap
 StartMoving StopMovingOrSizing AddMaskTexture SetBackdropColor SetBackdropBorderColor SetPoint
 SetChange SetOrder SetDuration SetSmoothing SetStartDelay SetFromAlpha SetToAlpha SetScaleFrom SetScaleTo SetOffset SetLooping SetNormalTexture SetPushedTexture
-SetClipsChildren SetDesaturated SetMotionScriptsWhileDisabled SetDisabledTexture SetHighlightTexture SetRotation SetSnapToPixelGrid SetTexelSnappingBias]]
+SetClipsChildren SetDesaturated SetMotionScriptsWhileDisabled SetDisabledTexture SetHighlightTexture SetRotation SetSnapToPixelGrid SetTexelSnappingBias SetMultiLine SetCursorPosition]]
 
 local W = {}
 W.__index = W
@@ -312,6 +312,9 @@ function Mock.NewWorld(start)
         CanSetUserWaypointOnMap = function() return world.noMarkers ~= true end,
         SetUserWaypoint = function(point) table.insert(world.markers, point) return true end,
     }
+    -- world.maps[id] = { mapType, parentMapID, name }
+    if world.maps then env.C_Map.GetMapInfo = function(id) return world.maps[id] end end
+    env.UnitTokenFromGUID = function(guid) for token, unit in pairs(world.units) do if unit.guid == guid then return token end end end
     world.whispers = {}
     env.ChatFrameUtil = { SendTell = function(name) table.insert(world.whispers, name) end }
     env.UiMapPoint = { CreateFromCoordinates = function(mapId, x, y) return { uiMapID = mapId, x = x, y = y } end }

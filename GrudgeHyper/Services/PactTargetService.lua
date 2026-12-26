@@ -9,12 +9,12 @@ local PIN_SECONDS = 300
 local DROPPED_SECONDS = 60 -- the news that a slot is empty can arrive before the kill that emptied it
 local NEEDED_AT_ONCE = 3 -- members whose slots are asked for with one answer
 
---- deps: pactRepo, pactSync, pact, units, identity, worldMap, environment, messages, settings, sounds, calendar, clock, bus, log
+--- deps: pactRepo, pactSync, units, identity, worldMap, environment, messages, settings, sounds, calendar, clock, bus, log
 function ns.CreatePactTargetService(deps)
     local repo, sync, units = deps.pactRepo, deps.pactSync, deps.units
     local worldMap, environment, messages = deps.worldMap, deps.environment, deps.messages
     local settings, sounds, calendar = deps.settings, deps.sounds, deps.calendar
-    local identity, clock, bus = deps.identity, deps.clock, deps.bus
+    local identity, clock, bus, log = deps.identity, deps.clock, deps.bus, deps.log
     local alertedAt = {} -- enemy key -> time of the last alert or own report
     local targets = {}
     local Say = sync.Say
@@ -54,7 +54,7 @@ function ns.CreatePactTargetService(deps)
 
     --- Like Find, but only while kills count.
     function targets.FindOpen(key, name, realm)
-        return (repo.IsDemo() or not messages.BlockReason()) and targets.Find(key, name, realm) or nil
+        return not messages.BlockReason() and targets.Find(key, name, realm) or nil
     end
 
     function targets.IsOwn(target) return target.byKey == repo.OwnKey() end
@@ -144,7 +144,6 @@ function ns.CreatePactTargetService(deps)
         if not isSame then pact.got[index] = {} end
         SendSlot(index, slots[index])
         Changed()
-        if repo.IsDemo() and enemy.name ~= "" and not isSame then targets.DemoReceive(index) end
     end
 
     function targets.FreeSlot()
@@ -176,6 +175,7 @@ function ns.CreatePactTargetService(deps)
     --- Puts an enemy { name, class, level } into a slot, or the first free one.
     function targets.Name(enemy, reason, index)
         local isAllowed, why = targets.CanName(enemy, index)
+        log.Trace("pact target: naming %s, allowed=%s, slot=%s", log.Name(enemy.name), isAllowed, index or "first free one")
         if not isAllowed then
             Say(why)
             return false
@@ -204,6 +204,7 @@ function ns.CreatePactTargetService(deps)
         local _, dropped = Compute()
         for index, why in pairs(dropped[repo.OwnKey()] or {}) do
             local enemy = OwnSlots()[index].enemy
+            log.Trace("pact target: own slot %d with %s is free again: %s", index, log.Name(enemy), why)
             if why == "taken" then
                 Say(L("%s was named by another member first, so your slot is free again.", enemy))
             elseif why == "cooldown" then
@@ -294,13 +295,16 @@ function ns.CreatePactTargetService(deps)
         local name, index, slot = PactBoard.ReadSlot(fields, calendar.Now())
         local owner = name and sync.Member(repo.Canonical(name))
         if not owner or owner.key == repo.OwnKey() then return end
-        if owner.key ~= member.key and not sync.IsConfirmed(table.concat(fields, ";"), member) then return end
+        if owner.key ~= member.key and not sync.IsConfirmed(table.concat(fields, ";"), member) then
+            return log.Trace("pact target: slot %d of %s waits for a second member", index, log.Name(owner.name))
+        end
         local slots = repo.Pact().targets[owner.key] or {}
         repo.Pact().targets[owner.key] = slots
         local known = slots[index]
         if not known or slot.version > known.version then
             if known and known.enemy ~= "" then droppedAt[repo.Canonical(known.enemy)] = clock.Now() end
             slots[index] = slot
+            log.Trace("pact target: slot %d of %s is now %s", index, log.Name(owner.name), slot.enemy ~= "" and log.Name(slot.enemy) or "empty")
             Changed()
             local isNew = slot.enemy ~= "" and (not known or known.since ~= slot.since)
             local target = isNew and targets.Find(slot.enemy)
@@ -323,6 +327,7 @@ function ns.CreatePactTargetService(deps)
         kill.ownerKey = target and target.byKey or isSame and known.ownerKey or nil
         kill.reason = target and target.reason or isSame and known.reason or ""
         pact.kills[key] = kill
+        log.Trace("pact target: kill of %s by %s stored, was a target=%s, just now=%s", log.Name(kill.enemy), log.Name(kill.by), target ~= nil, isLive)
         cache = nil
         if isLive then
             local isOwn = kill.by == units.OwnFullName()
@@ -383,7 +388,10 @@ function ns.CreatePactTargetService(deps)
         end
         -- A member's word is enough for their own kill of a real target. Everything else needs a second member.
         local wasTarget = clock.Now() - (droppedAt[repo.Canonical(enemy)] or -DROPPED_SECONDS) < DROPPED_SECONDS
-        if not (isOwn and (wasTarget or targets.Find(enemy))) and not sync.IsConfirmed(table.concat(fields, ";"), member) then return end
+        if not (isOwn and (wasTarget or targets.Find(enemy))) and not sync.IsConfirmed(table.concat(fields, ";"), member) then
+            return log.Trace("pact target: kill of %s told by %s waits for a second member, a target for the user=%s", log.Name(enemy), log.Name(member.name),
+                targets.Find(enemy) ~= nil)
+        end
         AddKill({ enemy = enemy, class = GuildBoard.ReadClass(fields[2]), level = WireFormat.ReadNumber(fields[3], 99) or 0, at = at, by = by,
             endedAt = endedAt }, isOwn and now - at < PactBoard.CLOCK_TOLERANCE)
     end)
@@ -422,7 +430,8 @@ function ns.CreatePactTargetService(deps)
         if not repo.Pact() or not units.IsOpposingPlayer(unit) or units.IsDead(unit) then return end
         local name = units.FullName(unit)
         local target = name and targets.FindOpen(name)
-        if not target or not IsDue(target.key) then return end
+        if not target then return end
+        if not IsDue(target.key) then return log.Detail("pact target: %s seen again, told a short time ago", log.Name(name)) end
         local position, zone = worldMap.OwnPosition(), environment.Zone()
         if not sync.Broadcast("SAW", target.enemy, ns.Util.Truncate(zone or "", 40), AssistCall.PositionFields(position)) then return end
         alertedAt[target.key] = clock.Now()
@@ -447,6 +456,7 @@ function ns.CreatePactTargetService(deps)
 
     sync.Handle("SAW", function(fields, member)
         local target = fields[1] and targets.Find(fields[1])
+        log.Trace("pact target: %s saw %s, a target for the user=%s", log.Name(member.name), log.Name(fields[1]), target ~= nil)
         if target then
             AddSighting(target, member.name, ns.Util.Truncate(fields[2] or "", 40), AssistCall.ReadPosition(fields[3], fields[4], fields[5]))
         end
@@ -465,35 +475,6 @@ function ns.CreatePactTargetService(deps)
     function targets.Tick()
         cache = nil
         Sweep()
-    end
-
-    -- Example --------------------------------------------------------------------------------------
-
-    -- The made-up members receive a new target one after the other.
-    function targets.DemoReceive(index)
-        for i, member in ipairs(sync.Members()) do
-            deps.pact.Later(i, function()
-                local pact, slot = repo.Pact(), repo.Pact() and OwnSlots()[index]
-                if slot and member.key ~= repo.OwnKey() and sync.IsOnline(member.key) then
-                    pact.got[index] = pact.got[index] or {}
-                    pact.got[index][member.key] = slot.version
-                    Changed()
-                end
-            end)
-        end
-    end
-
-    --- A made-up member sees a target near the user. Starts the example if needed.
-    function targets.RunDemoSighting()
-        if not repo.IsDemo() or not repo.Pact() then
-            if repo.IsDemo() then deps.pact.ToggleDemo() end
-            deps.pact.ToggleDemo()
-        end
-        local target = targets.List()[1]
-        if target then
-            alertedAt[target.key] = nil
-            AddSighting(target, ns.PactDemo.CO_FOUNDERS[1].name, environment.Zone(), worldMap.OwnPosition())
-        end
     end
 
     return targets

@@ -4,13 +4,13 @@ local _, ns = ...
 
 local Icons = ns.Icons
 local SIZE, GAP = 30, 2
-local DEMO_SECONDS = 10
+local PREVIEW_SECONDS = 10
 
 --- deps: nearby, safeApi, settings, clock, bus
 function ns.CreateNameplateIcons(deps)
     local nearby, api, settings = deps.nearby, deps.safeApi, deps.settings
     local byPlate, byUnit = {}, {} -- the game reuses its nameplate frames, so each keeps its icon
-    local isDemo, demoToken = false, 0
+    local isPreview, previewToken = false, 0
     local nameplateIcons = {}
 
     local function IconFor(unit)
@@ -27,7 +27,7 @@ function ns.CreateNameplateIcons(deps)
         return byPlate[plate]
     end
 
-    local function DemoMark(index)
+    local function PreviewMark(index)
         local kinds = ns.TargetMarks.KINDS
         return { id = kinds[(index - 1) % 6 + 1].id } -- those that get an icon
     end
@@ -36,8 +36,8 @@ function ns.CreateNameplateIcons(deps)
         if byUnit[unit] then byUnit[unit]:Hide() end
         byUnit[unit] = nil
         local mark = nearby.Mark(unit)
-        if isDemo then
-            mark = index and DemoMark(index) or mark
+        if isPreview then
+            mark = index and PreviewMark(index) or mark
         elseif settings.Get("nameplateIcons") ~= true or mark and (mark.id == "AVENGED" or mark.id == "PARDONED") then
             return
         end
@@ -60,12 +60,12 @@ function ns.CreateNameplateIcons(deps)
     end
 
     --- Puts an example above every nameplate on screen for a few seconds.
-    function nameplateIcons.RunDemo()
-        isDemo, demoToken = true, demoToken + 1
-        local own = demoToken
-        deps.clock.After(DEMO_SECONDS, function()
-            if demoToken ~= own then return end
-            isDemo = false
+    function nameplateIcons.Preview()
+        isPreview, previewToken = true, previewToken + 1
+        local own = previewToken
+        deps.clock.After(PREVIEW_SECONDS, function()
+            if previewToken ~= own then return end
+            isPreview = false
             nameplateIcons.Refresh()
         end)
         nameplateIcons.Refresh()

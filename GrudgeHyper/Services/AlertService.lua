@@ -26,9 +26,11 @@ function ns.CreateAlertService(deps)
         local canonical, now = identity.Canonical(key, name, realm), clock.Now()
         local last = lastAlertAt[unit][canonical]
         if last and now - last < settings.Number("alertCooldownSeconds") then
+            log.Detail("no alert for %s: the last one was %d seconds ago", log.Name(canonical), now - last)
             return nil
         end
         lastAlertAt[unit][canonical] = now
+        log.Trace("alert for %s (%s): sound=%s, chat=%s", log.Name(canonical), unit, settings.Get("playTargetSound"), settings.Get("announceTargetInChat"))
         return entry, canonical
     end
 

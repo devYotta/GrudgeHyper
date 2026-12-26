@@ -177,6 +177,7 @@ function ns.CreateVengeanceService(deps)
         source = tostring(source or kill.source or "Honor Kill")
         if not repo.ClaimKey(state, "K:" .. rival.key .. ":" .. now .. ":" .. source) then
             kill.vhEventId = "duplicate"
+            log.Trace("Vengeance: kill not scored, it was already counted")
             return
         end
 
@@ -206,6 +207,8 @@ function ns.CreateVengeanceService(deps)
             RecordRevenge(state, rival, kill)
         end
         local applied = ApplyVP(state, killVP + firstVP + settleVP)
+        log.Trace("Vengeance: kill of %s scored %d VP (kill %d, first %d, Blood Debts %d for %d), kills without revenge today=%d", log.Name(DisplayName(rival)),
+            applied, killVP, firstVP, settleVP, #debts, killDay.count)
         repo.AddLedger(state, {
             id = eventId, type = "HONORABLE_KILL", t = now, rival = rival.key, name = DisplayName(rival),
             zone = kill.zone, vp = applied, kills = rival.kills, deaths = rival.deaths,

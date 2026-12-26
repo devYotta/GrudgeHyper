@@ -150,7 +150,8 @@ function ns.CreateKillBanner(deps)
     function killBanner.OnKill(kill)
         if environment.IsPaused() then return end
         local moment = FromKill(kill)
-        if not moment then return end
+        if not moment then return log.Trace("kill banner: none, this was an ordinary kill") end
+        log.Trace("kill banner: %s, turned on=%s, picture=%s, already waiting=%d", moment.id, settings.Get("killBannerEnabled"), moment.hasScreenshot == true, #queue)
         if settings.Get("killBannerEnabled") then
             Enqueue(moment)
         elseif moment.hasScreenshot then
@@ -171,15 +172,6 @@ function ns.CreateKillBanner(deps)
         previewIndex = type(number) == "number" and kinds[number] and number or previewIndex % #kinds + 1
         queue, isBusy = {}, false
         Enqueue(Example(previewIndex))
-    end
-
-    --- Three banners, one after the other.
-    function killBanner.RunDemo()
-        killBanner.Preview()
-        for _ = 1, 2 do
-            previewIndex = previewIndex % #ns.KillMoments.KINDS + 1
-            Enqueue(Example(previewIndex))
-        end
     end
 
     --- /ghyper screenshot: the banner of a kill from The Hunt, with the picture. Ignores the settings.

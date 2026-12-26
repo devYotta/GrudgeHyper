@@ -5,9 +5,9 @@ local _, ns = ...
 
 local L = ns.L
 
---- deps: pactRepo, pactSync, pact, calendar, identity, units, worldMap, groupActions, environment, clock, bus, log
+--- deps: pactRepo, pactSync, calendar, identity, units, worldMap, groupActions, environment, clock, bus, log
 function ns.CreatePactRally(deps)
-    local repo, sync, pact = deps.pactRepo, deps.pactSync, deps.pact
+    local repo, sync = deps.pactRepo, deps.pactSync
     return ns.CreateAssistService({
         guildSync = {
             HandleLive = sync.Handle,
@@ -17,18 +17,11 @@ function ns.CreatePactRally(deps)
             Available = sync.OnlineCount,
         },
         guildRepo = {
-            IsDemo = repo.IsDemo,
             Store = repo.Pact,
             GuildName = function() return repo.Pact() and repo.Pact().id end,
         },
-        wanted = {
-            ToggleDemo = function()
-                if repo.IsDemo() then pact.ToggleDemo() end
-                return pact.ToggleDemo()
-            end,
-        },
         terms = {
-            rallied = L("You rallied your pact."), unheard = L("You rallied your pact, but no member with GrudgeHyper seems to be online."),
+            logName = "pact rally", rallied = L("You rallied your pact."), unheard = L("You rallied your pact, but no member with GrudgeHyper seems to be online."),
             heard = function(count) return L.Count(count, "%d member with GrudgeHyper can see it.", "%d members with GrudgeHyper can see it.") end,
             again = L("You can rally your pact again in %s."), tooLate = L("You can rally your pact during the 5 minutes after an enemy player killed you."),
             paused = L("Pact messages are paused right now."), command = "/ghyper pact rally",

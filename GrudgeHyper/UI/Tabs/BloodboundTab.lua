@@ -40,7 +40,7 @@ function ns.CreateBloodboundTab(deps)
             tab.Refresh()
         end,
     })
-    local panel, content, leaveExample
+    local panel, content
     local buttons, subButtons, divider = {}, {}, nil
 
     local function BuildBar()
@@ -89,8 +89,6 @@ function ns.CreateBloodboundTab(deps)
         startPage.Build(content)
         for _, page in pairs(pactPages) do page.Build(content) end
         BuildTicker()
-        leaveExample = widgets.CreateButton(panel, 120, L("Close Example"), function() pact.ToggleDemo() end, 18)
-        leaveExample:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
         return panel
     end
 
@@ -113,8 +111,7 @@ function ns.CreateBloodboundTab(deps)
         local calls = hasPact and #rally.Calls() or 0
         Shared.SetNavCount(widgets, subButtons.rally, L("Rally"), calls)
         Shared.SetNavCount(widgets, buttons.pact, L("Pact"), not isPact and calls or 0)
-        leaveExample:SetShown(isPact and pact.IsDemo())
-        panel.statusText:SetText(isOverview and overview.StatusLine() or isKindred and kindredPage.StatusLine() or pact.IsDemo() and L("This is an example. Nothing here is saved or sent.")
+        panel.statusText:SetText(isOverview and overview.StatusLine() or isKindred and kindredPage.StatusLine()
             or hasPact and L("Only members of your pact can see this.") or L("You can be in one pact at a time."))
     end
 

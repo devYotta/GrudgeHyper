@@ -21,6 +21,7 @@ function ns.CreateDeathService(deps)
     local units, meter, bus, log = deps.units, deps.meter, deps.bus, deps.log
     local waitingSince, lastRecordedAt = nil, 0
     local lastRecap
+    local openSources = setmetatable({}, { __mode = "k" }) -- death -> its unidentified sources
     local deaths = {}
 
     --- Summary of the last recap read, for /ghyper debug.
@@ -97,14 +98,20 @@ function ns.CreateDeathService(deps)
         return list
     end
 
+    -- For the log: an unknown name can be a player, so only its form is written down.
+    local function Shape(name)
+        local _, words = tostring(name):gsub("%S+", "")
+        return string.format("of %d %s", words, words == 1 and "word" or "words")
+    end
+
     local function CollectCandidates(events, sources, now)
         local list, traced = NewCandidateList(now), {}
         for _, event in ipairs(events) do
             local known, matchedBy = MatchSource(event, sources)
             if not traced[event.sourceName] then
                 traced[event.sourceName] = true
-                log.Trace("recap source '%s': %s", event.sourceName,
-                    known and ("confirmed via " .. matchedBy) or "not a tracked player (ignored)")
+                log.Trace("recap source %s: %s", known and log.Name(event.sourceName) or Shape(event.sourceName),
+                    known and ("confirmed via " .. matchedBy) or "could be a creature, asked again later")
             end
             local candidate = known and list.Add(known, event.sourceName)
             if candidate then
@@ -151,6 +158,17 @@ function ns.CreateDeathService(deps)
         return open
     end
 
+    -- The same for a stored death, remembered until one of its attackers is identified. false when every source is known.
+    local function OpenSources(death)
+        local open = openSources[death]
+        if open == nil then
+            open = UnidentifiedSources(death)
+            open = next(open) and open or false
+            openSources[death] = open
+        end
+        return open
+    end
+
     -- Confirms the player behind an unidentified source. info: { class, level, guild, faction, layerId }.
     local function Identify(death, event, info)
         local fullKey, name, realm = identity.Split(event.sourceName)
@@ -170,7 +188,9 @@ function ns.CreateDeathService(deps)
             lastSeen = death.timestamp, class = info.class or "Unknown", level = info.level or "?",
             guild = info.guild, faction = info.faction, sources = {},
         }
+        log.Trace("attacker of an earlier death is known now: %s", log.Name(known.displayKey))
         known.recapConfirmed = true
+        openSources[death] = nil
         known.sources = type(known.sources) == "table" and known.sources or {}
         table.insert(known.sources, 1, "Death Recap (" .. tostring(event.spellName or "Attack") .. ")")
         known.source = table.concat(known.sources, ", ")
@@ -199,6 +219,8 @@ function ns.CreateDeathService(deps)
                 end
             end
             if names then reads = reads + 1 end
+            log.State("death meter", "damage meter after a death: session=%s, player attackers=%s, still unknown=%d",
+                sessionId and "yes" or "no", names and #names or "not readable", ns.Util.Count(open))
             if next(open) and reads < MAX_METER_READS and attempt < MAX_METER_CHECKS then
                 clock.After(METER_CHECK_SECONDS, function() Check(attempt + 1) end)
             end
@@ -216,7 +238,8 @@ function ns.CreateDeathService(deps)
         end
         local canonical = identity.Canonical(entry.displayKey or entry.key, entry.name, entry.realm)
         for _, death in ipairs(journal.Deaths()) do
-            local event = type(death) == "table" and type(death.players) == "table" and UnidentifiedSources(death)[canonical]
+            local open = type(death) == "table" and type(death.players) == "table" and OpenSources(death)
+            local event = open and open[canonical]
             if event then Identify(death, event, entry) end
         end
     end
@@ -228,7 +251,7 @@ function ns.CreateDeathService(deps)
         end
         local pauseReason = environment.PauseReason()
         if pauseReason then
-            log.Trace("death not recorded: logging paused (%s)", pauseReason)
+            log.Trace("death not recorded: logging paused (%s)", log.Text(pauseReason))
             return nil
         end
         local now = clock.Now()
@@ -284,7 +307,7 @@ function ns.CreateDeathService(deps)
         if not database.IsOpen() then
             return
         end
-        log.Trace("PLAYER_DEAD received | logging=%s", environment.PauseReason() or "active")
+        log.Trace("PLAYER_DEAD received | logging=%s", environment.PauseReason() and log.Text(environment.PauseReason()) or "active")
         if waitingSince and clock.Now() - waitingSince < STUCK_WAIT_SECONDS then
             return
         end

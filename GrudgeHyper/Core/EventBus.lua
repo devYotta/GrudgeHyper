@@ -6,7 +6,7 @@ local _, ns = ...
 -- Closed list of internal events. Using a name that is not listed is an error, so typos fail loudly.
 ns.Events = {
     KILL_RECORDED = "KILL_RECORDED",                 -- killRecord, sourceTag
-    KILL_DETAILED = "KILL_DETAILED",                 -- killRecord: the details of its fight are known now, or nil: the example changed
+    KILL_DETAILED = "KILL_DETAILED",                 -- killRecord: the details of its fight are known now
     KILL_DUPLICATE = "KILL_DUPLICATE",               -- existingKillRecord, sourceTag
     DEATH_RECORDED = "DEATH_RECORDED",               -- deathRecord
     DEATH_IDENTIFIED = "DEATH_IDENTIFIED",           -- deathRecord: one more of its attackers is known now
@@ -27,7 +27,7 @@ ns.Events = {
     WORLD_ENTERED = "WORLD_ENTERED",
     PROFILE_RECEIVED = "PROFILE_RECEIVED",           -- profile, isNew: first answer of this player
     VERSION_HEARD = "VERSION_HEARD",                 -- playerName, version: another player's addon told its version
-    GUILD_DATA_CHANGED = "GUILD_DATA_CHANGED",       -- guild events were added, or the demo was switched
+    GUILD_DATA_CHANGED = "GUILD_DATA_CHANGED",       -- guild events were added
     GUILD_EVENT_STORED = "GUILD_EVENT_STORED",       -- event, isOwn: 3 other members stored it just now
     HUNT_STATUS_CHANGED = "HUNT_STATUS_CHANGED",     -- isOpen: can guild events be stored right now?
     GUILD_STANDINGS_CHANGED = "GUILD_STANDINGS_CHANGED", -- Vengeance Points or achievements of a guildmate changed
@@ -42,6 +42,7 @@ ns.Events = {
     ENEMY_PLATES_CHANGED = "ENEMY_PLATES_CHANGED",   -- nameplate unit, or nil for all of them
     ENEMY_NEARBY = "ENEMY_NEARBY",                   -- { name, canonical, mark, class, level }: time for an alert
     ENEMY_SEEN = "ENEMY_SEEN",                       -- nameplate unit of any enemy player, again every few seconds
+    RECORDING_CHANGED = "RECORDING_CHANGED",         -- the Log Recorder started, stopped or deleted a recording
     CORPSE_CHANGED = "CORPSE_CHANGED",               -- what is known about the user's corpse, or the time of it
 }
 
@@ -96,7 +97,7 @@ function ns.CreateEventBus(deps)
     function bus.Publish(event, ...)
         CheckEvent(event)
         for _, entry in ipairs(subscribers[event] or {}) do
-            local ok, err = pcall(entry.handler, ...)
+            local ok, err = ns.Try(entry.handler, ...)
             if not ok and onError then
                 onError(event, err)
             end

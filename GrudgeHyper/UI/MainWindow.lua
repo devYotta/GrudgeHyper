@@ -46,7 +46,7 @@ function ns.CreateMainWindow(deps)
 
     --- Redraws the visible tab. A failing tab is reported and leaves the window usable.
     function window.RefreshTab()
-        local ok, err = pcall(tabs[view.tab].Refresh)
+        local ok, err = ns.Try(tabs[view.tab].Refresh)
         if not ok then
             log.ReportError("Tab " .. view.tab, err)
         end
@@ -255,6 +255,7 @@ function ns.CreateMainWindow(deps)
     --- Opens the window on a tab; without an id, on the tab shown last.
     function window.ShowTab(id)
         view.tab = id or view.tab
+        log.Trace("page opened: %s", view.tab)
         if not frame then
             CreateWindow()
         end

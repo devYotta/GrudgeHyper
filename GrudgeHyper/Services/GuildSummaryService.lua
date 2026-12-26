@@ -25,7 +25,7 @@ function ns.CreateGuildSummaryService(deps)
     local summaries = {}
 
     local function Say(text)
-        log.Print((repo.IsDemo() and L("|cff9c907a(Demo)|r ") or "") .. text)
+        log.Print(text)
     end
 
     -- The user's guild -------------------------------------------------------------------------------
@@ -33,7 +33,7 @@ function ns.CreateGuildSummaryService(deps)
     --- Numbers of the user's guild as this member knows them, or nil without a guild or without guild sharing.
     function summaries.Own()
         local store = repo.Store()
-        if not store or not (repo.IsDemo() or sync.IsSharing()) then return nil end
+        if not store or not sync.IsSharing() then return nil end
         local summary = {
             active = rewards.ActiveMembers(), avenged = 0, finished = 0, paid = 0, unanswered = 0, rewards = 0,
             isRecruiting = repo.Board().IsRecruiting(),
@@ -55,7 +55,7 @@ function ns.CreateGuildSummaryService(deps)
 
     -- Remembers calls for help, whether somebody accepted, and how they ended. Canceled ones do not count.
     bus.Subscribe(ns.Events.ASSIST_CHANGED, function(call)
-        if not call or repo.IsDemo() or not repo.Store() then return end
+        if not call or not repo.Store() then return end
         local calls = repo.Store().calls
         if call.result == "canceled" then
             calls[call.id] = nil
@@ -108,7 +108,7 @@ function ns.CreateGuildSummaryService(deps)
     bus.Subscribe(ns.Events.TARGET_CHANGED, function() Remember("target") end, 10)
 
     bus.Subscribe(ns.Events.PROFILE_RECEIVED, function(entry)
-        if entry.isOwn or repo.IsDemo() or messages.Waiting() >= MAX_WAITING or settings.Get("shareProfile") ~= true then return end
+        if entry.isOwn or messages.Waiting() >= MAX_WAITING or settings.Get("shareProfile") ~= true then return end
         local key, now, own = identity.Canonical(entry.displayName), clock.Now(), summaries.Own()
         if not own or GuildOf(key) == repo.GuildName() or now - (sentAt[key] or -SEND_AGAIN_SECONDS) < SEND_AGAIN_SECONDS then return end
         for other, at in pairs(sentAt) do
@@ -123,7 +123,7 @@ function ns.CreateGuildSummaryService(deps)
         if channel ~= "WHISPER" or not guild or settings.Get("shareProfile") ~= true then return end
         local key = identity.Canonical(sender)
         if GuildOf(key) ~= guild or guild == units.Guild("player") then
-            log.Trace("guild summary from %s ignored: the game shows another guild", sender)
+            log.Trace("guild summary from %s ignored: the game shows another guild", log.Name(sender))
             return
         end
         guilds.Add(guild, key, sender, summary)
@@ -142,13 +142,7 @@ function ns.CreateGuildSummaryService(deps)
 
     --- Guilds the user met. order: "met", "active", "calls", "rewards" or "name"
     function summaries.List(order)
-        local list = {}
-        if repo.IsDemo() then
-            for name, guild in pairs(ns.GuildDemo.Guilds(calendar.Now())) do list[#list + 1] = guilds.Describe(name, guild) end
-        else
-            list = guilds.List()
-        end
-        local value = ORDER[order]
+        local list, value = guilds.List(), ORDER[order]
         table.sort(list, function(a, b)
             if value(a) ~= value(b) then return value(a) < value(b) end
             return a.name < b.name
@@ -158,9 +152,7 @@ function ns.CreateGuildSummaryService(deps)
 
     --- Opens an empty whisper to the member who told about the guild. Only from a click.
     function summaries.Contact(entry)
-        if repo.IsDemo() then
-            Say(L("In a real list, this would open a whisper to %s.", entry.contact))
-        elseif not deps.groupActions.OpenWhisper(entry.contact) then
+        if not deps.groupActions.OpenWhisper(entry.contact) then
             Say(L("The chat didn't open. You can whisper %s yourself.", entry.contact))
         end
     end
@@ -194,9 +186,7 @@ function ns.CreateGuildSummaryService(deps)
     function summaries.Scan()
         local blocked = messages.BlockReason()
         if scan then return end
-        if repo.IsDemo() then
-            Say(L("In a real list, this would ask the players around you about their guilds."))
-        elseif settings.Get("shareProfile") ~= true then
+        if settings.Get("shareProfile") ~= true then
             Say(L("Turn on profile sharing in Settings first. Players only answer those who share as well."))
         elseif blocked then
             Say(L("You can't look for guilds now: %s.", blocked))

@@ -24,7 +24,7 @@ function ns.CreateKillRecaps(deps)
         events = deps.rivals.KillEvents()
         for i = #kills, 1, -1 do
             local kill = kills[i]
-            if type(kill) == "table" and kill.isPlayer ~= false and (killRecaps.IsDemo() or page.IsOfCharacter(kill)) then items[#items + 1] = kill end
+            if type(kill) == "table" and kill.isPlayer ~= false and page.IsOfCharacter(kill) then items[#items + 1] = kill end
         end
         return items
     end
@@ -95,16 +95,15 @@ function ns.CreateKillRecaps(deps)
     end
 
     local function Actions(kill, people)
-        local enemies, isDemo = NewEnemies(people), killRecaps.IsDemo()
+        local enemies = NewEnemies(people)
         local place = kill and type(kill.place) == "table" and tonumber(kill.place.mapId) and tonumber(kill.place.x) and tonumber(kill.place.y)
             and kill.place or nil
         return {
             page.LogAction(kill, L("Show Players"), L("Back to the players of this fight."), L("Every ability that hit in this fight, and how much damage it did.")),
-            { text = L("Grudge All"), icon = ns.Icons.RECAPS.grudge, isEnabled = #enemies > 0 and not isDemo, onClick = function()
+            { text = L("Grudge All"), icon = ns.Icons.RECAPS.grudge, isEnabled = #enemies > 0, onClick = function()
                 for _, player in ipairs(enemies) do grudges.Add(player, "") end
                 page.Refresh()
-            end, hint = isDemo and L("This is an example. Its players don't exist.")
-                or #enemies > 0 and L("Puts %s you fought here on your Grudge List.", ns.Util.CountOf(#enemies, "player"))
+            end, hint = #enemies > 0 and L("Puts %s you fought here on your Grudge List.", ns.Util.CountOf(#enemies, "player"))
                 or L("Everybody you fought here is already on your Grudge List.") },
             { text = L("Show on Map"), icon = ns.Icons.RECAPS.map, isEnabled = place ~= nil, onClick = function()
                 deps.assistMapPins.ShowDeath({
@@ -182,7 +181,7 @@ function ns.CreateKillRecaps(deps)
             end
             if item.dealt then lines[#lines + 1] = L("They used: %s", RecapText.Names(item.dealt.spells)) end
             if item.taken then lines[#lines + 1] = L("Hit you with: %s", RecapText.Names(item.taken.spells)) end
-            return lines, isEnemy and not killRecaps.IsDemo() and not IsListed(player)
+            return lines, isEnemy and not IsListed(player)
         end
         return {
             overview = { title = Theme.ZoneName(kill.zone), facts = { DescribeBlow(kill, summary), DescribeFight(kill, summary), DescribeWorth(kill, summary) } },
@@ -214,7 +213,6 @@ function ns.CreateKillRecaps(deps)
     end
 
     function page.StatusLine()
-        if killRecaps.IsDemo() then return L("This is an example. Nothing here is saved.") end
         return L("Ruleset: %s  |  Kills: %d (%s)  |  Damage details come from the game's damage meter a few seconds after the fight.",
             servers.ActiveKey(), #page.shown, page.CharacterLabel())
     end

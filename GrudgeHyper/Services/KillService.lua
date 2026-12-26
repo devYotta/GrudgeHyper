@@ -38,7 +38,7 @@ function ns.CreateKillService(deps)
         end
         local pauseReason = environment.PauseReason()
         if pauseReason then
-            log.Trace("kill ignored: logging paused (%s)", pauseReason)
+            log.Trace("kill ignored: logging paused (%s)", log.Text(pauseReason))
             return nil
         end
         local key, name, realm = identity.Split(rawVictim)
@@ -48,13 +48,13 @@ function ns.CreateKillService(deps)
         end
         local now = clock.Now()
         local known = FindKnown(key, name, realm)
-        log.Trace("kill via %s: victim='%s' canon=%s matchedKnown=%s guid=%s", source, key, canonical,
-            known and (known.displayKey or known.key) or "no", victimGuid or "none")
+        log.Trace("kill via %s: victim=%s, matched known player=%s, player ID=%s", source, log.Name(key),
+            known and log.Name(known.displayKey or known.key) or "no", victimGuid and "yes" or "no")
 
         local duplicate = ns.KillRules.FindDuplicate(journal.Kills(), canonical, victimGuid, now, identity)
         if duplicate then
             duplicate.victimGuid = duplicate.victimGuid or victimGuid
-            log.Trace("kill ignored: duplicate of recent kill '%s'", duplicate.victim)
+            log.Trace("kill ignored: duplicate of the kill of %s %d seconds ago", log.Name(duplicate.victim), now - (duplicate.timestamp or now))
             bus.Publish(ns.Events.KILL_DUPLICATE, duplicate, source)
             return nil
         end
@@ -69,7 +69,7 @@ function ns.CreateKillService(deps)
         local character = servers.OwnCharacterName()
         servers.CountLifetime("kills", character)
         players.CountTally("kills", victim, name, realm, now)
-        log.Trace("kill recorded: stored as '%s' | on Grudge List=%s | tally kills now=%s", victim,
+        log.Trace("kill recorded: stored as %s | on Grudge List=%s | kills of this player now=%s", log.Name(victim),
             players.FindGrudge(victim, name, realm) and "yes" or "no", players.Tally(victim).kills)
 
         local context = environment.Context()
@@ -90,7 +90,7 @@ function ns.CreateKillService(deps)
     function kills.OnPartyKill(rawAttacker, rawVictim)
         local pauseReason = environment.PauseReason()
         if pauseReason then
-            log.Trace("PARTY_KILL ignored: logging paused (%s)", pauseReason)
+            log.Trace("PARTY_KILL ignored: logging paused (%s)", log.Text(pauseReason))
             return
         end
         local attacker, victim = units.ReadableGUID(rawAttacker), units.ReadableGUID(rawVictim)
@@ -119,11 +119,11 @@ function ns.CreateKillService(deps)
         -- player that is already tracked. Anyone else is left to the honor / slain message.
         if targetIsVictim then
             if not encounters.IsTrackable("target") then
-                log.Trace("PARTY_KILL victim %s is not hostile: not counted", key)
+                log.Trace("PARTY_KILL victim %s is not hostile: not counted", log.Name(key))
                 return
             end
         elseif not FindKnown(identity.Split(key)) then
-            log.Trace("PARTY_KILL victim %s is not tracked and hostility cannot be verified: waiting for honor/slain message", key)
+            log.Trace("PARTY_KILL victim %s is not tracked and hostility cannot be verified: waiting for honor/slain message", log.Name(key))
             return
         end
         kills.Record(key, "Party Kill", victim)
@@ -133,6 +133,7 @@ function ns.CreateKillService(deps)
     -- (A living target is never the player who was just killed.)
     local function RecordDeadTarget(signal)
         if not encounters.IsTrackable("target") then
+            log.Detail("%s: the current target is no enemy player either", signal)
             return
         end
         if not units.IsDead("target") then
@@ -145,11 +146,21 @@ function ns.CreateKillService(deps)
         end
     end
 
+    -- Every word that is not in the game's own text could be a name.
+    local function HideWords(message, template)
+        return (message:gsub("[^%s%p%d]+", function(word) return not (template or ""):find(word, 1, true) and "?" or nil end))
+    end
+
     --- CHAT_MSG_COMBAT_HONOR_GAIN
     function kills.OnHonorMessage(rawMessage)
         local message = api.ToString(rawMessage)
         local victim = identity.Clean(ns.KillRules.HonorVictim(message, api.ToString(COMBATLOG_HONORGAIN)))
-        log.Trace("honor chat event: '%s' -> victim=%s", message or "<unreadable>", victim ~= "" and victim or "none")
+        if victim == "" then
+            log.Trace("honor message without a victim: %s | the game's own text: %s", message and HideWords(message, api.ToString(COMBATLOG_HONORGAIN)) or "unreadable",
+                COMBATLOG_HONORGAIN)
+        else
+            log.Trace("honor message: victim=%s", log.Name(victim))
+        end
         if victim ~= "" then
             kills.Record(victim, "Honor Kill")
         else
@@ -176,8 +187,8 @@ function ns.CreateKillService(deps)
         end
         if tracked then
             kills.Record(victim, "Killing Blow")
-        elseif log.IsLive() then
-            log.Trace("killing blow on '%s' ignored: not a known player (could be an NPC)", victim)
+        else
+            log.Detail("slain message: not a known player, could be a creature")
         end
     end
 

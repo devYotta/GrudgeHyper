@@ -37,28 +37,23 @@ local HELP = {
     L("/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt"),
     L("/ghyper badge previews the target badge for a few seconds. Pick one with a number:"),
     L("/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned"),
-    L("/ghyper edit lets you move the groups of alerts to where you want them, /ghyper alerts shows several of each at once"),
-    L("/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning"),
+    L("/ghyper edit lets you move the groups of alerts to where you want them"),
+    L("/ghyper nearby shows an example of the nearby alert and the nameplate icons"),
     L("/ghyper history shows the enemies you've come across, /ghyper deaths and /ghyper kills the recaps"),
-    L("/ghyper kills demo fills the Kill Recaps with an example, /ghyper killer shows the question after a death"),
-    L("/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example"),
-    L("/ghyper guild master is the same example from the guild master's side"),
-    L("/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death"),
-    L("/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper bloodbound demo shows an example"),
-    L("/ghyper kindred shows players nearby. To try it alone: /ghyper kindred demo and /ghyper kindred death"),
+    L("/ghyper guild opens the Guild Vendetta tab, /ghyper assist shows the rallies of your guild"),
+    L("/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper kindred shows players nearby"),
     L("/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"),
-    L("To try a pact alone: /ghyper pact demo, then /ghyper pact found, invitation, sighting, rally demo or death"),
     L("/ghyper nominate puts your target on your guild's Hunt"),
     L("/ghyper profile shows the GrudgeHyper profile of your target, or your own"),
     L("/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"),
+    L("/ghyper record opens the Log Recorder, for when something doesn't work"),
     L("/ghyper debug, probe, log and trace help with troubleshooting"),
     L("/ghyper net self tests alone whether hidden messages arrive, /ghyper net tests it with your target and your guild"),
     L("/ghyper net offline tests what the game does with a message to a player who is not online"),
 }
 
---- deps: database, servers, grudges, killRecaps, grudgePrompt, window, toast, killBanner, badges, profilePanel, networkTest, wanted, nominations,
----       assist, kindred, pact, pactTargets, pactNaming, pactRally, pactInvite, bloodboundSummary, view,
----       nearbyWindow, nameplateIcons, corpse, noticeEditor, maintenance, diagnostics, languageChoice, vengeance, identity, log
+--- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, nominations, pactNaming, pactInvite, view,
+---       nearbyWindow, nameplateIcons, noticeEditor, recorderWindow, maintenance, diagnostics, languageChoice, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
     local killBanner, maintenance, diagnostics = deps.killBanner, deps.maintenance, deps.diagnostics
@@ -86,10 +81,8 @@ function ns.CreateSlashCommands(deps)
         window.ShowTab("bloodbound")
     end
 
-    -- Opens a page of the pact; run is called first.
-    local function OpenPact(page, run)
+    local function OpenPact(page)
         return function()
-            if run then run() end
             deps.view.bloodboundPage, deps.view.pactPage = "pact", page
             window.ShowTab("bloodbound")
         end
@@ -109,65 +102,30 @@ function ns.CreateSlashCommands(deps)
         probe = diagnostics.Probe,
         log = diagnostics.Log,
         trace = diagnostics.ToggleTrace,
+        record = function() deps.recorderWindow.Open() end,
         banner = killBanner.Preview,
         screenshot = killBanner.TestScreenshot,
         badge = badges.Preview,
         nearby = function()
-            deps.nearbyWindow.RunDemo()
-            if deps.nameplateIcons.RunDemo() == 0 then
+            deps.nearbyWindow.Preview()
+            if deps.nameplateIcons.Preview() == 0 then
                 log.Print(L("No nameplates on screen. Turn them on and stand near other players or creatures to see the icons."))
             end
         end,
-        corpse = deps.corpse.RunDemo,
         edit = function() deps.noticeEditor.Open() end,
-        alerts = function()
-            for _, demo in ipairs({ deps.assist.RunDemoTwo, deps.pact.RunDemoInvitation, deps.grudgePrompt.RunDemo, deps.kindred.RunDemoWarning,
-                deps.kindred.RunDemoWarning, deps.nearbyWindow.RunDemo, deps.toast.RunDemo, killBanner.RunDemo }) do demo() end
-        end,
         profile = deps.profilePanel.Run,
         history = OpenHistory("encounters"),
         deaths = OpenHistory("deaths"),
         kills = OpenHistory("kills"),
-        killer = deps.grudgePrompt.RunDemo,
-        ["kills demo"] = function()
-            deps.killRecaps.ToggleDemo()
-            OpenHistory("kills")()
-        end,
         guild = function() window.ShowTab("guild") end,
         assist = function()
             deps.view.guildPage = "assist"
             window.ShowTab("guild")
         end,
-        ["assist demo"] = deps.assist.RunDemo,
-        ["assist death"] = deps.assist.RunDemoDeath,
-        ["guild demo"] = function()
-            deps.wanted.ToggleDemo()
-            window.ShowTab("guild")
-        end,
-        ["guild master"] = function()
-            deps.wanted.ToggleDemo(true)
-            deps.view.guildPage = "reports"
-            window.ShowTab("guild")
-        end,
         kindred = OpenKindred,
         bloodbound = OpenBloodbound,
-        ["bloodbound demo"] = function()
-            deps.bloodboundSummary.ToggleDemo()
-            OpenBloodbound()
-        end,
-        ["kindred demo"] = function()
-            deps.kindred.ToggleDemo()
-            OpenKindred()
-        end,
-        ["kindred death"] = deps.kindred.RunDemoWarning,
         pact = OpenPact("targets"),
-        ["pact demo"] = OpenPact("targets", deps.pact.ToggleDemo),
-        ["pact found"] = OpenPact("members", deps.pact.RunDemoFounding),
-        ["pact invitation"] = deps.pact.RunDemoInvitation,
-        ["pact sighting"] = deps.pactTargets.RunDemoSighting,
         ["pact rally"] = OpenPact("rally"),
-        ["pact rally demo"] = OpenPact("rally", deps.pactRally.RunDemo),
-        ["pact death"] = deps.pactRally.RunDemoDeath,
         ["pact invite"] = deps.pactInvite.OpenForTarget,
         ["pact target"] = deps.pactNaming.AskTarget,
         nominate = deps.nominations.AskTarget,
@@ -206,6 +164,9 @@ function ns.CreateSlashCommands(deps)
 
     local function HandlePanelCommand(message)
         local command = string.lower(identity.Trim(message)):gsub("%s+", " ")
+        -- Only what is known: the rest could be a note.
+        log.Trace("command: /ghyper %s", (COMMANDS[command] or command == "" or command == "debug") and command or command:match("^add%f[%s%z]") and "add <text>"
+            or command:match("^language ?%a*$") or command:match("^size %d+%%?$") or "<unknown>")
         if command == "debug" then
             diagnostics.Debug() -- works even when the database failed to open
         elseif not database.IsOpen() then
@@ -221,7 +182,7 @@ function ns.CreateSlashCommands(deps)
         elseif command:match("^size %d+%%?$") then
             window.SetSize(tonumber(command:match("%d+")))
         else
-            for _, line in ipairs(HELP) do log.Print(line) end
+            for _, line in ipairs(HELP) do log.Show(line) end
         end
     end
 

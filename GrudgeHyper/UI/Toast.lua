@@ -10,7 +10,7 @@ local KINDS = { -- icon of each kind; a rank has its own emblem
     achievement = Icons.MEDAL.unlocked, challenge = Icons.CHALLENGE.done, debt = Icons.CARDS.debts, pact = Icons.BLOODBOUND_PAGES.pact,
 }
 
---- deps: notices, settings, clock, bus
+--- deps: notices, settings, clock, bus, log
 function ns.CreateToast(deps)
     local settings, bus = deps.settings, deps.bus
     local toast, count = {}, 0
@@ -33,15 +33,8 @@ function ns.CreateToast(deps)
     end
 
     --- kind: a key of KINDS, or "rank" with the rank's ID. Without a kind it is silent and shows the addon's icon.
-    function toast.Show(...)
-        if settings.Get("vhNotifications") then Add(...) end
-    end
-
-    --- Three examples, also when pop-ups are off.
-    function toast.RunDemo()
-        Add(L("Achievement Unlocked"), L("The first of three examples."), nil, "achievement")
-        Add(L("Challenge Complete"), L("The second one waited for its turn."), nil, "challenge")
-        Add(L("Achievement Unlocked"), L("The last one."), nil, "achievement")
+    function toast.Show(title, ...)
+        if settings.Get("vhNotifications") then Add(title, ...) else deps.log.Trace("pop-up not shown, they are off: %s", deps.log.Text(title)) end
     end
 
     bus.Subscribe(ns.Events.TOAST, toast.Show)

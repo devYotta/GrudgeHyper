@@ -19,7 +19,7 @@ function ns.CreateHistoryTab(deps)
     local widgets, view = deps.widgets, deps.view
     local pages = { encounters = ns.CreateHistoryEncounters(deps), deaths = ns.CreateDeathRecaps(deps), kills = ns.CreateKillRecaps(deps) }
     local tab = { id = "history" }
-    local panel, first, second, leaveExample
+    local panel, first, second
     local buttons = {}
 
     local function BuildBar()
@@ -47,8 +47,6 @@ function ns.CreateHistoryTab(deps)
         content:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(Shared.NAV_HEIGHT + 8))
         content:SetSize(BAR_WIDTH, 410)
         for _, page in pairs(pages) do page.Build(content) end
-        leaveExample = widgets.CreateButton(panel, 120, L("Close Example"), deps.killRecaps.ToggleDemo, 18)
-        leaveExample:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
         local elapsed = 0
         panel:SetScript("OnUpdate", function(_, delta)
             elapsed = elapsed + delta
@@ -70,7 +68,6 @@ function ns.CreateHistoryTab(deps)
         local line, detail = open.Summary()
         first:SetText(line)
         second:SetText(detail)
-        leaveExample:SetShown(view.historyPage == "kills" and deps.killRecaps.IsDemo())
         panel.statusText:SetText(open.StatusLine())
     end
 

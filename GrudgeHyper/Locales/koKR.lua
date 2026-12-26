@@ -248,6 +248,7 @@ ns.AddTexts({
     ["Best so far: <%s>"] = "최고 기록: <%s>",
     ["Dying to a rival who already owes you a Blood Debt breaks the streak."] = "이미 피의 빚이 있는 라이벌에게 죽으면 연속 기록이 끊깁니다.",
     ["Achievement unlocked: %s"] = "업적 달성: %s",
+    ["Challenge Complete"] = "도전 완료",
 
     -- Services/VengeanceService.lua
     ["New rank: %s"] = "새 등급: %s",
@@ -281,7 +282,6 @@ ns.AddTexts({
     ["Some of your guildmates use a newer version of GrudgeHyper with other rules. Please update, or your leaderboard will differ from theirs."] = "일부 길드원이 규칙이 다른 최신 GrudgeHyper를 쓰고 있습니다. 업데이트하지 않으면 순위표가 서로 달라집니다.",
 
     -- Services/WantedService.lua
-    ["|cff9c907a(Demo)|r "] = "|cff9c907a(예시)|r ",
     ["%s is already on the list. %s nominated them."] = "%s님은 이미 목록에 있습니다. 지목: %s.",
     ["Your guild already killed %s this month. You can nominate them again next month."] = "이번 달에 길드가 이미 %s님을 처치했습니다. 다음 달에 다시 지목할 수 있습니다.",
     ["You can have one nomination at a time, and yours is %s."] = "한 번에 한 명만 지목할 수 있습니다. 현재 지목: %s.",
@@ -329,7 +329,6 @@ ns.AddTexts({
     ["You're helping %s. Join their group within %d minutes."] = "%s님을 돕고 있습니다. %d분 안에 파티에 들어가세요.",
     ["You didn't join %s's group within %d minutes, so you're no longer helping."] = "%s님의 파티에 %d분 안에 들어가지 않아 더 이상 돕지 않습니다.",
     ["You're no longer helping %s."] = "더 이상 %s님을 돕지 않습니다.",
-    ["In a real rally, the game would now contact %s."] = "실제 지원 요청이라면 지금 게임이 %s님에게 연락합니다.",
     ["The game didn't send your request. Try whispering them instead."] = "게임이 요청을 보내지 않았습니다. 귓속말을 보내 보세요.",
     ["The game didn't send the invitation. Try inviting them by hand."] = "게임이 초대를 보내지 않았습니다. 직접 초대해 보세요.",
     ["You and %s are in different copies of the world. If the game offers to bring you together, accept it."] = "%s님과 서로 다른 월드 사본에 있습니다. 게임이 함께 모아 주겠다고 하면 수락하세요.",
@@ -340,7 +339,6 @@ ns.AddTexts({
     ["%s for avenging %s."] = "%s, %s님의 복수를 했습니다.",
     ["You avenged %s again. Helping the same guildmate pays once a day."] = "%s님의 복수를 다시 했습니다. 같은 길드원을 돕는 것은 하루에 한 번만 점수가 됩니다.",
     ["You avenged %s, but this kill is worth no guild points."] = "%s님의 복수를 했지만, 이 처치에는 길드 점수가 없습니다.",
-    ["%s needs help against %s in %s."] = "%s님이 %s님에 맞서 도움이 필요합니다 (%s).",
 
     -- Services/ModerationService.lua
     ["Your guild rank doesn't allow that."] = "길드 등급이 낮아 할 수 없습니다.",
@@ -388,12 +386,10 @@ ns.AddTexts({
     ["Nothing to change."] = "바꿀 것이 없습니다.",
     ["Your guild is now shown as recruiting to players your guildmates meet."] = "이제 길드원이 만나는 플레이어에게 길드가 모집 중으로 보입니다.",
     ["Your guild is no longer shown as recruiting."] = "길드가 더 이상 모집 중으로 보이지 않습니다.",
-    ["In a real list, this would open a whisper to %s."] = "실제 목록이라면 %s님에게 보내는 귓속말이 열립니다.",
     ["The chat didn't open. You can whisper %s yourself."] = "대화창이 열리지 않았습니다. %s님에게 직접 귓속말을 보내세요.",
     ["Asked %s nearby. Guilds they share appear in your list."] = "주변 %s에게 물어봤습니다. 공유하는 길드가 목록에 나타납니다.",
     ["%d player"] = { "%d명" },
     ["Nobody new is close enough. Friendly nameplates help, because they show who is around you."] = "가까이에 새로운 사람이 없습니다. 아군 이름표를 켜면 주변에 누가 있는지 보여서 도움이 됩니다.",
-    ["In a real list, this would ask the players around you about their guilds."] = "실제 목록이라면 주변 플레이어에게 길드를 물어봅니다.",
     ["Turn on profile sharing in Settings first. Players only answer those who share as well."] = "먼저 설정에서 프로필 공유를 켜세요. 함께 공유하는 사람에게만 답합니다.",
     ["You can't look for guilds now: %s."] = "지금은 길드를 찾을 수 없습니다: %s.",
     ["You can't look for guilds during combat."] = "전투 중에는 길드를 찾을 수 없습니다.",
@@ -453,8 +449,6 @@ ns.AddTexts({
     ["%s wants to disband your pact."] = "%s님이 서약을 해산하려고 합니다.",
     ["%s wants to remove another player from your pact and needs a co-founder to agree."] = "%s님이 다른 서약원을 내보내려고 합니다. 공동 창립자의 동의가 필요합니다.",
     ["%s You can answer in the window or in the Bloodbound tab."] = "%s 창이나 혈맹 탭에서 답할 수 있습니다.",
-    ["In a real invitation, you would join now."] = "실제 초대라면 지금 들어가게 됩니다.",
-    ["In a real invitation, they would learn that you declined."] = "실제 초대라면 거절했다는 사실이 상대에게 전해집니다.",
     ["You accepted. Waiting for %s..."] = "수락했습니다. %s님을 기다리는 중...",
     ["Your answer couldn't be sent. Ask them to invite you again."] = "답을 보내지 못했습니다. 다시 초대해 달라고 하세요.",
     ["You removed %d players within an hour."] = "한 시간 안에 %d명을 내보냈습니다.",
@@ -525,6 +519,9 @@ ns.AddTexts({
     ["%d grudge"] = { "원한 %d개" },
     ["Replaced everything with a copy of your CamelGrudge data. You can disable CamelGrudge now, so the two don't track the same kills."] = "모두 CamelGrudge 데이터의 사본으로 바꿨습니다. 같은 처치를 두 번 기록하지 않도록 이제 CamelGrudge를 꺼도 됩니다.",
 
+    -- Services/LogRecorder.lua
+    ["The recording stopped after %d minutes. Type /ghyper record to see it."] = "%d분이 지나 기록이 멈췄습니다. 보려면 /ghyper record를 입력하세요.",
+
     -- UI/Theme.lua
     ["unknown time"] = "시간 알 수 없음",
     ["unknown"] = "알 수 없음",
@@ -590,6 +587,27 @@ ns.AddTexts({
     ["Change the language?"] = "언어를 바꿀까요?",
     ["GrudgeHyper will be in %s. The interface reloads for this, which takes a few seconds."] = "GrudgeHyper 언어를 %s(으)로 바꿉니다. 인터페이스를 다시 불러오며 몇 초 걸립니다.",
     ["Reload Now"] = "다시 불러오기",
+
+    -- UI/LogRecorderWindow.lua
+    ["Press Ctrl+C to copy the text, then paste it where you want to share it."] = "Ctrl+C를 눌러 글을 복사한 다음, 공유할 곳에 붙여 넣으세요.",
+    ["It's long, so copy each page."] = "글이 길어서 페이지마다 따로 복사해야 합니다.",
+    ["Log Recorder"] = "로그 기록기",
+    ["Recent Log"] = "최근 로그",
+    ["Your Recording"] = "내 기록",
+    ["%s minutes, %d lines"] = "%s분, %d줄",
+    ["Back"] = "뒤로",
+    ["Record Again"] = "다시 기록",
+    ["Something isn't working? Start the recording, do what you want to check, then stop it. You get a text that shows what GrudgeHyper did and why, and can send it to whoever helps you."] = "문제가 있나요? 기록을 시작하고, 확인하려는 일을 한 다음 멈추세요. GrudgeHyper가 무엇을 왜 했는지 보여 주는 글이 나오며, 도와주는 사람에게 보낼 수 있습니다.",
+    ["What are you testing? (optional)"] = "무엇을 시험하나요? (선택 사항)",
+    ["Nothing is sent to anyone. You read the text first and share it yourself. The names of players are replaced, except those you type here. Your notes and your chats are left out."] = "아무에게도 보내지 않습니다. 먼저 글을 읽어 보고 직접 공유합니다. 여기에 적은 이름을 빼고 플레이어 이름은 모두 바뀝니다. 메모와 대화는 들어가지 않습니다.",
+    ["Start Recording"] = "기록 시작",
+    ["Copy Recent Log"] = "최근 로그 복사",
+    ["What just happened, without a new recording. It has fewer details."] = "새로 기록하지 않고 방금 일어난 일을 보여 줍니다. 내용은 덜 자세합니다.",
+    ["Select All"] = "모두 선택",
+    ["Delete"] = "지우기",
+    ["Recording"] = "기록 중",
+    ["%d of %d lines"] = "%d줄 / %d줄",
+    ["Stop"] = "멈추기",
 
     -- UI/TargetBadges.lua
     ["This is a preview."] = "미리 보기입니다.",
@@ -769,7 +787,6 @@ ns.AddTexts({
     ["Show Players"] = "플레이어 보기",
     ["Back to the players of this fight."] = "이 싸움의 플레이어로 돌아갑니다.",
     ["Every ability that hit in this fight, and how much damage it did."] = "이 싸움에서 명중한 모든 능력과 피해입니다.",
-    ["This is an example. Its players don't exist."] = "예시입니다. 실제 플레이어가 아닙니다.",
     ["Puts %s you fought here on your Grudge List."] = "여기서 싸운 %s을 원한 목록에 올립니다.",
     ["Everybody you fought here is already on your Grudge List."] = "여기서 싸운 상대가 모두 이미 원한 목록에 있습니다.",
     ["Show on Map"] = "지도에서 보기",
@@ -798,7 +815,6 @@ ns.AddTexts({
     ["Best zone"] = "최고의 지역",
     ["Most killed: %s (%d)"] = "가장 많이 처치: %s (%d)",
     ["Nobody killed twice yet"] = "아직 두 번 처치한 상대가 없습니다",
-    ["This is an example. Nothing here is saved."] = "예시입니다. 여기서는 아무것도 저장되지 않습니다.",
     ["Ruleset: %s  |  Kills: %d (%s)  |  Damage details come from the game's damage meter a few seconds after the fight."] = "규칙: %s  |  처치: %d (%s)  |  피해 정보는 싸움이 끝나고 몇 초 뒤 게임의 피해 측정기에서 옵니다.",
 
     -- UI/Tabs/HistoryTab.lua
@@ -808,7 +824,6 @@ ns.AddTexts({
     ["Who killed you, who helped, and who was lurking nearby."] = "누가 나를 죽였고, 누가 도왔고, 누가 근처에 숨어 있었는지.",
     ["Kill Recaps"] = "처치 요약",
     ["How you won each fight, who helped you and who got in the way."] = "각 싸움에서 어떻게 이겼고, 누가 돕고 누가 방해했는지.",
-    ["Close Example"] = "예시 닫기",
 
     -- UI/Tabs/VengeanceOverview.lua
     ["RANK PROGRESS"] = "등급 진행도",
@@ -952,10 +967,6 @@ ns.AddTexts({
     ["Achievement"] = "업적",
     ["Achievement Unlocked"] = "업적 달성",
     ["Pop-ups look like this."] = "알림은 이렇게 보입니다.",
-    ["The first of three examples."] = "세 가지 예시 중 첫 번째.",
-    ["Challenge Complete"] = "도전 완료",
-    ["The second one waited for its turn."] = "두 번째는 차례를 기다렸습니다.",
-    ["The last one."] = "마지막입니다.",
 
     -- UI/Tabs/GuildOverview.lua
     ["Kills"] = "처치",
@@ -1137,9 +1148,6 @@ ns.AddTexts({
     ["No reward is waiting for you. The first three places win, with at least %d guild points."] = "기다리는 보상이 없습니다. 길드 점수가 %d점 이상인 상위 3명이 받습니다.",
 
     -- UI/Tabs/GuildManage.lua
-    ["Officer"] = "관리자",
-    ["Veteran"] = "베테랑",
-    ["Member"] = "길드원",
     ["Nobody saw it"] = "본 사람이 없음",
     ["%d times the same two"] = "같은 두 사람 %d회",
     ["Came in later"] = "나중에 들어옴",
@@ -1265,11 +1273,8 @@ ns.AddTexts({
     ["HUNT WITH YOUR GUILD"] = "길드와 함께 사냥하세요",
     ["Guild sharing is off. Turn it on to take part. You can turn it off again in Settings."] = "길드 공유가 꺼져 있습니다. 참여하려면 켜세요. 설정에서 다시 끌 수 있습니다.",
     ["Turn On Guild Sharing"] = "길드 공유 켜기",
-    ["Show an Example"] = "예시 보기",
     ["Find a Guild"] = "길드 찾기",
     ["You're not in a guild. These are guilds you met whose members use GrudgeHyper. Recruiting ones can be whispered with one click."] = "길드가 없습니다. 길드원이 GrudgeHyper를 쓰는, 만난 적이 있는 길드들입니다. 모집 중인 길드에는 클릭 한 번으로 귓속말을 보낼 수 있습니다.",
-    ["Show a Guild Example"] = "길드 예시 보기",
-    ["This is an example. Nothing here is saved or sent."] = "예시입니다. 여기서는 아무것도 저장되거나 전송되지 않습니다.",
     ["You were taken off the leaderboard. Reason: %s."] = "순위표에서 빠졌습니다. 이유: %s.",
     ["Some guildmates use newer rules. Please update GrudgeHyper, or your scores will differ."] = "일부 길드원이 새 규칙을 쓰고 있습니다. GrudgeHyper를 업데이트하지 않으면 점수가 서로 달라집니다.",
     ["The game doesn't seem to deliver your guild messages right now. Some players have this problem."] = "지금 게임이 길드 메시지를 전달하지 않는 것 같습니다. 일부 플레이어에게 생기는 문제입니다.",
@@ -1283,7 +1288,6 @@ ns.AddTexts({
     ["Kindred is paused: %s."] = "동지 기능 일시 중지: %s.",
     ["Nobody is added while you are in a city or an inn.\n\nGo out into the world to meet Kindred."] = "도시나 여관에 있는 동안에는 추가되지 않습니다.\n\n세상으로 나가 동지를 만나 보세요.",
     ["Nobody yet. Players appear here once you see them, by hovering, targeting, grouping or friendly nameplates."] = "아직 없습니다. 마우스를 올리거나, 대상으로 잡거나, 파티를 맺거나, 아군 이름표로 플레이어를 보면 여기에 나타납니다.",
-    ["|cff9c907a(Demo)|r With a real player, the game would now contact %s."] = "|cff9c907a(예시)|r 실제 플레이어라면 지금 게임이 %s님에게 연락합니다.",
     ["Invite to Group"] = "파티에 초대",
     ["Invite to Pact"] = "서약에 초대",
     ["|cff8a8172Invite to Pact|r"] = "|cff8a8172서약에 초대|r",
@@ -1294,7 +1298,6 @@ ns.AddTexts({
     ["DEATH WARNINGS"] = "죽음 경고",
     ["No warnings yet.\n\n%s"] = "아직 경고가 없습니다.\n\n%s",
     ["Click a warning to see the place on the map. New ones are marked there for 5 minutes, and a right click removes the marker."] = "경고를 클릭하면 지도에서 위치를 봅니다. 새 경고는 5분 동안 지도에 표시되며, 오른쪽 클릭으로 표시를 없앱니다.",
-    ["Try a Warning"] = "경고 시험",
     ["Right-click a player to invite, whisper or inspect them."] = "플레이어를 오른쪽 클릭하면 초대, 귓속말, 살펴보기를 할 수 있습니다.",
     ["Seen %s"] = "%s에 봄",
     ["|cfff0d394%s|r was killed"] = "|cfff0d394%s|r님이 죽었습니다",
@@ -1309,7 +1312,6 @@ ns.AddTexts({
     ["WHAT A PACT IS"] = "서약이란",
     ["FOUND YOUR PACT"] = "서약 맺기",
     ["Invite Player to Pact"] = "플레이어 초대",
-    ["Try Founding a Pact"] = "서약 맺기 시험",
     ["|cfff0d394Co-founder %s|r"] = "|cfff0d394공동 창립자 %s|r",
     ["|cff8a8172Nobody yet|r"] = "|cff8a8172아직 없음|r",
     ["|cffa3e635Accepted|r"] = "|cffa3e635수락함|r",
@@ -1320,6 +1322,7 @@ ns.AddTexts({
     -- UI/Tabs/PactMembers.lua
     ["Founder"] = "창립자",
     ["Co-founder"] = "공동 창립자",
+    ["Member"] = "길드원",
     ["\n\nYour pact has 3 players. It disbands at once."] = "\n\n서약원이 3명이라 바로 해산됩니다.",
     ["Remove %s?"] = "%s님을 내보낼까요?",
     ["Remove"] = "내보내기",
@@ -1416,7 +1419,6 @@ ns.AddTexts({
     -- UI/Tabs/BloodboundOverview.lua
     ["|cffa3e635Kindred On|r"] = "|cffa3e635동지 켜짐|r",
     ["You and players near you warn each other about killers."] = "근처 플레이어와 서로 위험한 적을 경고합니다.",
-    ["This is an example."] = "예시입니다.",
     ["|cffffc864Resting|r"] = "|cffffc864휴식 중|r",
     ["Nobody is added while you are in a city or an inn."] = "도시나 여관에 있는 동안에는 추가되지 않습니다.",
     ["|cffff6655Paused|r"] = "|cffff6655일시 중지|r",
@@ -1525,6 +1527,8 @@ ns.AddTexts({
     ["Your Characters on This Ruleset"] = "이 규칙의 내 캐릭터",
     ["Current character: %s"] = "현재 캐릭터: %s",
     ["Version %s for WoW Forever"] = "버전 %s, WoW Forever용",
+    ["Something Isn't Working?"] = "문제가 있나요?",
+    ["Record what GrudgeHyper does while it happens, then copy the text for whoever helps you."] = "문제가 생길 때 GrudgeHyper가 하는 일을 기록하고, 도와주는 사람을 위해 글을 복사하세요.",
     ["What You Find in Each Tab"] = "각 탭에 있는 것",
     ["General"] = "일반",
     ["Language"] = "언어",
@@ -1734,9 +1738,6 @@ ns.AddTexts({
     ["Puts %s on your Grudge List."] = "%s님을 원한 목록에 올립니다.",
     ["Deny"] = "아니요",
     ["You won't be asked about %s again until you log in the next time."] = "다음 접속 전까지 %s님에 대해 다시 묻지 않습니다.",
-    ["This was an example. %s"] = "예시였습니다. %s",
-    ["The killer would be on your Grudge List now."] = "실제라면 지금 상대가 원한 목록에 올랐을 것입니다.",
-    ["You wouldn't be asked about them again."] = "실제라면 다시 묻지 않을 것입니다.",
     ["Killer for the Grudge List"] = "원한 목록에 올릴 상대",
 
     -- UI/PactInvite.lua
@@ -1805,20 +1806,16 @@ ns.AddTexts({
     ["/ghyper screenshot tries out the trophy screenshot of a kill from The Hunt"] = "/ghyper screenshot: 사냥 처치의 기념 사진을 시험합니다",
     ["/ghyper badge previews the target badge for a few seconds. Pick one with a number:"] = "/ghyper badge: 대상 휘장을 몇 초 동안 미리 봅니다. 숫자로 고를 수 있습니다:",
     ["/ghyper badge 1 The Hunt, 2 Pact, 3 Nemesis, 4 Wanted, 5 Rival, 6 Grudge, 7 Avenged, 8 Pardoned"] = "/ghyper badge 1 사냥, 2 서약, 3 숙적, 4 수배, 5 라이벌, 6 원한, 7 복수 완료, 8 용서",
-    ["/ghyper edit lets you move the groups of alerts to where you want them, /ghyper alerts shows several of each at once"] = "/ghyper edit: 알림창 그룹을 옮깁니다, /ghyper alerts: 종류별로 여러 개를 한 번에 보여 줍니다",
-    ["/ghyper nearby shows an example of the nearby alert and the nameplate icons, /ghyper corpse one of the corpse warning"] = "/ghyper nearby: 근처 알림과 이름표 아이콘의 예시, /ghyper corpse: 시체 경고의 예시",
+    ["/ghyper edit lets you move the groups of alerts to where you want them"] = "/ghyper edit: 알림창 그룹을 옮깁니다",
+    ["/ghyper nearby shows an example of the nearby alert and the nameplate icons"] = "/ghyper nearby: 근처 알림과 이름표 아이콘의 예시",
     ["/ghyper history shows the enemies you've come across, /ghyper deaths and /ghyper kills the recaps"] = "/ghyper history: 마주친 적, /ghyper deaths와 /ghyper kills: 요약",
-    ["/ghyper kills demo fills the Kill Recaps with an example, /ghyper killer shows the question after a death"] = "/ghyper kills demo: 처치 요약을 예시로 채웁니다, /ghyper killer: 죽은 뒤의 질문을 보여 줍니다",
-    ["/ghyper guild opens the Guild Vendetta tab, /ghyper guild demo fills it with an example"] = "/ghyper guild: 길드 복수전 탭을 엽니다, /ghyper guild demo: 예시로 채웁니다",
-    ["/ghyper guild master is the same example from the guild master's side"] = "/ghyper guild master: 길드장이 보는 같은 예시입니다",
-    ["/ghyper assist shows rallies. To try it alone: /ghyper assist demo and /ghyper assist death"] = "/ghyper assist: 지원 요청을 보여 줍니다. 혼자 시험하기: /ghyper assist demo, /ghyper assist death",
-    ["/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper bloodbound demo shows an example"] = "/ghyper bloodbound: 동지와 서약의 개요를 엽니다, /ghyper bloodbound demo: 예시를 보여 줍니다",
-    ["/ghyper kindred shows players nearby. To try it alone: /ghyper kindred demo and /ghyper kindred death"] = "/ghyper kindred: 근처 플레이어를 보여 줍니다. 혼자 시험하기: /ghyper kindred demo, /ghyper kindred death",
+    ["/ghyper guild opens the Guild Vendetta tab, /ghyper assist shows the rallies of your guild"] = "/ghyper guild: 길드 복수전 탭을 엽니다, /ghyper assist: 길드의 지원 요청을 보여 줍니다",
+    ["/ghyper bloodbound opens the overview of Kindred and your pact, /ghyper kindred shows players nearby"] = "/ghyper bloodbound: 동지와 서약의 개요를 엽니다, /ghyper kindred: 근처 플레이어를 보여 줍니다",
     ["/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"] = "/ghyper pact: 내 서약, /ghyper pact invite: 초대 창, /ghyper pact target: 현재 적 대상을 지목합니다",
-    ["To try a pact alone: /ghyper pact demo, then /ghyper pact found, invitation, sighting, rally demo or death"] = "서약을 혼자 시험하기: /ghyper pact demo, 그다음 /ghyper pact found, invitation, sighting, rally demo, death",
     ["/ghyper nominate puts your target on your guild's Hunt"] = "/ghyper nominate: 대상을 길드의 사냥 목록에 올립니다",
     ["/ghyper profile shows the GrudgeHyper profile of your target, or your own"] = "/ghyper profile: 대상 또는 나의 GrudgeHyper 프로필을 보여 줍니다",
     ["/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"] = "/ghyper clear, resetkeep, purgeall, import: 데이터를 관리합니다 (모두 먼저 묻습니다)",
+    ["/ghyper record opens the Log Recorder, for when something doesn't work"] = "/ghyper record는 문제가 있을 때 쓰는 로그 기록기를 엽니다",
     ["/ghyper debug, probe, log and trace help with troubleshooting"] = "/ghyper debug, probe, log, trace: 문제를 찾는 데 도움이 됩니다",
     ["/ghyper net self tests alone whether hidden messages arrive, /ghyper net tests it with your target and your guild"] = "/ghyper net self: 숨은 메시지가 도착하는지 혼자 시험합니다, /ghyper net: 대상과 길드로 시험합니다",
     ["/ghyper net offline tests what the game does with a message to a player who is not online"] = "/ghyper net offline: 접속하지 않은 플레이어에게 보낸 메시지를 게임이 어떻게 하는지 시험합니다",

@@ -54,7 +54,7 @@ function ns.CreateGuildTab(deps)
     }
     local panel, board, bar, subBar, content, listHost, intro, finder
     local pageButtons, subButtons = {}, {}
-    local shownGuild -- guild or demo the pages were drawn for
+    local shownGuild -- guild the pages were drawn for
 
     local function BuildPages()
         bar = Shared.CreatePanel(widgets, board, 0, 0, BAR_WIDTH, Shared.NAV_HEIGHT)
@@ -75,8 +75,6 @@ function ns.CreateGuildTab(deps)
             subButtons[page.id] = Shared.CreateSubButton(widgets, subBar, SUB_BUTTON_WIDTH, item, function() nav.ShowPage(page.id) end)
             subButtons[page.id]:SetPoint("LEFT", subBar, "LEFT", 8 + (i - 1) * (SUB_BUTTON_WIDTH + Shared.SUB_GAP), 0)
         end
-        board.leave = widgets.CreateButton(board, 120, L("Close Example"), function() wanted.ToggleDemo() end, 18)
-        board.leave:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
     end
 
     local function BuildIntro()
@@ -91,7 +89,6 @@ function ns.CreateGuildTab(deps)
             :SetText(L("Guild sharing is off. Turn it on to take part. You can turn it off again in Settings."))
         local turnOn = widgets.CreateButton(pane, 200, L("Turn On Guild Sharing"), function() settings.Set("shareGuild", true) end)
         turnOn:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 24, 22)
-        widgets.CreateButton(pane, 150, L("Show an Example"), wanted.ToggleDemo):SetPoint("LEFT", turnOn, "RIGHT", 12, 0)
     end
 
     -- Above the list of guilds, for players without one.
@@ -100,9 +97,8 @@ function ns.CreateGuildTab(deps)
         finder:SetAllPoints()
         local pane = Shared.CreatePanel(widgets, finder, 0, 0, 828, FINDER_HEIGHT)
         widgets.CreateText(pane, "GameFontNormalLarge", "TOPLEFT", pane, "TOPLEFT", 16, -14, 560):SetText(L("Find a Guild"))
-        widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 16, -38, 590)
+        widgets.CreateWrappedText(pane, "GameFontHighlightSmall", 16, -38, 790)
             :SetText(L("You're not in a guild. These are guilds you met whose members use GrudgeHyper. Recruiting ones can be whispered with one click."))
-        widgets.CreateButton(pane, 180, L("Show a Guild Example"), wanted.ToggleDemo):SetPoint("RIGHT", pane, "RIGHT", -16, 0)
     end
 
     function tab.Build(parent)
@@ -165,9 +161,6 @@ function ns.CreateGuildTab(deps)
     end
 
     local function StatusLine(summary)
-        if repo.IsDemo() then
-            return L("This is an example. Nothing here is saved or sent.")
-        end
         local ban = moderation.OwnBan(summary.month)
         if ban then
             return L("You were taken off the leaderboard. Reason: %s.", ns.GuildBoard.REASONS[ban.reason])
@@ -189,7 +182,7 @@ function ns.CreateGuildTab(deps)
 
     function tab.Refresh()
         local summary = wanted.Summary()
-        local isOn = repo.IsDemo() or settings.Get("shareGuild") == true
+        local isOn = settings.Get("shareGuild") == true
         local isShown = summary ~= nil and isOn
         board:SetShown(isShown)
         intro:SetShown(summary ~= nil and not isOn)
@@ -205,13 +198,11 @@ function ns.CreateGuildTab(deps)
             panel.statusText:SetText(not summary and L("Guilds are removed 90 days after you last met a member.") or "")
             return
         end
-        local guild = tostring(repo.GuildName()) .. tostring(repo.IsDemoMaster())
-        if guild ~= shownGuild then
-            shownGuild = guild
+        if repo.GuildName() ~= shownGuild then
+            shownGuild = repo.GuildName()
             leaderboard.Reset()
             manage.Reset()
         end
-        board.leave:SetShown(repo.IsDemo())
         guildList.SetFinder(false)
         ShowPage(summary)
         panel.statusText:SetText(string.format("%s  |  %s", repo.GuildName(), StatusLine(summary)))

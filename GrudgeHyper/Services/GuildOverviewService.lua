@@ -36,9 +36,8 @@ function ns.CreateGuildOverviewService(deps)
     --- Members with the most Vengeance Points: { name, points, unlocked, isOwn }, and how many members are known.
     function overview.Top(count)
         local list, now, ownKey = {}, calendar.Now(), identity.Canonical(units.OwnFullName())
-        local standings = repo.IsDemo() and ns.GuildDemo.Standings(now) or repo.Store().standings
-        for key, entry in pairs(standings) do
-            if key ~= ownKey and now - entry.at <= KEEP_SECONDS and (repo.IsDemo() or roster.IsMember(key) ~= false) then
+        for key, entry in pairs(repo.Store().standings) do
+            if key ~= ownKey and now - entry.at <= KEEP_SECONDS and roster.IsMember(key) ~= false then
                 list[#list + 1] = entry
             end
         end
@@ -59,7 +58,7 @@ function ns.CreateGuildOverviewService(deps)
     --- For each period: { label, count, accepted, avenged }. Only calls this addon saw, without canceled ones.
     function overview.Calls()
         local now, result = calendar.Now(), {}
-        local calls = repo.IsDemo() and ns.GuildDemo.Calls(now) or repo.Store().calls
+        local calls = repo.Store().calls
         for i, period in ipairs(PERIODS) do
             local entry = { label = period[1], count = 0, accepted = 0, avenged = 0 }
             for _, call in pairs(calls) do
@@ -115,11 +114,8 @@ function ns.CreateGuildOverviewService(deps)
 
     function overview.Summary() return wanted.Summary() end
 
-    --- The guild tabard's images, or nil: the example guild has none.
-    function overview.Tabard()
-        if repo.IsDemo() then return nil end
-        return roster.TabardFiles()
-    end
+    --- The guild tabard's images, or nil.
+    function overview.Tabard() return roster.TabardFiles() end
 
     return overview
 end

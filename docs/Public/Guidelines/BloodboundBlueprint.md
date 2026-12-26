@@ -151,7 +151,7 @@ Whispers only. Each kind has its own handler and ignores senders who are not on 
 |---|---|---|
 | `KIN` | question or answer, class, level | 1 |
 | `KINBYE` | none: the sender removed you | 1 |
-| `WARN` | time, enemy, class, level, other attackers, zone, and map, x, y for those who may know the place | 1 |
+| `WARN` | time, enemy, class, level, other attackers, zone, map, x, y for those who may know the place (otherwise 0), and the map of the zone, which works in every language | 1 |
 | `KINSAW` | enemy, map, x, y: your killer is near your corpse | 1 |
 | `PACTINV`, `PACTYES`, `PACTNO` | pact, found or join, players / pact, class / pact, reason | 2 |
 | `PACTHI` | pact, number of the records, number of the targets, answer wanted, slot versions held, points, slain targets, rallies told:answered | 2 |
@@ -234,12 +234,11 @@ Every member keeps a copy in the saved data of the server.
 | File | Content | Step |
 |---|---|---|
 | `Domain/DeathWarning.lua` | Fields, checks and limits of a warning. No game functions | 1 |
-| `Services/KindredService.lua` | The list, meeting players, sending and receiving warnings, the demo | 1 |
+| `Services/KindredService.lua` | The list, meeting players, sending and receiving warnings | 1 |
 | `UI/KindredWindow.lua` | The small warning window | 1 |
 | `UI/Tabs/BloodboundKindred.lua` | The Kindred page | 1 |
 | `UI/Tabs/BloodboundTab.lua` | The tab and its page buttons | 1 |
 | `Domain/PactBoard.lua` | Records, roles, targets, cooldowns. No game functions | 2, 4 |
-| `Domain/PactDemo.lua` | The example pact | 2, 4 |
 | `Data/PactRepository.lua` | Saved pact data | 2 |
 | `Services/PactSyncService.lua` | Sending, storing, catching up | 2 |
 | `Services/PactService.lua` | Founding, invitations, roles, leaving, disbanding | 2 |
@@ -280,23 +279,14 @@ The descriptions are in `UI/Assets.lua`. Until a file exists, a similar image ta
 
 ## 2.9 Build order
 
-1. **The tab and Kindred** with death warnings, demo and the offline test.
+1. **The tab and Kindred** with death warnings and the offline test.
 2. **Pact:** creating, roster, invitations, roles, catching up.
 3. **Pact Rally.**
 4. **Pact targets:** slots, received counts, cooldowns, sightings, badge, banner.
 
-Each step has its own demo, because one player alone cannot test it with others:
-
-| Command | Shows |
-|---|---|
-| `/ghyper bloodbound demo` | The overview with both examples |
-| `/ghyper kindred demo`, `kindred death` | Kindred, a warning |
-| `/ghyper pact demo` | A pact with 7 players and 5 targets, again to close it |
-| `/ghyper pact found` | Founding: two made-up players accept after a few seconds |
-| `/ghyper pact invitation` | Being invited |
-| `/ghyper pact rally demo`, `pact death` | A member's rally, your own rally |
-| `/ghyper pact sighting` | A member sees a target |
-| `/ghyper badge 2`, `/ghyper banner 4` | Badge and kill banner of a pact target |
+One player alone cannot try this with others, so the automated tests simulate several players. `tests/samples.lua` fills a guild and a
+pact with made-up data for the tests; the addon itself has no example data. `/ghyper badge 2` and `/ghyper banner 4` preview the badge and
+the kill banner of a pact target.
 
 ## 2.10 Automated tests
 
@@ -304,5 +294,5 @@ Each step has its own demo, because one player alone cannot test it with others:
 - Up to five players found a pact, change roles, leave, disband, name the same enemy, kill targets, and catch up after being away.
 - Nonsense, strangers, repeated and late messages change nothing.
 - False kills, mass removal, and a stranger's claim to a pact have no lasting effect.
-- The demo sends and saves nothing.
+- The previews from the settings send and save nothing.
 - Cities, pauses and combat send no questions.

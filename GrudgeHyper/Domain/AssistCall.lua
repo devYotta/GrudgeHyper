@@ -39,28 +39,23 @@ function AssistCall.ReadHistory(saved, now)
     return history
 end
 
---- Example entries. lines: { caller, seconds ago, enemy, class, level, zone, helpers, result, killer }. Name(who) returns
---- a name; "me" is the user.
-function AssistCall.ExampleHistory(lines, Name, now)
-    local history = {}
-    for i, line in ipairs(lines) do
-        local entry = {
-            id = "demo:" .. i, at = now - line[2], caller = Name(line[1]), enemy = line[3], class = line[4], level = line[5], zone = line[6],
-            helpers = {}, result = line[8], killer = line[9] and Name(line[9]) or nil, isOwn = line[1] == "me",
-        }
-        for j, helper in ipairs(line[7]) do
-            entry.helpers[j] = Name(helper)
-            if helper == "me" then entry.isAnswered = true end
-        end
-        history[entry.id] = entry
-    end
-    return history
-end
-
 --- Position from three text fields, or nil. Map 0 means that the sender's position is not known.
 function AssistCall.ReadPosition(mapId, x, y)
     mapId, x, y = WireFormat.ReadNumber(mapId, 999999), WireFormat.ReadNumber(x, 1000), WireFormat.ReadNumber(y, 1000)
     return mapId and mapId > 0 and x and y and { mapId = mapId, x = x, y = y } or nil
+end
+
+--- Map of a zone from a text field, or nil. Earlier versions do not send it.
+function AssistCall.ReadZoneId(field)
+    local zoneId = WireFormat.ReadNumber(field, 999999)
+    return zoneId and zoneId > 0 and zoneId or nil
+end
+
+--- Whether a call or warning is about the zone the user is in. The names only decide where one side has no map of its
+--- zone, because two games can have different languages.
+function AssistCall.IsSameZone(item, zone, zoneId)
+    if item.zoneId and zoneId then return item.zoneId == zoneId end
+    return item.zone ~= "" and item.zone == ns.Util.Truncate(zone or "", 40)
 end
 
 --- mapId, x, y for sending.
@@ -69,9 +64,10 @@ function AssistCall.PositionFields(position)
     return position.mapId, position.x, position.y
 end
 
---- The fields of a call in sending order. call: { at, enemy, class, level, others, zone, position }
+--- The fields of a call in sending order. call: { at, enemy, class, level, others, zone, position, zoneId }
 function AssistCall.Fields(call)
-    return call.at, call.enemy, call.class or "", call.level, call.others, call.zone, AssistCall.PositionFields(call.position)
+    local mapId, x, y = AssistCall.PositionFields(call.position)
+    return call.at, call.enemy, call.class or "", call.level, call.others, call.zone, mapId, x, y, call.zoneId or 0
 end
 
 --- A checked call from plain fields, or nil.
@@ -85,7 +81,7 @@ function AssistCall.Read(caller, callerKey, ...)
         id = string.format("%s:%d", callerKey, at), caller = caller, callerKey = callerKey, at = at,
         endsAt = at + AssistCall.CALL_SECONDS, enemy = enemy, class = GuildBoard.ReadClass(fields[3]), level = level,
         others = others, zone = ns.Util.Truncate(fields[6] or "", 40),
-        position = AssistCall.ReadPosition(fields[7], fields[8], fields[9]), helpers = {},
+        position = AssistCall.ReadPosition(fields[7], fields[8], fields[9]), zoneId = AssistCall.ReadZoneId(fields[10]), helpers = {},
     }
 end
 

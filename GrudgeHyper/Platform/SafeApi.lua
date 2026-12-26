@@ -4,6 +4,28 @@
 -- that comes from the client goes through IsReadable (or a helper built on it) BEFORE any such use.
 local _, ns = ...
 
+-- The client's xpcall passes values on, plain Lua's does not.
+local canPassValues = select(2, xpcall(function(value) return value end, function() end, true)) == true
+local errorPlace
+
+local function RememberPlace(err)
+    errorPlace = type(debugstack) == "function" and debugstack(2, 4, 0) or nil
+    return err
+end
+
+--- Like pcall. Use it where an error is reported afterwards: the log then also tells which functions led to it.
+function ns.Try(fn, ...)
+    if not canPassValues then return pcall(fn, ...) end
+    return xpcall(fn, RememberPlace, ...)
+end
+
+--- The functions that led to the last error of ns.Try, once.
+function ns.TakeErrorPlace()
+    local place = errorPlace
+    errorPlace = nil
+    return place
+end
+
 function ns.CreateSafeApi()
     local api = {}
 
