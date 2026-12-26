@@ -31,7 +31,7 @@ a banner, four cards, the newest pact targets, the latest events, and one box wi
 | Size | Up to 15 players |
 | Not added | In cities and inns |
 | Leaves the list | 60 minutes after they were last seen, or when they turn Kindred off |
-| Setting | On by default, with a notice the first time. While it is off, nobody can add you |
+| Setting | Off until the user agrees in the window at the first login. While it is off, nobody can add you |
 
 When the list is full, a new player replaces the one who was not seen for the longest time, but only after 10 minutes without
 seeing them (S). Otherwise a crowd would push each other out all the time.

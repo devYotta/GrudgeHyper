@@ -331,13 +331,5 @@ function ns.CreateKindredService(deps)
     end)
     bus.Subscribe(ns.Events.DATA_RESET, function() Clear(false) end)
 
-    --- Tells the user once what Kindred shares.
-    function kindred.ShowNotice()
-        if IsOn() and not settings.Get("kindredNoticeShown") and not messages.BlockReason() then
-            settings.Set("kindredNoticeShown", true)
-            log.Print(L("Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and in which zone. Those you met, your guild and your pact see the exact place, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab."))
-        end
-    end
-
     return kindred
 end

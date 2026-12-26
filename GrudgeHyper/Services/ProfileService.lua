@@ -3,7 +3,6 @@
 -- exchange informs both sides. With sharing turned off nothing is sent, and nothing is asked.
 local _, ns = ...
 
-local L = ns.L
 local WireFormat, Profile = ns.WireFormat, ns.Profile
 local ASK_AGAIN_SECONDS = 600
 local ANSWER_AGAIN_SECONDS = 30
@@ -12,11 +11,11 @@ local MAX_KNOWN = 200
 local MAX_STRANGERS = 10 -- answers per minute to players the user doesn't see and has nothing to do with
 local MAX_WAITING = 5 -- while this many messages wait, hovering more players asks nothing
 
---- deps: messages, questions, vengeanceRepo, progress, identity, units, settings, clock, bus, log
+--- deps: messages, questions, vengeanceRepo, progress, identity, units, settings, clock, bus
 function ns.CreateProfileService(deps)
     local messages, repo, progress = deps.messages, deps.vengeanceRepo, deps.progress
     local identity, units, settings = deps.identity, deps.units, deps.settings
-    local clock, bus, log = deps.clock, deps.bus, deps.log
+    local clock, bus = deps.clock, deps.bus
     local known, order = {}, {} -- session only: canonical name -> profile, oldest first
     local asked, answered = {}, {}
     local strangers, strangersSince = 0, 0
@@ -173,14 +172,6 @@ function ns.CreateProfileService(deps)
     bus.Subscribe(ns.Events.SETTING_CHANGED, function(setting)
         if setting == "shareProfile" then Forget() end
     end)
-
-    --- Tells the user once what others can see.
-    function profiles.ShowNotice()
-        if IsSharing() and not settings.Get("profileNoticeShown") and not messages.BlockReason() then
-            settings.Set("profileNoticeShown", true)
-            log.Print(L("Players with GrudgeHyper can see your rank, Vengeance Points and achievements when they hover over you or inspect you. You can turn this off in Settings."))
-        end
-    end
 
     return profiles
 end

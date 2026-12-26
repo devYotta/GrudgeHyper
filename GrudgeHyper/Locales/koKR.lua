@@ -266,7 +266,6 @@ ns.AddTexts({
     ["|cffff6655Grudge spotted:|r %s%s (%s)%s"] = "|cffff6655원한 상대 발견:|r %s%s (%s)%s",
 
     -- Services/ProfileService.lua
-    ["Players with GrudgeHyper can see your rank, Vengeance Points and achievements when they hover over you or inspect you. You can turn this off in Settings."] = "GrudgeHyper를 쓰는 플레이어가 나에게 마우스를 올리거나 나를 살펴보면 내 등급, 복수 점수, 업적을 볼 수 있습니다. 설정에서 끌 수 있습니다.",
 
     -- Services/UpdateNoticeService.lua
     ["Version %s is available. You have %s. You can update GrudgeHyper where you downloaded it."] = "%s 버전이 나왔습니다. 현재 버전은 %s입니다. GrudgeHyper를 내려받은 곳에서 업데이트하세요.",
@@ -403,7 +402,6 @@ ns.AddTexts({
     -- Services/KindredService.lua
     ["%d Kindred nearby is being warned about your killer."] = { "가까운 동지 %d명에게 나를 죽인 상대를 경고하고 있습니다." },
     ["|cffff6655Kindred warning:|r %s was killed by %s in %s."] = "|cffff6655동지 경고:|r %s님이 %s님에게 죽었습니다 (%s).",
-    ["Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and in which zone. Those you met, your guild and your pact see the exact place, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab."] = "동지 기능이 켜져 있습니다. 내가 적 플레이어에게 죽으면 근처에서 GrudgeHyper를 쓰는 같은 진영 플레이어에게 경고가 가고, 그들이 죽으면 나에게 경고가 옵니다. 그들은 누가 나를 죽였는지와 지역을 봅니다. 만난 적이 있는 사람, 내 길드, 내 서약은 정확한 위치를 보고, 내 시체 근처에서 상대를 보면 알려 줍니다. 혈맹 탭에서 끌 수 있습니다.",
 
     -- Services/PactSyncService.lua
     ["You're no longer in your pact."] = "더 이상 서약에 속해 있지 않습니다.",
@@ -1621,6 +1619,9 @@ ns.AddTexts({
     ["Shares your nominations, kills from The Hunt, rallies and guild points with guildmates who turned this on as well. The Guild Vendetta tab explains it in full while this is off."] = "내 지목, 사냥 처치, 지원 요청, 길드 점수를 이 기능을 켠 길드원과 공유합니다. 꺼져 있는 동안 길드 복수전 탭에 자세한 설명이 있습니다.",
     ["Rally window"] = "지원 요청 창",
     ["Opens after you were killed, and when a guildmate or pact member on your map needs help."] = "내가 죽은 뒤, 그리고 내 지도에서 길드원이나 서약원이 도움이 필요할 때 열립니다.",
+    ["What do you want to share?"] = "무엇을 공유할까요?",
+    ["GrudgeHyper can exchange a few things with other players who use it. Nothing is shared until you save. You can change this later in the settings, under Guild & Sharing and Bloodbound."] = "GrudgeHyper는 이 애드온을 쓰는 다른 플레이어와 몇 가지 정보를 주고받을 수 있습니다. 저장하기 전에는 아무것도 공유하지 않습니다. 나중에 설정의 길드 및 공유 및 혈맹에서 바꿀 수 있습니다.",
+    ["Sharing with your guild is a separate choice. It stays off until you turn it on in the Guild Vendetta tab."] = "길드와의 공유는 따로 선택합니다. 길드 복수전 탭에서 켜기 전까지는 꺼져 있습니다.",
     ["Show my profile to other players"] = "다른 플레이어에게 내 프로필 보이기",
     ["Your rank, points and achievements, for players with GrudgeHyper who hover over you."] = "나에게 마우스를 올린 GrudgeHyper 사용자에게 내 등급, 점수, 업적을 보여 줍니다.",
     ["Kindred warnings"] = "동지 경고",
@@ -1814,6 +1815,7 @@ ns.AddTexts({
     ["/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"] = "/ghyper pact: 내 서약, /ghyper pact invite: 초대 창, /ghyper pact target: 현재 적 대상을 지목합니다",
     ["/ghyper nominate puts your target on your guild's Hunt"] = "/ghyper nominate: 대상을 길드의 사냥 목록에 올립니다",
     ["/ghyper profile shows the GrudgeHyper profile of your target, or your own"] = "/ghyper profile: 대상 또는 나의 GrudgeHyper 프로필을 보여 줍니다",
+    ["/ghyper sharing asks again what you want to share with other players"] = "/ghyper sharing은 다른 플레이어와 무엇을 공유할지 다시 묻습니다",
     ["/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"] = "/ghyper clear, resetkeep, purgeall, import: 데이터를 관리합니다 (모두 먼저 묻습니다)",
     ["/ghyper record opens the Log Recorder, for when something doesn't work"] = "/ghyper record는 문제가 있을 때 쓰는 로그 기록기를 엽니다",
     ["/ghyper debug, probe, log and trace help with troubleshooting"] = "/ghyper debug, probe, log, trace: 문제를 찾는 데 도움이 됩니다",

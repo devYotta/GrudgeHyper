@@ -70,7 +70,7 @@ Register("killRecaps", ns.CreateKillRecapService,
 Register("alerts", ns.CreateAlertService,
     { "players", "queries", "identity", "units", "settings", "sounds", "clock", "bus", "log" })
 Register("profiles", ns.CreateProfileService,
-    { "messages", "questions", "vengeanceRepo", "progress", "identity", "units", "settings", "clock", "bus", "log" })
+    { "messages", "questions", "vengeanceRepo", "progress", "identity", "units", "settings", "clock", "bus" })
 Register("updateNotice", ns.CreateUpdateNoticeService, { "identity", "clock", "bus", "log" })
 Register("networkTest", ns.CreateNetworkTestService,
     { "messages", "units", "identity", "safeApi", "settings", "clock", "log" })
@@ -170,6 +170,7 @@ Register("vengeanceTab", ns.CreateVengeanceTab,
     { "widgets", "dialogs", "view", "vengeance", "progress", "rivals", "settings", "servers", "identity",
       "grudges", "wanted", "nominations", "pactTargets", "pactNaming" })
 Register("recorderWindow", ns.CreateLogRecorderWindow, { "widgets", "recorder", "bus" })
+Register("sharingWindow", ns.CreateSharingWindow, { "widgets", "settings", "units", "clock", "bus", "log" })
 Register("languageChoice", ns.CreateLanguageChoice, { "settings", "dialogs", "log" })
 Register("configTab", ns.CreateConfigTab,
     { "widgets", "languageChoice", "dialogs", "view", "settings", "servers", "rulesets", "sounds", "killBanner", "badges", "nearbyWindow", "nameplateIcons",
@@ -183,11 +184,11 @@ Register("minimap", ns.CreateMinimapButton, { "window", "servers", "settings", "
 -- App ----------------------------------------------------------------------------------------------
 Register("slash", ns.CreateSlashCommands,
     { "database", "servers", "grudges", "window", "killBanner", "badges", "profilePanel", "networkTest", "nominations", "pactNaming", "pactInvite", "view",
-      "nearbyWindow", "nameplateIcons", "noticeEditor", "recorderWindow", "maintenance", "diagnostics", "languageChoice", "vengeance", "identity", "log" })
+      "nearbyWindow", "nameplateIcons", "noticeEditor", "recorderWindow", "sharingWindow", "maintenance", "diagnostics", "languageChoice", "vengeance", "identity", "log" })
 Register("router", ns.CreateEventRouter,
     { "gameEvents", "maintenance", "rulesets", "encounters", "kills", "deaths", "fights", "players",
       "servers", "units", "layers", "environment", "sounds", "minimap", "messages", "profiles", "guildSync", "guildHistory", "moderation", "rewards",
       "kindred", "pactSync", "pactTargets", "suggestions", "nearby", "corpse",
-      "profilePanel", "networkTest", "recorder", "safeApi", "database", "clock", "bus", "log" })
+      "profilePanel", "networkTest", "sharingWindow", "recorder", "safeApi", "database", "clock", "bus", "log" })
 
 container.ResolveAll()

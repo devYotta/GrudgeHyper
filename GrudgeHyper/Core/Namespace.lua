@@ -6,7 +6,7 @@ local addonName, ns = ...
 
 ns.addonName = addonName
 ns.DISPLAY_NAME = "GrudgeHyper"
-ns.VERSION = "1.0.0-alpha"
+ns.VERSION = "1.0.0-beta"
 
 ns.DB_NAME = "GrudgeHyperDB"
 ns.LEGACY_DB_NAME = "CamelGrudgeDB" -- 1.x data, imported once (see Data/Database.lua)

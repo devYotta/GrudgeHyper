@@ -12,7 +12,7 @@ local FUNCTIONS = { { "C_DeathRecap", "GetRecapEvents" }, { "C_DamageMeter", "Ge
 -- Addons that work with the same things.
 local OTHERS = { "CamelGrudge", "Grudgekeeper", "Bloodmark", "Plater", "ElvUI", "TidyPlates_ThreatPlates", "Kui_Nameplates", "NeatPlates", "TipTac",
     "BugSack", "Questie" }
-local NOT_SETTINGS = { profileNoticeShown = true, kindredNoticeShown = true, trialNoticeShown = true }
+local NOT_SETTINGS = { sharingAsked = true, trialNoticeShown = true }
 
 --- deps: safeApi, settings, servers, rulesets, players, journal, units, layers, environment, messages, gameEvents, guildRepo, guildSync, pactRepo,
 ---       pactSync, kindred, log

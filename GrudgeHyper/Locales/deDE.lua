@@ -266,7 +266,6 @@ ns.AddTexts({
     ["|cffff6655Grudge spotted:|r %s%s (%s)%s"] = "|cffff6655Feind deiner Groll-Liste gesichtet:|r %s%s (%s)%s",
 
     -- Services/ProfileService.lua
-    ["Players with GrudgeHyper can see your rank, Vengeance Points and achievements when they hover over you or inspect you. You can turn this off in Settings."] = "Spieler mit GrudgeHyper sehen deinen Rang, deine Rachepunkte und deine Erfolge, wenn sie mit der Maus auf dich zeigen oder dich betrachten. Du kannst das in den Einstellungen ausschalten.",
 
     -- Services/UpdateNoticeService.lua
     ["Version %s is available. You have %s. You can update GrudgeHyper where you downloaded it."] = "Version %s ist verfügbar. Du hast %s. Du bekommst das Update dort, wo du GrudgeHyper heruntergeladen hast.",
@@ -403,7 +402,6 @@ ns.AddTexts({
     -- Services/KindredService.lua
     ["%d Kindred nearby is being warned about your killer."] = { "%d Gefährte in der Nähe wird vor deinem Mörder gewarnt.", "%d Gefährten in der Nähe werden vor deinem Mörder gewarnt." },
     ["|cffff6655Kindred warning:|r %s was killed by %s in %s."] = "|cffff6655Warnung der Gefährten:|r %s wurde von %s in %s getötet.",
-    ["Kindred is on: players of your faction near you who use GrudgeHyper are warned when an enemy player kills you, and you are warned when they die. They see who killed you and in which zone. Those you met, your guild and your pact see the exact place, and tell you when they see your killer near your corpse. You can turn this off in the Bloodbound tab."] = "Gefährten ist an: Spieler deiner Fraktion in deiner Nähe, die GrudgeHyper nutzen, werden gewarnt, wenn dich ein feindlicher Spieler tötet, und du wirst gewarnt, wenn sie sterben. Sie sehen, wer dich getötet hat und in welcher Zone. Wen du getroffen hast, deine Gilde und dein Pakt sehen den genauen Ort und sagen dir, wenn sie deinen Mörder nahe deiner Leiche sehen. Du kannst das im Reiter Blutsbund ausschalten.",
 
     -- Services/PactSyncService.lua
     ["You're no longer in your pact."] = "Du bist nicht mehr in deinem Pakt.",
@@ -1621,6 +1619,9 @@ ns.AddTexts({
     ["Shares your nominations, kills from The Hunt, rallies and guild points with guildmates who turned this on as well. The Guild Vendetta tab explains it in full while this is off."] = "Teilt deine Vorschläge, Kills der Jagd, Hilferufe und Gildenpunkte mit Gildenmitgliedern, die das auch eingeschaltet haben. Der Reiter Gildenvendetta erklärt es genau, solange es aus ist.",
     ["Rally window"] = "Fenster für Hilferufe",
     ["Opens after you were killed, and when a guildmate or pact member on your map needs help."] = "Öffnet sich nach deinem Tod, und wenn ein Gilden- oder Paktmitglied auf deiner Karte Hilfe braucht.",
+    ["What do you want to share?"] = "Was möchtest du teilen?",
+    ["GrudgeHyper can exchange a few things with other players who use it. Nothing is shared until you save. You can change this later in the settings, under Guild & Sharing and Bloodbound."] = "GrudgeHyper kann einiges mit anderen Spielern austauschen, die es auch nutzen. Nichts wird geteilt, bevor du speicherst. Du kannst das später in den Einstellungen unter Gilde & Teilen und Blutsbund ändern.",
+    ["Sharing with your guild is a separate choice. It stays off until you turn it on in the Guild Vendetta tab."] = "Das Teilen mit deiner Gilde ist eine eigene Entscheidung. Es bleibt aus, bis du es im Reiter Gildenvendetta einschaltest.",
     ["Show my profile to other players"] = "Mein Profil anderen zeigen",
     ["Your rank, points and achievements, for players with GrudgeHyper who hover over you."] = "Dein Rang, deine Punkte und Erfolge, für Spieler mit GrudgeHyper, die mit der Maus auf dich zeigen.",
     ["Kindred warnings"] = "Warnungen der Gefährten",
@@ -1814,6 +1815,7 @@ ns.AddTexts({
     ["/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"] = "/ghyper pact zeigt deinen Pakt, /ghyper pact invite öffnet die Einladung, /ghyper pact target nennt dein feindliches Ziel",
     ["/ghyper nominate puts your target on your guild's Hunt"] = "/ghyper nominate setzt dein Ziel auf die Jagd deiner Gilde",
     ["/ghyper profile shows the GrudgeHyper profile of your target, or your own"] = "/ghyper profile zeigt das GrudgeHyper-Profil deines Ziels oder dein eigenes",
+    ["/ghyper sharing asks again what you want to share with other players"] = "/ghyper sharing fragt noch einmal, was du mit anderen Spielern teilen möchtest",
     ["/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"] = "/ghyper clear, resetkeep, purgeall und import verwalten deine Daten (alle fragen vorher nach)",
     ["/ghyper record opens the Log Recorder, for when something doesn't work"] = "/ghyper record öffnet den Protokoll-Rekorder, falls etwas nicht geht",
     ["/ghyper debug, probe, log and trace help with troubleshooting"] = "/ghyper debug, probe, log und trace helfen bei der Fehlersuche",

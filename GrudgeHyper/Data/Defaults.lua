@@ -42,12 +42,11 @@ ns.DEFAULTS = {
     maxNameplateIconSize = 200,
     corpseWarning = true,     -- enemies near the user's corpse, while running back as a ghost
     -- Other players
-    shareProfile = true,      -- rank, points and achievements for players who hover over or inspect the user
-    profileNoticeShown = false,
+    sharingAsked = false,     -- whether the user has chosen what to share. Until then nothing is shared
+    shareProfile = false,     -- rank, points and achievements for players who hover over or inspect the user
     shareGuild = false,       -- Most Wanted and the leaderboard, with guildmates who turned it on as well
     assistWindow = true,      -- the window for calls for assistance opens by itself
-    shareKindred = true,      -- players nearby warn each other when an enemy player kills one of them
-    kindredNoticeShown = false,
+    shareKindred = false,     -- players nearby warn each other when an enemy player kills one of them
     trialNoticeShown = false,
     kindredWindow = true,     -- a small window for each warning
     kindredSound = true,

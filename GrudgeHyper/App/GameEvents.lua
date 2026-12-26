@@ -40,7 +40,7 @@ end
 
 --- deps: gameEvents, maintenance, rulesets, encounters, kills, deaths, fights, players, servers, units,
 ---       layers, environment, sounds, minimap, messages, profiles, guildSync, guildHistory, moderation, rewards, kindred,
----       pactSync, pactTargets, suggestions, nearby, corpse, profilePanel, networkTest, recorder, safeApi, database, clock, bus, log
+---       pactSync, pactTargets, suggestions, nearby, corpse, profilePanel, networkTest, sharingWindow, recorder, safeApi, database, clock, bus, log
 function ns.CreateEventRouter(deps)
     local on = deps.gameEvents.On
     local maintenance, rulesets, encounters = deps.maintenance, deps.rulesets, deps.encounters
@@ -82,8 +82,7 @@ function ns.CreateEventRouter(deps)
         deps.recorder.Resume()
         messages.Start()
         deps.networkTest.ShowNotice()
-        profiles.ShowNotice()
-        deps.kindred.ShowNotice()
+        deps.sharingWindow.Ask()
         clock.Every(KINDRED_SECONDS, deps.kindred.Tick)
         clock.Every(NEARBY_SECONDS, deps.nearby.Tick)
         clock.Every(NEARBY_SECONDS, deps.corpse.Tick)

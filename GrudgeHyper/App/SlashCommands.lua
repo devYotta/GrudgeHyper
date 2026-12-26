@@ -45,6 +45,7 @@ local HELP = {
     L("/ghyper pact shows your pact, /ghyper pact invite opens the invitation, /ghyper pact target names your enemy target"),
     L("/ghyper nominate puts your target on your guild's Hunt"),
     L("/ghyper profile shows the GrudgeHyper profile of your target, or your own"),
+    L("/ghyper sharing asks again what you want to share with other players"),
     L("/ghyper clear, resetkeep, purgeall and import manage your data (each one asks first)"),
     L("/ghyper record opens the Log Recorder, for when something doesn't work"),
     L("/ghyper debug, probe, log and trace help with troubleshooting"),
@@ -53,7 +54,7 @@ local HELP = {
 }
 
 --- deps: database, servers, grudges, window, killBanner, badges, profilePanel, networkTest, nominations, pactNaming, pactInvite, view,
----       nearbyWindow, nameplateIcons, noticeEditor, recorderWindow, maintenance, diagnostics, languageChoice, vengeance, identity, log
+---       nearbyWindow, nameplateIcons, noticeEditor, recorderWindow, sharingWindow, maintenance, diagnostics, languageChoice, vengeance, identity, log
 function ns.CreateSlashCommands(deps)
     local database, servers, grudges, window = deps.database, deps.servers, deps.grudges, deps.window
     local killBanner, maintenance, diagnostics = deps.killBanner, deps.maintenance, deps.diagnostics
@@ -103,6 +104,7 @@ function ns.CreateSlashCommands(deps)
         log = diagnostics.Log,
         trace = diagnostics.ToggleTrace,
         record = function() deps.recorderWindow.Open() end,
+        sharing = function() deps.sharingWindow.Open() end,
         banner = killBanner.Preview,
         screenshot = killBanner.TestScreenshot,
         badge = badges.Preview,

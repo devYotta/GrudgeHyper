@@ -57,7 +57,14 @@ end
 
 local function Start(world, addonName)
     world:Fire("ADDON_LOADED", "SomethingElse")
+    local config = world.env.GrudgeHyperDB and world.env.GrudgeHyperDB.config or {}
+    local isAnswered, profile, kindred = config.sharingAsked or config.profileNoticeShown, config.shareProfile, config.shareKindred
     world:Fire("ADDON_LOADED", addonName)
+    -- Most tests are about users who share everything. isNewUser: nobody has answered the question yet.
+    if world.env.GrudgeHyperDB and not world.isNewUser and not isAnswered then
+        config = world.env.GrudgeHyperDB.config
+        config.sharingAsked, config.shareProfile, config.shareKindred = true, profile ~= false, kindred ~= false
+    end
     world:Fire("PLAYER_LOGIN")
     world:Fire("PLAYER_ENTERING_WORLD")
     return world
@@ -221,11 +228,11 @@ local function PlayEvening(world, slash)
 end
 
 -- Optional fields that 1.8.0 did not record.
-local ADDED = { language = true, killDay = true, grudgePrompt = true, seenAt = true, seenZone = true, place = true, ownLevel = true, players = true, fight = true, noticeSize = true, minNoticeSize = true, maxNoticeSize = true, quietCombat = true, rallySound = true, popupSound = true, nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
+local ADDED = { language = true, sharingAsked = true, killDay = true, grudgePrompt = true, seenAt = true, seenZone = true, place = true, ownLevel = true, players = true, fight = true, noticeSize = true, minNoticeSize = true, maxNoticeSize = true, quietCombat = true, rallySound = true, popupSound = true, nearbyAlert = true, nearbySound = true, nameplateIcons = true, nameplateIconSize = true, minNameplateIconSize = true, maxNameplateIconSize = true, corpseWarning = true, guild = true, faction = true, layerId = true, killingBlow = true, overkill = true, secondsBefore = true,
     levelGap = true, worstDeficit = true, revengeGuild = true, topRevengeGuild = true,
     giantRevenges = true, maxGuildRevenge = true, maxRevengeAttackers = true, revengeClasses = true, comebacks = true, streak = true, comeback = true, recapId = true,
-    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, profileNoticeShown = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true, killScreenshot = true,
-    shareKindred = true, kindredNoticeShown = true, trialNoticeShown = true, kindredWindow = true, kindredSound = true, pactInvites = true, pactSound = true, windowSize = true, minWindowSize = true, maxWindowSize = true, mapPinSize = true, minMapPinSize = true, maxMapPinSize = true }
+    targetBadgeSide = true, targetBadgeSize = true, minTargetBadgeSize = true, maxTargetBadgeSize = true, shareProfile = true, shareGuild = true, assistWindow = true, ownSounds = true, deathSound = true, killBannerVoice = true, killScreenshot = true,
+    shareKindred = true, trialNoticeShown = true, kindredWindow = true, kindredSound = true, pactInvites = true, pactSound = true, windowSize = true, minWindowSize = true, maxWindowSize = true, mapPinSize = true, minMapPinSize = true, maxMapPinSize = true }
 local NEW_ACHIEVEMENTS = { "GIANT_SLAYER", "GUILD_GRIEVANCE", "GUILD_WAR", "GUILD_BREAKER", "AGAINST_ALL_ODDS", "CLASS_DISMISSED", "EVEN_SCORE", "RED_HARVEST", "DEATHS_EQUAL", "LONG_MEMORY", "VENGEANCE_INCARNATE" }
 for _, id in ipairs(NEW_ACHIEVEMENTS) do ADDED[id] = true end
 
@@ -343,7 +350,7 @@ for name, texts in pairs({
     General = { "Playing on |cffe8b85aPVP|r", "Hero, Level 60 Mage", "Lifetime record: " }, ["Alerts & Sounds"] = { "Alert sound", "Sound when a grudge kills you" },
     ["Target Badge"] = { "Position", "80%" }, ["Kill Banner"] = { "Trophy screenshots" }, ["Vengeance Hall"] = { "Pop-ups" }, Notifications = { "Quiet in combat", "100%" },
     ["Guild & Sharing"] = { "Rally window" }, Bloodbound = { "Pact invitations" }, ["Saved Data"] = { "Remember seen players", "10 min" },
-    About = { "keeps score until you get even", "Version 1.0.0-alpha", "Fair play" },
+    About = { "keeps score until you get even", "Version 1.0.0-beta", "Fair play" },
 }) do
     CheckPage("Settings, " .. name, function(w) Bookmark(w, "config"); w:Button(name):Click() end, texts)
 end
@@ -613,7 +620,7 @@ Test("config: every option is saved and takes effect", function()
     True(world.env.GrudgeHyperTargetBadge.shown, "badge shown")
     world:Slash("/ghyper", ""); Bookmark(world, "config")
     -- Every setting that can be on or off has a box here. From the last to the first, because some need an earlier one.
-    local defaults = world.ns.DEFAULTS
+    local defaults, SHARED = world.ns.DEFAULTS, { shareProfile = true, shareKindred = true } -- on in these tests
     for _, page in ipairs({ "General", "Alerts & Sounds", "Notifications", "Nearby Enemies", "Target Badge", "Kill Banner", "Vengeance Hall", "Guild & Sharing", "Bloodbound" }) do
         Click(world, page)
         for i = #world.widgets, 1, -1 do
@@ -622,7 +629,7 @@ Test("config: every option is saved and takes effect", function()
         end
     end
     for key, value in pairs(defaults) do
-        if type(value) == "boolean" and key ~= "trialNoticeShown" then True(DB(world).config[key] ~= value, key .. " can't be changed") end
+        if type(value) == "boolean" and key ~= "trialNoticeShown" then True(DB(world).config[key] ~= (SHARED[key] or value), key .. " can't be changed") end
     end
     Click(world, "Kill Banner"); local usable = 0
     for _, widget in ipairs(world.widgets) do if widget.kind == "CheckButton" and widget:IsVisible() and not widget.disabled then usable = usable + 1 end end
@@ -1667,7 +1674,6 @@ end)
 Test("profiles: who is asked, how often, and never with sharing off", function()
     local net = WithoutKindred(Network({ "Hero Dawn", "Jaina Frost" }))
     local hero, jaina = net.worlds[1], net.worlds[2]
-    True(ChatHas(hero, "You can turn this off in Settings."), "notice"); Equal(DB(hero).config.profileNoticeShown, true)
     local function Hover(unit) net.Hover(1, nil); net.Hover(1, unit); net.Step(2); return #hero.outbox end
     Equal(Hover(Enemy("Foe")), 0, "enemy"); Equal(Hover(net.Unit(1)), 0, "yourself"); Equal(Hover({ name = "Wolf", player = false, faction = "Alliance" }), 0, "NPC")
     hero.combat = true; Equal(Hover(STRANGER), 0, "combat"); hero.combat = false
@@ -2738,7 +2744,6 @@ local GANK = Enemy("Gank")
 
 Test("kindred: meeting, warning and forgetting", function()
     local net = KinNet(); local ann, bob, cid = net.worlds[1], net.worlds[2], net.worlds[3]
-    True(ChatHas(ann, "Kindred is on:"), "notice"); Equal(DB(ann).config.kindredNoticeShown, true)
     net.See(1, 2); net.Step(12); Equal(net.Names(1), "Bob Frost"); Equal(net.Names(2), "Ann Dawn", "both sides"); Equal(net.Names(3), "")
     net.Step(120); Equal(net.Sent(1, "KIN"), 1, "asked once"); Equal(net.Sent(2, "KIN"), 1, "answered once")
     ann:Slash("/ghyper", "kindred"); True(Shows(ann, "Bob Frost")); True(Shows(ann, "1 of 15"))
@@ -3727,6 +3732,35 @@ Test("races: a Skyborne of the user's faction is no suspect", function()
     local function Seen(faction) return function(world, foe) world.units.nameplate7 = foe; foe.faction = faction end end
     Equal(DieTo(Seen("Alliance")), 0, "in view, own faction"); Equal(DieTo(Seen("Horde")), 1, "in view, enemy"); Equal(DieTo(function() end), 1, "not in view: most likely an enemy")
     Equal(DieTo(function(world, foe) world.units.party1 = foe; foe.faction = "Alliance"; world.env.UnitTokenFromGUID = nil end), 0, "group member")
+end)
+
+-- Sharing question ----------------------------------------------------------------------------------------
+
+Test("sharing: a new user shares nothing before they answer", function()
+    local world = New(function(w) w.isNewUser = true; w.combat = true end); local config = DB(world).config
+    local function Window() local frame = world.env.GrudgeHyperSharingFrame; return frame and frame:IsVisible() and frame or nil end
+    world:Advance(30); Equal(Window(), nil, "not during a fight"); world.combat = false; world:Advance(10); True(Window(), "after the fight")
+    Equal(config.shareProfile, false); Equal(config.shareKindred, false); Equal(config.shareGuild, false)
+    world.units.nameplate1 = STRANGER; world.units.mouseover = STRANGER; world:Fire("UPDATE_MOUSEOVER_UNIT"); world:Advance(20)
+    Hear(world, "Thom Plain", "WHISPER", "ASK", 0, 100, 1, "1.0.0"); Hear(world, "Thom Plain", "WHISPER", "KIN", 1, "ROGUE", 9); world:Advance(5)
+    Equal(#(world.outbox or {}), 0, "nothing is sent")
+    local boxes = Window().boxes; Equal(#boxes, 2); for _, box in ipairs(boxes) do Equal(box:GetChecked(), true, "suggested") end
+    Window():Hide(); Equal(config.shareProfile, false, "closed without an answer"); Equal(config.sharingAsked, false)
+    world:Slash("/ghyper", "sharing"); boxes[1]:Click(); Click(world, "Save")
+    Equal(Window(), nil); Equal(config.shareProfile, false); Equal(config.shareKindred, true); Equal(config.sharingAsked, true)
+    world:Slash("/ghyper", "sharing"); Equal(boxes[1]:GetChecked(), false, "shows the settings"); Equal(boxes[2]:GetChecked(), true); Window():Hide()
+    world:Slash("/ghyper", "clear confirm"); world:Advance(5); Equal(Window(), nil, "clearing the history keeps the answer")
+    world:Slash("/ghyper", "resetkeep confirm"); Equal(DB(world).config.shareKindred, false); world:Advance(5); True(Window(), "asks again after a reset"); NoErrors(world)
+end)
+
+Test("sharing: earlier users keep their choice and are not asked", function()
+    for _, isOn in ipairs({ true, false }) do
+        local world = New(function(w) w.isNewUser = true; w.env.GrudgeHyperDB = { schema = 2, config = { profileNoticeShown = true, kindredNoticeShown = true, shareProfile = isOn, shareKindred = isOn } } end)
+        world:Advance(30); local config = DB(world).config
+        Equal(world.env.GrudgeHyperSharingFrame, nil); Equal(config.sharingAsked, true); Equal(config.shareProfile, isOn); Equal(config.shareKindred, isOn); Equal(config.profileNoticeShown, nil); NoErrors(world)
+    end
+    local world = New(function(w) w.isNewUser = true; w.env.GrudgeHyperDB = { schema = 2, config = {} } end)
+    world:Advance(5); True(world.env.GrudgeHyperSharingFrame:IsVisible(), "never told"); NoErrors(world)
 end)
 
 Say(string.format("%d passed, %d failed", passed, failed))

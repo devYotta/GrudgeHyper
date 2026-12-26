@@ -161,7 +161,7 @@ As built:
 
 - **Tooltip:** hovering a player who has the addon adds their title and Vengeance Points.
 - **Inspect:** a GrudgeHyper button opens our own panel with rank progress, achievements and guild stats.
-- A setting turns profile sharing off (S).
+- Off until the user agrees in the window at the first login. A setting turns it on or off later (S).
 
 **Never shared with other players:** grudge list, notes, deaths, positions, targets of The Hunt, rallies.
 (Nominations, calls and sightings are shared inside the guild only.)

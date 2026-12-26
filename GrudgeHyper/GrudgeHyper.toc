@@ -8,7 +8,7 @@
 ## Notes-ruRU: Помнит, кто убил вас в PvP в открытом мире, и ведёт счёт, пока вы не поквитаетесь. Список обид, отчёты о смерти, кровные долги и звания для WoW Forever.
 ## Notes-koKR: 야외 PvP에서 누가 나를 죽였는지 기억하고, 되갚을 때까지 점수를 셉니다. WoW Forever용 원한 목록, 죽음 요약, 피의 빚, 등급.
 ## Author: Yotta
-## Version: 1.0.0-alpha
+## Version: 1.0.0-beta
 ## IconTexture: Interface\AddOns\GrudgeHyper\UI\Assets\Icons\GrudgeHyperIcon
 ## Category: PvP
 ## SavedVariables: GrudgeHyperDB
@@ -130,6 +130,7 @@ UI\Theme.lua
 UI\Dropdown.lua
 UI\Widgets.lua
 UI\Dialogs.lua
+UI\SharingWindow.lua
 UI\LanguageChoice.lua
 UI\LogRecorderWindow.lua
 UI\ViewState.lua
