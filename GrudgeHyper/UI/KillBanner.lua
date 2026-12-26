@@ -7,7 +7,7 @@ local _, ns = ...
 local L = ns.L
 local MAX_PENDING = 5 -- kills in a row; each banner waits until the one before is over
 local SAFETY_SECONDS = 1.5
-local VOICE_DELAY = 0.5     -- the hit of the sound fades first, otherwise it covers the word
+local THEME_DELAY = 0.5     -- the strike of the sound comes first
 local SCREENSHOT_DELAY = 1.2 -- the banner is open and the points are counted
 
 --- deps: widgets, noticeGroups, players, rivals, wanted, pactTargets, identity, environment, settings, sounds, safeApi, clock, bus, log
@@ -67,9 +67,9 @@ function ns.CreateKillBanner(deps)
         local current = token
         if settings.Get("killBannerSound") then
             sounds.Alert("banner")
-            if settings.Get("killBannerVoice") then
-                clock.After(VOICE_DELAY, function()
-                    if token == current then sounds.Speak(ns.Assets["VOICE_" .. moment.id]) end
+            if settings.Get("killBannerTheme") then
+                clock.After(THEME_DELAY, function()
+                    if token == current then sounds.PlayTheme(ns.Assets["THEME_" .. moment.id]) end
                 end)
             end
         end

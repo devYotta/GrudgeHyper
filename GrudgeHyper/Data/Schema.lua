@@ -24,6 +24,12 @@ local function AdoptOwnSounds(db, config)
     if config.killBannerSound == false then config.killBannerSound = nil end
 end
 
+-- Earlier versions spoke a word instead of the kill theme. Who had turned it off hears no theme either.
+local function AdoptKillTheme(config)
+    if config.killBannerVoice == false and config.killBannerTheme == nil then config.killBannerTheme = false end
+    config.killBannerVoice = nil
+end
+
 -- Earlier versions shared from the start and said so in the chat. Those users keep their settings and are not asked again.
 local function AdoptSharing(config)
     if config.sharingAsked == nil and (config.profileNoticeShown or config.kindredNoticeShown) then config.sharingAsked = true end
@@ -37,6 +43,7 @@ function Schema.EnsureRoot(db)
     local config = EnsureTable(db, "config")
     AdoptOwnSounds(db, config)
     AdoptSharing(config)
+    AdoptKillTheme(config)
     for key, default in pairs(ns.DEFAULTS) do
         if config[key] == nil then
             config[key] = default

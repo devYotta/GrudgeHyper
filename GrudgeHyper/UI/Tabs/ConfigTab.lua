@@ -313,7 +313,7 @@ function ns.CreateConfigTab(deps)
             { id = "banner", label = L("Kill Banner"), rows = {
                 { kind = "check", key = "killBannerEnabled", label = L("Show the kill banner"), text = L("For grudge, revenge, Hunt and pact kills.") },
                 { kind = "check", key = "killBannerSound", label = L("Sound"), text = L("Plays together with the banner."), needs = { "killBannerEnabled" } },
-                { kind = "check", key = "killBannerVoice", label = L("Voice"), text = L("A dark voice names the kind of kill."),
+                { kind = "check", key = "killBannerTheme", label = L("Kill theme"), text = L("A short piece of music for each kind of kill."),
                     needs = { "killBannerEnabled", "killBannerSound" } },
                 { kind = "button", label = L("Try it out"), text = L("Shows another kind of kill each time."), button = L("Preview"),
                     onClick = function() killBanner.Preview() end },

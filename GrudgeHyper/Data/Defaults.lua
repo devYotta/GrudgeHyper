@@ -74,5 +74,5 @@ ns.DEFAULTS = {
     killBannerEnabled = true,
     killBannerSound = true,
     killScreenshot = true,    -- a picture of the user's own Hunt and pact kills
-    killBannerVoice = true,   -- a spoken word together with the sound
+    killBannerTheme = true,   -- a short piece of music for the kind of kill, after the sound
 }

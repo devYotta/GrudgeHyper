@@ -1,6 +1,6 @@
 -- GrudgeHyper Platform/SoundPlayer.lua
 -- Plays one short sound at a time. Built-in WoW sounds are stopped after a fixed maximum duration; the
--- addon's own files are short enough to play to their end. A voice line plays on top of it.
+-- addon's own files are short enough to play to their end. A kill theme plays on top of it.
 local _, ns = ...
 
 local L = ns.L
@@ -29,7 +29,7 @@ local QUIET_SECONDS = 2.5 -- a polite sound stays silent this long after another
 --- deps: safeApi, clock, settings, log
 function ns.CreateSoundPlayer(deps)
     local api, clock, settings, log = deps.safeApi, deps.clock, deps.settings, deps.log
-    local activeHandle, stopTimer, voiceHandle
+    local activeHandle, stopTimer, themeHandle
     local lastAt -- time of the last sound
     local sounds = {}
 
@@ -55,17 +55,17 @@ function ns.CreateSoundPlayer(deps)
         end
     end
 
-    --- Speaks one of the VOICE_ lines in UI/Assets.lua without stopping the current sound. Silent while the line
-    --- has no file.
-    function sounds.Speak(asset)
-        if voiceHandle ~= nil then
-            api.Call(StopSound, voiceHandle)
-            voiceHandle = nil
+    --- Plays one of the THEME_ files in UI/Assets.lua without stopping the current sound. Silent while the file
+    --- does not exist.
+    function sounds.PlayTheme(asset)
+        if themeHandle ~= nil then
+            api.Call(StopSound, themeHandle)
+            themeHandle = nil
         end
         if asset and type(PlaySoundFile) == "function" then
             local ok, willPlay, handle = api.Call(PlaySoundFile, asset, "SFX")
-            voiceHandle = ok and willPlay and handle or nil
-            log.Detail("voice line: %s", voiceHandle and "playing" or "the game did not play it")
+            themeHandle = ok and willPlay and handle or nil
+            log.Detail("kill theme: %s", themeHandle and "playing" or "the game did not play it")
         end
     end
 
